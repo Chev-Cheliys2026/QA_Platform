@@ -4,6 +4,258 @@ info:
   version: 0.1.0
   description: QA Uz public API contract.
 paths:
+  /api/v1/auth/2fa/confirm:
+    post:
+      operationId: auth_2fa_confirm_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TwoFactor'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TwoFactor'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TwoFactor'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthStatus'
+          description: ''
+  /api/v1/auth/2fa/enroll:
+    post:
+      operationId: auth_2fa_enroll_create
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TotpEnrollment'
+          description: ''
+  /api/v1/auth/2fa/enroll/confirm:
+    post:
+      operationId: auth_2fa_enroll_confirm_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TotpCode'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TotpCode'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TotpCode'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthStatus'
+          description: ''
+  /api/v1/auth/csrf:
+    get:
+      operationId: auth_csrf_retrieve
+      tags:
+      - auth
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthStatus'
+          description: ''
+  /api/v1/auth/login:
+    post:
+      operationId: auth_login_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Login'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Login'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+          description: ''
+  /api/v1/auth/logout:
+    post:
+      operationId: auth_logout_create
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthStatus'
+          description: ''
+  /api/v1/auth/me:
+    get:
+      operationId: auth_me_retrieve
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+  /api/v1/auth/password/confirm:
+    post:
+      operationId: auth_password_confirm_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirm'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirm'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirm'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthStatus'
+          description: ''
+  /api/v1/auth/password/reset:
+    post:
+      operationId: auth_password_reset_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+        required: true
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthStatus'
+          description: ''
+  /api/v1/auth/register:
+    post:
+      operationId: auth_register_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Register'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Register'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Register'
+        required: true
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthStatus'
+          description: ''
+  /api/v1/auth/sessions/revoke-all:
+    post:
+      operationId: auth_sessions_revoke_all_create
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthStatus'
+          description: ''
+  /api/v1/auth/sessions/rotate:
+    post:
+      operationId: auth_sessions_rotate_create
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthStatus'
+          description: ''
+  /api/v1/auth/verify-email:
+    post:
+      operationId: auth_verify_email_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Token'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Token'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Token'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthStatus'
+          description: ''
   /api/v1/health:
     get:
       operationId: health_retrieve
@@ -15,6 +267,121 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PlatformStatus'
+          description: ''
+  /api/v1/legal/documents:
+    get:
+      operationId: legal_documents_list
+      tags:
+      - legal
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LegalDocument'
+          description: ''
+  /api/v1/me/consents:
+    get:
+      operationId: me_consents_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConsentReceipt'
+          description: ''
+  /api/v1/me/consents/withdraw:
+    post:
+      operationId: me_consents_withdraw_create
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsentWithdraw'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConsentWithdraw'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConsentWithdraw'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentReceipt'
+          description: ''
+  /api/v1/org-invitations/accept:
+    post:
+      operationId: org_invitations_accept_create
+      tags:
+      - org-invitations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationAccept'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvitationAccept'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvitationAccept'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationResponse'
+          description: ''
+  /api/v1/orgs/{organization_id}/invitations:
+    post:
+      operationId: orgs_invitations_create
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvitationCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvitationCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationResponse'
           description: ''
   /api/v1/readiness:
     get:
@@ -36,6 +403,173 @@ paths:
           description: ''
 components:
   schemas:
+    AuthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+      - status
+    ConsentReceipt:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+        locale:
+          type: string
+        accepted_at:
+          type: string
+          format: date-time
+      required:
+      - accepted_at
+      - id
+      - locale
+      - purpose
+    ConsentWithdraw:
+      type: object
+      properties:
+        receipt_id:
+          type: string
+          format: uuid
+      required:
+      - receipt_id
+    InvitationAccept:
+      type: object
+      properties:
+        token:
+          type: string
+          writeOnly: true
+          maxLength: 512
+      required:
+      - token
+    InvitationCreate:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+      required:
+      - email
+    InvitationResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        dev_link:
+          type: string
+          nullable: true
+      required:
+      - id
+      - status
+    LegalDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        version:
+          type: string
+        locale:
+          type: string
+        purpose:
+          type: string
+        content_template:
+          type: string
+        legal_review_required:
+          type: boolean
+      required:
+      - content_template
+      - id
+      - legal_review_required
+      - locale
+      - purpose
+      - slug
+      - version
+    LocaleEnum:
+      enum:
+      - uz-Latn-UZ
+      - ru-UZ
+      - en
+      type: string
+      description: |-
+        * `uz-Latn-UZ` - Uzbek (Latin)
+        * `ru-UZ` - Russian
+        * `en` - English
+    Login:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 256
+      required:
+      - email
+      - password
+    LoginResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        requires_2fa:
+          type: boolean
+        challenge_token:
+          type: string
+      required:
+      - status
+    Me:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        locale:
+          type: string
+        email_verified:
+          type: boolean
+      required:
+      - email
+      - email_verified
+      - id
+      - locale
+    PasswordResetConfirm:
+      type: object
+      properties:
+        token:
+          type: string
+          writeOnly: true
+          maxLength: 512
+        new_password:
+          type: string
+          writeOnly: true
+          maxLength: 256
+      required:
+      - new_password
+      - token
+    PasswordResetRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+      required:
+      - email
     PlatformStatus:
       type: object
       properties:
@@ -43,3 +577,78 @@ components:
           type: string
       required:
       - status
+    Register:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 256
+        locale:
+          $ref: '#/components/schemas/LocaleEnum'
+        consent_document_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 8
+      required:
+      - consent_document_ids
+      - email
+      - locale
+      - password
+    Token:
+      type: object
+      properties:
+        token:
+          type: string
+          writeOnly: true
+          maxLength: 512
+      required:
+      - token
+    TotpCode:
+      type: object
+      properties:
+        code:
+          type: string
+          writeOnly: true
+          maxLength: 6
+          minLength: 6
+      required:
+      - code
+    TotpEnrollment:
+      type: object
+      properties:
+        secret:
+          type: string
+        recovery_codes:
+          type: array
+          items:
+            type: string
+      required:
+      - recovery_codes
+      - secret
+    TwoFactor:
+      type: object
+      properties:
+        challenge_token:
+          type: string
+          writeOnly: true
+          maxLength: 512
+        code:
+          type: string
+          writeOnly: true
+          maxLength: 32
+          minLength: 6
+      required:
+      - challenge_token
+      - code
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: qa_uz_session

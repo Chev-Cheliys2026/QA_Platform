@@ -15,12 +15,17 @@ ALLOWED_HOSTS = [
 INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
+    "contexts.identity.apps.IdentityConfig",
+    "contexts.consent.apps.ConsentConfig",
+    "contexts.orgs.apps.OrgsConfig",
+    "contexts.notifications.apps.NotificationsConfig",
     "contexts.platform.apps.PlatformConfig",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
     "observability.middleware.TraceIdMiddleware",
 ]
 
@@ -52,11 +57,16 @@ USE_TZ = True
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+]
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "UNAUTHENTICATED_USER": None,
+    "EXCEPTION_HANDLER": "platform_api.exceptions.problem_exception_handler",
 }
 
 SPECTACULAR_SETTINGS = {
@@ -71,6 +81,45 @@ CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/1")
 CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/2")
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 30
+CELERY_IMPORTS = ("contexts.platform.tasks", "contexts.notifications.tasks")
+CELERY_BEAT_SCHEDULE = {
+    "dispatch-pending-outbox": {
+        "task": "notifications.dispatch_pending_outbox",
+        "schedule": 5.0,
+    }
+}
+
+AUTH_TOKEN_KEY = os.getenv("AUTH_TOKEN_KEY", "dev-only-auth-token-key-change-me")
+AUTH_FIELD_KEY = os.getenv("AUTH_FIELD_KEY", "dev-only-field-key-change-me")
+AUTH_BASE_URL = os.getenv("AUTH_BASE_URL", "http://localhost:3000")
+AUTH_SESSION_COOKIE = "qa_uz_session"
+AUTH_SESSION_TTL_SECONDS = int(os.getenv("AUTH_SESSION_TTL_SECONDS", "43200"))
+AUTH_ACTION_TOKEN_TTL_SECONDS = int(os.getenv("AUTH_ACTION_TOKEN_TTL_SECONDS", "3600"))
+AUTH_RESET_TOKEN_TTL_SECONDS = int(os.getenv("AUTH_RESET_TOKEN_TTL_SECONDS", "1800"))
+AUTH_2FA_CHALLENGE_TTL_SECONDS = int(os.getenv("AUTH_2FA_CHALLENGE_TTL_SECONDS", "300"))
+AUTH_INVITATION_TOKEN_TTL_SECONDS = int(os.getenv("AUTH_INVITATION_TOKEN_TTL_SECONDS", "86400"))
+AUTH_COOKIE_SECURE = os.getenv("AUTH_COOKIE_SECURE", "false").lower() == "true"
+AUTH_LOGIN_ACCOUNT_LIMIT = int(os.getenv("AUTH_LOGIN_ACCOUNT_LIMIT", "5"))
+AUTH_LOGIN_IP_LIMIT = int(os.getenv("AUTH_LOGIN_IP_LIMIT", "20"))
+AUTH_EMAIL_ACCOUNT_LIMIT = int(os.getenv("AUTH_EMAIL_ACCOUNT_LIMIT", "3"))
+AUTH_EMAIL_IP_LIMIT = int(os.getenv("AUTH_EMAIL_IP_LIMIT", "10"))
+AUTH_THROTTLE_WINDOW_SECONDS = int(os.getenv("AUTH_THROTTLE_WINDOW_SECONDS", "900"))
+BREACHED_PASSWORD_CHECKER = os.getenv("BREACHED_PASSWORD_CHECKER", "demo")
+
+SMTP_HOST = os.getenv("SMTP_HOST", "mail")
+SMTP_PORT = int(os.getenv("SMTP_PORT", "1025"))
+SMTP_FROM_EMAIL = os.getenv("SMTP_FROM_EMAIL", "no-reply@qa-uz.invalid")
+SMTP_USE_TLS = os.getenv("SMTP_USE_TLS", "false").lower() == "true"
+DEV_EXPOSE_INVITATION_LINKS = os.getenv("DEV_EXPOSE_INVITATION_LINKS", "true").lower() == "true"
+
+CSRF_COOKIE_HTTPONLY = False
+CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SECURE = AUTH_COOKIE_SECURE
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "http://localhost:3000").split(",")
+    if origin.strip()
+]
 
 LOGGING = {
     "version": 1,

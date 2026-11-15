@@ -1,0 +1,44 @@
+[
+  {
+    "model": "consent.legaldocument",
+    "pk": "018f88b5-6f37-7000-8000-000000000001",
+    "fields": {
+      "slug": "account-terms",
+      "version": "demo-s1",
+      "locale": "uz-Latn-UZ",
+      "purpose": "account",
+      "content_template": "LEGAL-REVIEW-REQUIRED: QA Uz demo account terms template.",
+      "is_demo": true,
+      "is_active": true,
+      "created_at": "2026-11-16T00:00:00Z"
+    }
+  },
+  {
+    "model": "consent.legaldocument",
+    "pk": "018f88b5-6f37-7000-8000-000000000002",
+    "fields": {
+      "slug": "account-terms",
+      "version": "demo-s1",
+      "locale": "ru-UZ",
+      "purpose": "account",
+      "content_template": "LEGAL-REVIEW-REQUIRED: шаблон условий демо-аккаунта QA Uz.",
+      "is_demo": true,
+      "is_active": true,
+      "created_at": "2026-11-16T00:00:00Z"
+    }
+  },
+  {
+    "model": "consent.legaldocument",
+    "pk": "018f88b5-6f37-7000-8000-000000000003",
+    "fields": {
+      "slug": "account-terms",
+      "version": "demo-s1",
+      "locale": "en",
+      "purpose": "account",
+      "content_template": "LEGAL-REVIEW-REQUIRED: QA Uz demo account terms template.",
+      "is_demo": true,
+      "is_active": true,
+      "created_at": "2026-11-16T00:00:00Z"
+    }
+  }
+]
