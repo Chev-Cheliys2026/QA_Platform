@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import { currentLocale, SiteHeader } from "@/components/site-shell";
+import { QueryProvider } from "@/components/query-provider";
 import { translate } from "@/lib/i18n";
 
 import "./globals.css";
@@ -19,8 +20,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang={locale}>
       <body>
-        <SiteHeader />
-        {children}
+        <QueryProvider>
+          <SiteHeader />
+          {children}
+        </QueryProvider>
       </body>
     </html>
   );

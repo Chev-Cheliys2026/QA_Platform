@@ -1,0 +1,121 @@
+"use client";
+
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { type FormEvent, useSyncExternalStore } from "react";
+
+import { apiRequest, fragmentToken } from "@/lib/api";
+import type { Locale } from "@/lib/i18n";
+
+type Mode = "register" | "login" | "verify" | "reset" | "invitation";
+type Labels = {
+  email: string;
+  password: string;
+  newPassword: string;
+  submit: string;
+  pending: string;
+  success: string;
+  error: string;
+  consent: string;
+  missingToken: string;
+};
+type LegalDocument = { id: string; content_template: string };
+
+function subscribeToHashChange(onChange: () => void): () => void {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
+export function AuthPanel({
+  mode,
+  locale,
+  labels,
+}: Readonly<{ mode: Mode; locale: Locale; labels: Labels }>) {
+  const token = useSyncExternalStore(
+    subscribeToHashChange,
+    () => fragmentToken(window.location.hash),
+    () => undefined,
+  );
+  const legal = useQuery({
+    queryKey: ["legal-documents", locale],
+    queryFn: () => apiRequest<LegalDocument[]>(`/legal/documents?locale=${locale}`),
+    enabled: mode === "register",
+  });
+  const mutation = useMutation({
+    mutationFn: (payload: Record<string, unknown>) => {
+      const routes: Record<Mode, string> = {
+        register: "/auth/register",
+        login: "/auth/login",
+        verify: "/auth/verify-email",
+        reset: token ? "/auth/password/confirm" : "/auth/password/reset",
+        invitation: "/org-invitations/accept",
+      };
+      return apiRequest(routes[mode], { method: "POST", body: JSON.stringify(payload) });
+    },
+  });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    if (mode === "register") {
+      mutation.mutate({
+        email: data.get("email"),
+        password: data.get("password"),
+        locale,
+        consent_document_ids: legal.data?.map((item) => item.id) ?? [],
+      });
+    } else if (mode === "login") {
+      mutation.mutate({ email: data.get("email"), password: data.get("password") });
+    } else if (mode === "reset" && !token) {
+      mutation.mutate({ email: data.get("email") });
+    } else if (mode === "reset") {
+      mutation.mutate({ token, new_password: data.get("newPassword") });
+    } else {
+      mutation.mutate({ token });
+    }
+  }
+
+  const needsToken = mode === "verify" || mode === "invitation";
+  return (
+    <form className="auth-form" onSubmit={submit}>
+      {(mode === "register" || mode === "login" || (mode === "reset" && !token)) && (
+        <label>
+          <span>{labels.email}</span>
+          <input autoComplete="email" name="email" required type="email" />
+        </label>
+      )}
+      {(mode === "register" || mode === "login") && (
+        <label>
+          <span>{labels.password}</span>
+          <input
+            autoComplete={mode === "register" ? "new-password" : "current-password"}
+            minLength={12}
+            name="password"
+            required
+            type="password"
+          />
+        </label>
+      )}
+      {mode === "reset" && token && (
+        <label>
+          <span>{labels.newPassword}</span>
+          <input autoComplete="new-password" minLength={12} name="newPassword" required type="password" />
+        </label>
+      )}
+      {mode === "register" && (
+        <label className="consent-check">
+          <input disabled={!legal.data?.length} required type="checkbox" />
+          <span>{labels.consent}</span>
+        </label>
+      )}
+      {needsToken && !token ? (
+        <p role="alert">{labels.missingToken}</p>
+      ) : (
+        <button disabled={mutation.isPending || (mode === "register" && !legal.data?.length)} type="submit">
+          {mutation.isPending ? labels.pending : labels.submit}
+        </button>
+      )}
+      {mutation.isSuccess && <p role="status">{labels.success}</p>}
+      {mutation.isError && <p role="alert">{labels.error}</p>}
+    </form>
+  );
+}

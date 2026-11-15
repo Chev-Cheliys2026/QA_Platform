@@ -30,6 +30,7 @@ export async function SiteHeader() {
         <Link href="/">{translate(locale, "nav.home")}</Link>
         <Link href="/lab">{translate(locale, "nav.lab")}</Link>
         <Link href="/passport">{translate(locale, "nav.passport")}</Link>
+        <Link href="/login">{translate(locale, "nav.login")}</Link>
       </nav>
       <LanguageSwitcher
         label={translate(locale, "locale.label")}
