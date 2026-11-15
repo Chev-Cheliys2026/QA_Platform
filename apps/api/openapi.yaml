@@ -1,0 +1,45 @@
+openapi: 3.0.3
+info:
+  title: QA Uz API
+  version: 0.1.0
+  description: QA Uz public API contract.
+paths:
+  /api/v1/health:
+    get:
+      operationId: health_retrieve
+      tags:
+      - health
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformStatus'
+          description: ''
+  /api/v1/readiness:
+    get:
+      operationId: readiness_retrieve
+      tags:
+      - readiness
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformStatus'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformStatus'
+          description: ''
+components:
+  schemas:
+    PlatformStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+      - status

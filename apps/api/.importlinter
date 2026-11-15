@@ -1,0 +1,12 @@
+[importlinter]
+root_package = contexts
+
+[importlinter:contract:context-model-boundaries]
+name = Contexts do not import other contexts' models directly
+type = forbidden
+source_modules =
+    contexts.*
+forbidden_modules =
+    contexts.*.models
+allow_indirect_imports = true
+broken_contract_guidance = Use the target context's services.py or selectors.py, or publish an outbox event.
