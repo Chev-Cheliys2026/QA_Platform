@@ -8,6 +8,15 @@ x-api-environment: &api-environment
   DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-only-django-key-change-me}
   DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,api}
   DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
+  AUTH_TOKEN_KEY: ${AUTH_TOKEN_KEY:-dev-only-auth-token-key-change-me}
+  AUTH_FIELD_KEY: ${AUTH_FIELD_KEY:-dev-only-field-key-change-me}
+  AUTH_BASE_URL: ${AUTH_BASE_URL:-http://localhost:3000}
+  AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+  SMTP_HOST: ${SMTP_HOST:-mail}
+  SMTP_PORT: ${SMTP_PORT:-1025}
+  SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-no-reply@qa-uz.invalid}
+  SMTP_USE_TLS: ${SMTP_USE_TLS:-false}
+  DEV_EXPOSE_INVITATION_LINKS: ${DEV_EXPOSE_INVITATION_LINKS:-true}
 
 services:
   postgres:
@@ -67,7 +76,7 @@ services:
     build:
       context: ./apps/api
     environment: *api-environment
-    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"]
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py loaddata fixtures/demo/legal_documents.json && python manage.py runserver 0.0.0.0:8000"]
     ports:
       - "8000:8000"
     depends_on:
@@ -97,11 +106,22 @@ services:
       timeout: 5s
       retries: 20
 
+  beat:
+    build:
+      context: ./apps/api
+    environment: *api-environment
+    command: ["celery", "-A", "config", "beat", "--loglevel=INFO"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   web:
     build:
       context: ./apps/web
     environment:
-      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000/api/v1}
+      API_INTERNAL_BASE_URL: ${API_INTERNAL_BASE_URL:-http://api:8000/api/v1}
     ports:
       - "3000:3000"
     depends_on:
