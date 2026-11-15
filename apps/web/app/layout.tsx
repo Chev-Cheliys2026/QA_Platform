@@ -1,0 +1,27 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+
+import { currentLocale, SiteHeader } from "@/components/site-shell";
+import { translate } from "@/lib/i18n";
+
+import "./globals.css";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await currentLocale();
+  return {
+    title: translate(locale, "brand.name"),
+    description: translate(locale, "home.body"),
+  };
+}
+
+export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  const locale = await currentLocale();
+  return (
+    <html lang={locale}>
+      <body>
+        <SiteHeader />
+        {children}
+      </body>
+    </html>
+  );
+}

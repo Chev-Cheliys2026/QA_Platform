@@ -14,6 +14,7 @@ coverage/
 playwright-report/
 test-results/
 *.cdx.json
+*.tsbuildinfo
 
 .DS_Store
 Thumbs.db
