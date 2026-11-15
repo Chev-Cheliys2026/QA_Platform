@@ -4,6 +4,8 @@ drf-spectacular==0.30.0
 celery==5.7.0
 psycopg[binary]==3.3.9
 redis==8.1.0
+argon2-cffi==25.1.0
+cryptography==50.0.2
 
 # Development and CI tools.
 django-stubs==5.2.9
