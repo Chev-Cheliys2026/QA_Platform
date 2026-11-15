@@ -62,14 +62,14 @@ QA Uz — платформа, где знания QA проверяются на
 Код, комментарии, имена, коммиты, PR: английский. Документация: русский. Интерфейс: через i18n (`uz-Latn-UZ`, `ru-UZ`, `en`).
 
 ## 8. Команды
-Заполняется на Sprint 0 и поддерживается актуальным:
+Выполняются из корня репозитория (Docker Desktop + WSL2):
 ```
-setup:      TBD
-run:        TBD
-test:       TBD
-lint:       TBD
-typecheck:  TBD
-migrate:    TBD
+setup:      docker compose build
+run:        docker compose up --wait
+test:       docker compose exec -T api pytest && docker compose run --rm web-check npm test
+lint:       docker compose exec -T api sh -c "ruff check . && ruff format --check . && lint-imports"
+typecheck:  docker compose exec -T api mypy . && docker compose run --rm web-check npm run typecheck
+migrate:    docker compose exec -T api python manage.py migrate
 ```
 
 ## 9. Формат отчёта по завершении задачи
