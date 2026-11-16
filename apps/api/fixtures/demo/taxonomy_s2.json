@@ -1,0 +1,162 @@
+[
+  {
+    "model": "skills.taxonomyversion",
+    "pk": "018f88b5-6f37-7000-8000-000000001000",
+    "fields": {"version": "demo-1.0.0", "is_active": true, "published_at": "2026-11-16T00:00:00Z"}
+  },
+  {
+    "model": "skills.skill",
+    "pk": "018f88b5-6f37-7000-8000-000000001101",
+    "fields": {"slug": "requirements-analysis", "created_at": "2026-11-16T00:00:00Z"}
+  },
+  {
+    "model": "skills.skill",
+    "pk": "018f88b5-6f37-7000-8000-000000001102",
+    "fields": {"slug": "test-design", "created_at": "2026-11-16T00:00:00Z"}
+  },
+  {
+    "model": "skills.skill",
+    "pk": "018f88b5-6f37-7000-8000-000000001103",
+    "fields": {"slug": "bug-reporting", "created_at": "2026-11-16T00:00:00Z"}
+  },
+  {
+    "model": "skills.skill",
+    "pk": "018f88b5-6f37-7000-8000-000000001104",
+    "fields": {"slug": "api-postman", "created_at": "2026-11-16T00:00:00Z"}
+  },
+  {
+    "model": "skills.skill",
+    "pk": "018f88b5-6f37-7000-8000-000000001105",
+    "fields": {"slug": "sql", "created_at": "2026-11-16T00:00:00Z"}
+  },
+  {
+    "model": "skills.skill",
+    "pk": "018f88b5-6f37-7000-8000-000000001106",
+    "fields": {"slug": "test-automation", "created_at": "2026-11-16T00:00:00Z"}
+  },
+  {
+    "model": "skills.skill",
+    "pk": "018f88b5-6f37-7000-8000-000000001107",
+    "fields": {"slug": "security-basics", "created_at": "2026-11-16T00:00:00Z"}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002101",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001101", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "uz-Latn-UZ", "value": "Talablarni tahlil qilish", "normalized": "talablarni tahlil qilish", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002102",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001101", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "ru-UZ", "value": "Анализ требований", "normalized": "анализ требований", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002103",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001101", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "en", "value": "Requirements analysis", "normalized": "requirements analysis", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002201",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001102", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "uz-Latn-UZ", "value": "Test dizayni", "normalized": "test dizayni", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002202",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001102", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "ru-UZ", "value": "Тест-дизайн", "normalized": "тест-дизайн", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002203",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001102", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "en", "value": "Test design", "normalized": "test design", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002301",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001103", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "uz-Latn-UZ", "value": "Nuqsonlar haqida hisobot", "normalized": "nuqsonlar haqida hisobot", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002302",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001103", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "ru-UZ", "value": "Баг-репорты", "normalized": "баг-репорты", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002303",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001103", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "en", "value": "Bug reporting", "normalized": "bug reporting", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002401",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001104", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "uz-Latn-UZ", "value": "API va Postman", "normalized": "api va postman", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002402",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001104", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "ru-UZ", "value": "API и Postman", "normalized": "api и postman", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002403",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001104", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "en", "value": "API and Postman", "normalized": "api and postman", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002501",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001105", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "uz-Latn-UZ", "value": "SQL", "normalized": "sql", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002502",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001105", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "ru-UZ", "value": "SQL", "normalized": "sql", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002503",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001105", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "en", "value": "SQL", "normalized": "sql", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002601",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001106", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "uz-Latn-UZ", "value": "Avtotestlar", "normalized": "avtotestlar", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002602",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001106", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "ru-UZ", "value": "Автотесты", "normalized": "автотесты", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002603",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001106", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "en", "value": "Test automation", "normalized": "test automation", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002701",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001107", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "uz-Latn-UZ", "value": "Xavfsizlik asoslari", "normalized": "xavfsizlik asoslari", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002702",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001107", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "ru-UZ", "value": "Основы безопасности", "normalized": "основы безопасности", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillalias",
+    "pk": "018f88b5-6f37-7000-8000-000000002703",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001107", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000", "locale": "en", "value": "Security basics", "normalized": "security basics", "is_canonical": true}
+  },
+  {
+    "model": "skills.skillprerequisite",
+    "pk": "018f88b5-6f37-7000-8000-000000003001",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001102", "prerequisite": "018f88b5-6f37-7000-8000-000000001101", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000"}
+  },
+  {
+    "model": "skills.skillprerequisite",
+    "pk": "018f88b5-6f37-7000-8000-000000003002",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001103", "prerequisite": "018f88b5-6f37-7000-8000-000000001102", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000"}
+  },
+  {
+    "model": "skills.skillprerequisite",
+    "pk": "018f88b5-6f37-7000-8000-000000003003",
+    "fields": {"skill": "018f88b5-6f37-7000-8000-000000001106", "prerequisite": "018f88b5-6f37-7000-8000-000000001102", "taxonomy_version": "018f88b5-6f37-7000-8000-000000001000"}
+  }
+]

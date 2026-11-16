@@ -1,0 +1,40 @@
+from typing import Any
+
+from rest_framework import serializers
+
+from contexts.skills.models import SkillClaim
+
+
+class ApiSerializer(serializers.Serializer[Any]):
+    pass
+
+
+class SkillSerializer(ApiSerializer):
+    id = serializers.UUIDField()
+    slug = serializers.CharField()
+    name = serializers.CharField()
+    aliases = serializers.ListField(child=serializers.CharField())
+    prerequisite_ids = serializers.ListField(child=serializers.UUIDField())
+
+
+class TaxonomySerializer(ApiSerializer):
+    version = serializers.CharField()
+    skills = SkillSerializer(many=True)
+
+
+class ClaimCreateSerializer(ApiSerializer):
+    skill_id = serializers.UUIDField()
+    level = serializers.ChoiceField(choices=SkillClaim.Level.choices)
+    source = serializers.ChoiceField(choices=SkillClaim.Source.choices)  # type: ignore[assignment]
+
+
+class ClaimSerializer(ClaimCreateSerializer):
+    id = serializers.UUIDField(read_only=True)
+    slug = serializers.CharField(read_only=True)
+    name = serializers.CharField(read_only=True)
+
+
+class PassportSerializer(ApiSerializer):
+    claimed = ClaimSerializer(many=True)
+    course = SkillSerializer(many=True)
+    verified = SkillSerializer(many=True)

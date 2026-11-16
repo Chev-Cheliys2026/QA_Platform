@@ -1,1 +1,44 @@
-"""policies boundary for the profiles context."""
+import uuid
+
+from django.utils import timezone
+
+from contexts.orgs.selectors import active_organization_ids
+from contexts.profiles.models import CandidateProfile, ProfileVisibility, VisibilityGrant
+
+
+def _active_grants(
+    profile: CandidateProfile, viewer_user_id: uuid.UUID | None
+) -> list[VisibilityGrant]:
+    if viewer_user_id is None:
+        return []
+    organization_ids = active_organization_ids(viewer_user_id)
+    if not organization_ids:
+        return []
+    grants = profile.visibility_grants.filter(
+        organization_id__in=organization_ids,
+        expires_at__gt=timezone.now(),
+    ).select_related("revocation")
+    return [grant for grant in grants if not hasattr(grant, "revocation")]
+
+
+def can_view_profile(profile: CandidateProfile, viewer_user_id: uuid.UUID | None) -> bool:
+    if viewer_user_id == profile.user_id:
+        return True
+    if _active_grants(profile, viewer_user_id):
+        return True
+    mode = profile.visibility.mode
+    if mode in (ProfileVisibility.Mode.LINK, ProfileVisibility.Mode.PUBLIC):
+        return True
+    if mode == ProfileVisibility.Mode.EMPLOYERS and viewer_user_id is not None:
+        return bool(active_organization_ids(viewer_user_id))
+    return False
+
+
+def can_view_contacts(profile: CandidateProfile, viewer_user_id: uuid.UUID | None) -> bool:
+    if viewer_user_id == profile.user_id:
+        return True
+    return any(grant.contact_access for grant in _active_grants(profile, viewer_user_id))
+
+
+def grant_is_revoked(grant: VisibilityGrant) -> bool:
+    return hasattr(grant, "revocation")

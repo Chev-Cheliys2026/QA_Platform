@@ -256,6 +256,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuthStatus'
           description: ''
+  /api/v1/candidates/{public_id}:
+    get:
+      operationId: candidates_retrieve
+      parameters:
+      - in: path
+        name: public_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - candidates
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+          description: ''
+  /api/v1/candidates/{public_id}/passport:
+    get:
+      operationId: candidates_passport_retrieve
+      parameters:
+      - in: path
+        name: public_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - candidates
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Passport'
+          description: ''
   /api/v1/health:
     get:
       operationId: health_retrieve
@@ -282,6 +324,64 @@ paths:
                 items:
                   $ref: '#/components/schemas/LegalDocument'
           description: ''
+  /api/v1/me/claims:
+    get:
+      operationId: me_claims_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Claim'
+          description: ''
+    post:
+      operationId: me_claims_create
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ClaimCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ClaimCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+          description: ''
+  /api/v1/me/claims/{claim_id}:
+    delete:
+      operationId: me_claims_destroy
+      parameters:
+      - in: path
+        name: claim_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/me/consents:
     get:
       operationId: me_consents_list
@@ -323,6 +423,170 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ConsentReceipt'
+          description: ''
+  /api/v1/me/passport:
+    get:
+      operationId: me_passport_retrieve
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Passport'
+          description: ''
+  /api/v1/me/profile:
+    get:
+      operationId: me_profile_retrieve
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+          description: ''
+    patch:
+      operationId: me_profile_partial_update
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProfile'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProfile'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProfile'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+          description: ''
+  /api/v1/me/visibility:
+    get:
+      operationId: me_visibility_retrieve
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Visibility'
+          description: ''
+    put:
+      operationId: me_visibility_update
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Visibility'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Visibility'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Visibility'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Visibility'
+          description: ''
+  /api/v1/me/visibility-grants:
+    get:
+      operationId: me_visibility_grants_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Grant'
+          description: ''
+    post:
+      operationId: me_visibility_grants_create
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrantCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GrantCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GrantCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Grant'
+          description: ''
+  /api/v1/me/visibility-grants/{grant_id}/revoke:
+    post:
+      operationId: me_visibility_grants_revoke_create
+      parameters:
+      - in: path
+        name: grant_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrantRevoke'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GrantRevoke'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GrantRevoke'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Grant'
           description: ''
   /api/v1/org-invitations/accept:
     post:
@@ -401,6 +665,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/PlatformStatus'
           description: ''
+  /api/v1/skills:
+    get:
+      operationId: skills_retrieve
+      tags:
+      - skills
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Taxonomy'
+          description: ''
 components:
   schemas:
     AuthStatus:
@@ -410,6 +686,50 @@ components:
           type: string
       required:
       - status
+    BlankEnum:
+      enum:
+      - ''
+    Claim:
+      type: object
+      properties:
+        skill_id:
+          type: string
+          format: uuid
+        level:
+          $ref: '#/components/schemas/LevelEnum'
+        source:
+          $ref: '#/components/schemas/SourceEnum'
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        slug:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+      required:
+      - id
+      - level
+      - name
+      - skill_id
+      - slug
+      - source
+    ClaimCreate:
+      type: object
+      properties:
+        skill_id:
+          type: string
+          format: uuid
+        level:
+          $ref: '#/components/schemas/LevelEnum'
+        source:
+          $ref: '#/components/schemas/SourceEnum'
+      required:
+      - level
+      - skill_id
+      - source
     ConsentReceipt:
       type: object
       properties:
@@ -436,6 +756,73 @@ components:
           format: uuid
       required:
       - receipt_id
+    GoalEnum:
+      enum:
+      - first_job
+      - upskill
+      - automation
+      - leadership
+      - hiring
+      type: string
+      description: |-
+        * `first_job` - First job
+        * `upskill` - Upskill
+        * `automation` - Automation
+        * `leadership` - Leadership
+        * `hiring` - Hiring
+    Grant:
+      type: object
+      properties:
+        organization_id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+          maxLength: 64
+        contact_access:
+          type: boolean
+          default: false
+        expires_at:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        revoked:
+          type: boolean
+          readOnly: true
+      required:
+      - expires_at
+      - id
+      - organization_id
+      - purpose
+      - revoked
+    GrantCreate:
+      type: object
+      properties:
+        organization_id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+          maxLength: 64
+        contact_access:
+          type: boolean
+          default: false
+        expires_at:
+          type: string
+          format: date-time
+      required:
+      - expires_at
+      - organization_id
+      - purpose
+    GrantRevoke:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 120
     InvitationAccept:
       type: object
       properties:
@@ -494,6 +881,16 @@ components:
       - purpose
       - slug
       - version
+    LevelEnum:
+      enum:
+      - beginner
+      - intermediate
+      - advanced
+      type: string
+      description: |-
+        * `beginner` - Beginner
+        * `intermediate` - Intermediate
+        * `advanced` - Advanced
     LocaleEnum:
       enum:
       - uz-Latn-UZ
@@ -547,6 +944,37 @@ components:
       - email_verified
       - id
       - locale
+    ModeEnum:
+      enum:
+      - private
+      - link
+      - employers
+      - public
+      type: string
+      description: |-
+        * `private` - Private
+        * `link` - Link
+        * `employers` - Employers
+        * `public` - Public
+    Passport:
+      type: object
+      properties:
+        claimed:
+          type: array
+          items:
+            $ref: '#/components/schemas/Claim'
+        course:
+          type: array
+          items:
+            $ref: '#/components/schemas/Skill'
+        verified:
+          type: array
+          items:
+            $ref: '#/components/schemas/Skill'
+      required:
+      - claimed
+      - course
+      - verified
     PasswordResetConfirm:
       type: object
       properties:
@@ -570,6 +998,44 @@ components:
           maxLength: 254
       required:
       - email
+    PatchedProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        display_name:
+          type: string
+          maxLength: 80
+        city:
+          type: string
+          maxLength: 80
+        goal:
+          oneOf:
+          - $ref: '#/components/schemas/GoalEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        experience_years:
+          type: integer
+          maximum: 60
+          minimum: 0
+          nullable: true
+        work_formats:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkFormatsEnum'
+          maxItems: 3
+        hours_per_week:
+          type: integer
+          maximum: 80
+          minimum: 1
+          nullable: true
+        open_to_offers:
+          type: boolean
+        contact_email:
+          type: string
+          format: email
+          readOnly: true
     PlatformStatus:
       type: object
       properties:
@@ -577,6 +1043,54 @@ components:
           type: string
       required:
       - status
+    Profile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        display_name:
+          type: string
+          maxLength: 80
+        city:
+          type: string
+          maxLength: 80
+        goal:
+          oneOf:
+          - $ref: '#/components/schemas/GoalEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        experience_years:
+          type: integer
+          maximum: 60
+          minimum: 0
+          nullable: true
+        work_formats:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkFormatsEnum'
+          maxItems: 3
+        hours_per_week:
+          type: integer
+          maximum: 80
+          minimum: 1
+          nullable: true
+        open_to_offers:
+          type: boolean
+        contact_email:
+          type: string
+          format: email
+          readOnly: true
+      required:
+      - city
+      - contact_email
+      - display_name
+      - experience_years
+      - goal
+      - hours_per_week
+      - id
+      - open_to_offers
+      - work_formats
     Register:
       type: object
       properties:
@@ -601,6 +1115,53 @@ components:
       - email
       - locale
       - password
+    Skill:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        aliases:
+          type: array
+          items:
+            type: string
+        prerequisite_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - aliases
+      - id
+      - name
+      - prerequisite_ids
+      - slug
+    SourceEnum:
+      enum:
+      - self
+      - work
+      - education
+      type: string
+      description: |-
+        * `self` - Self-assessment
+        * `work` - Work
+        * `education` - Education
+    Taxonomy:
+      type: object
+      properties:
+        version:
+          type: string
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/Skill'
+      required:
+      - skills
+      - version
     Token:
       type: object
       properties:
@@ -647,6 +1208,28 @@ components:
       required:
       - challenge_token
       - code
+    Visibility:
+      type: object
+      properties:
+        mode:
+          $ref: '#/components/schemas/ModeEnum'
+        public_id:
+          type: string
+          format: uuid
+          readOnly: true
+      required:
+      - mode
+      - public_id
+    WorkFormatsEnum:
+      enum:
+      - remote
+      - hybrid
+      - onsite
+      type: string
+      description: |-
+        * `remote` - Remote
+        * `hybrid` - Hybrid
+        * `onsite` - On-site
   securitySchemes:
     cookieAuth:
       type: apiKey

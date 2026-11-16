@@ -51,6 +51,13 @@ def _now() -> datetime:
     return timezone.now()
 
 
+def set_user_locale(*, user_id: uuid.UUID, locale: str) -> None:
+    if locale not in User.Locale.values:
+        raise ValueError("Unsupported locale")
+    if User.objects.filter(id=user_id).update(locale=locale) != 1:
+        raise User.DoesNotExist
+
+
 @transaction.atomic
 def check_throttle(*, scope: str, subject: str, limit: int) -> None:
     now = _now()

@@ -18,6 +18,8 @@ INSTALLED_APPS = [
     "contexts.identity.apps.IdentityConfig",
     "contexts.consent.apps.ConsentConfig",
     "contexts.orgs.apps.OrgsConfig",
+    "contexts.profiles.apps.ProfilesConfig",
+    "contexts.skills.apps.SkillsConfig",
     "contexts.notifications.apps.NotificationsConfig",
     "contexts.platform.apps.PlatformConfig",
 ]

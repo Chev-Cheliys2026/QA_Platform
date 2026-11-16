@@ -1,3 +1,4 @@
+import uuid
 from typing import Any
 
 from django.conf import settings
@@ -46,3 +47,8 @@ def authenticated_user(request: Request) -> User:
     if not isinstance(user, User):
         raise AuthenticationFailed("Authentication failed")
     return user
+
+
+def optional_authenticated_user_id(request: Request) -> uuid.UUID | None:
+    user: Any = request.user
+    return user.id if isinstance(user, User) else None
