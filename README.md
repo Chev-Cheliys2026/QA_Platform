@@ -1,6 +1,6 @@
 # QA Uz
 
-QA Uz — платформа практической проверки QA-навыков: навык → задание → отправка → оценка → evidence. S1 добавляет demo-регистрацию, подтверждение email и reset через локальный Mailpit, cookie-сессии, согласия, invitation и обязательный 2FA для staff.
+QA Uz — платформа практической проверки QA-навыков: навык → задание → отправка → оценка → evidence. S2 добавляет профиль кандидата, управляемую видимость, ограниченные по времени grants и паспорт навыков без сводного процента.
 
 ## Быстрый запуск (WSL2)
 
@@ -20,6 +20,14 @@ docker compose ps
 ## Проверки
 
 Актуальные команды setup/run/test/lint/typecheck/migrate перечислены в `AGENTS.md`. CI повторяет их на чистой PostgreSQL, сверяет OpenAPI, выполняет реальную Celery health-задачу, dependency audit, формирует CycloneDX SBOM и сканирует git на секреты.
+
+Privacy-сценарий S2 запускается отдельно в headless Chromium:
+
+```bash
+docker compose --profile checks run --build --rm privacy-e2e
+```
+
+Он создаёт только demo-аккаунт через локальный Mailpit и проверяет SSR/404, немедленное закрытие ссылки, `noindex`, отсутствие email и раздельные категории паспорта. Токен подтверждения не печатается.
 
 ## Зафиксированные версии
 
@@ -43,8 +51,9 @@ docker compose ps
 | Docker Engine / Compose, проверенные локально | 29.8.0 / 5.5.1 |
 | GitHub Actions | checkout 7.0.1; setup-python 7.1.0; setup-node 7.1.0; upload-artifact 7.0.2 |
 | Gitleaks | 8.30.1 |
+| Playwright Python (только e2e) | 1.65.2; образ `mcr.microsoft.com/playwright/python:v1.65.2-noble` |
 
-Полный Python-граф закреплён в `apps/api/requirements.lock`, npm-граф — в `apps/web/package-lock.json`. Источники: официальные страницы [Django 5.2 LTS](https://docs.djangoproject.com/en/5.2/releases/5.2/), [Node.js releases](https://nodejs.org/en/about/previous-releases), [Next.js support policy](https://nextjs.org/support-policy), registries [argon2-cffi](https://pypi.org/project/argon2-cffi/), [cryptography](https://pypi.org/project/cryptography/) и [React Query](https://www.npmjs.com/package/@tanstack/react-query), official Docker images [PostgreSQL](https://hub.docker.com/_/postgres) и [Redis](https://hub.docker.com/_/redis), [Garage quick start](https://garagehq.deuxfleurs.fr/documentation/quick-start/), [Mailpit releases](https://github.com/axllent/mailpit/releases).
+Полный Python-граф закреплён в `apps/api/requirements.lock`, npm-граф — в `apps/web/package-lock.json`, e2e-граф — в `apps/web/e2e/requirements.lock`. Источники: официальные страницы [Django 5.2 LTS](https://docs.djangoproject.com/en/5.2/releases/5.2/), [Node.js releases](https://nodejs.org/en/about/previous-releases), [Next.js support policy](https://nextjs.org/support-policy), registries [argon2-cffi](https://pypi.org/project/argon2-cffi/), [cryptography](https://pypi.org/project/cryptography/), [Playwright 1.65.2](https://pypi.org/project/playwright/1.65.2/) и [React Query](https://www.npmjs.com/package/@tanstack/react-query), official Docker images [PostgreSQL](https://hub.docker.com/_/postgres) и [Redis](https://hub.docker.com/_/redis), [Microsoft Playwright registry](https://mcr.microsoft.com/product/playwright), [Garage quick start](https://garagehq.deuxfleurs.fr/documentation/quick-start/), [Mailpit releases](https://github.com/axllent/mailpit/releases).
 
 ## Обоснование прямых зависимостей
 
@@ -68,9 +77,12 @@ docker compose ps
 | Garage | поддерживаемое локальное S3-совместимое хранилище вместо неподдерживаемого MinIO Community container image |
 | Mailpit | локальный SMTP-приёмник без внешней отправки писем |
 | Gitleaks | CI-проверка отсутствия секретов |
+| Playwright Python 1.65.2 | реальный Chromium-тест SSR и cache/privacy-переходов PROF-002/PRIV-003; изолирован в e2e-образе и не входит в production API |
 
 Транзитивные зависимости отдельно не выбираются: их точные версии фиксируют lockfiles. Новая зависимость требует заполнить раздел «Зависимости» в PR-шаблоне.
 
-## Ограничения S1
+## Ограничения S1–S2
 
 Значения в `.env.example` предназначены только для локальной разработки и не являются секретами. Доставка писем проверяется только через Mailpit. Выбор production email provider/domain — `VERIFY-EXTERNAL` (Q-10), юридические шаблоны — `LEGAL-REVIEW-REQUIRED`, production-проверка утёкших паролей — Q-18. Узбекские строки требуют вычитки носителем.
+
+Переводы таксономии и интерфейса S2 требуют вычитки носителями (Q-20). Режим `employers` и grants следуют безопасному допущению Q-19/ADR-0008 до продуктового подтверждения.

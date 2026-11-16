@@ -51,11 +51,12 @@ POST создания сессии лаба, отправки, отклика, �
 | Группа | Метод и путь |
 |---|---|
 | Auth | `POST /auth/register`, `/auth/verify-email`, `/auth/login`, `/auth/logout`, `/auth/password/reset`, `/auth/password/confirm` |
-| Профиль | `GET/PATCH /me/profile`, `GET/PUT /me/visibility`, `GET/POST/DELETE /me/claims` |
+| Профиль | `GET/PATCH /me/profile`, `GET/PUT /me/visibility`, `GET/POST /me/visibility-grants`, `POST /me/visibility-grants/{id}/revoke`, `GET /candidates/{public_id}` |
+| Навыки | `GET /skills`, `GET/POST /me/claims`, `DELETE /me/claims/{id}` |
 | Согласия | `GET /legal/documents`, `POST /me/consents`, `POST /me/data-requests` |
 | Лабы | `GET /labs`, `POST /labs/{id}/sessions`, `GET /lab-sessions/{id}`, `POST /lab-sessions/{id}/reset`, `POST /lab-sessions/{id}/finish` |
 | Отправки | `POST /lab-sessions/{id}/submissions`, `PATCH /submissions/{id}`, `POST /submissions/{id}/submit`, `POST /submissions/{id}/appeal` |
-| Паспорт | `GET /me/passport`, `GET /me/opportunities`, `GET /verify/{evidence_id}` (публичный) |
+| Паспорт | `GET /me/passport`, `GET /candidates/{public_id}/passport`, `GET /me/opportunities`, `GET /verify/{evidence_id}` (публичный) |
 | Вакансии | `GET /jobs`, `GET /jobs/{id}`, `POST /jobs/{id}/applications`, `GET /me/applications`, `POST /applications/{id}/withdraw` |
 | Организация | `POST /orgs`, `POST /orgs/{id}/verification`, `POST/PATCH /orgs/{id}/jobs`, `POST /jobs/{id}/submit-for-review`, `GET /jobs/{id}/applications`, `POST /applications/{id}/transition`, `POST /candidates/{id}/contact-requests` |
 | Ревью | `GET /review/queue`, `POST /review/{assignment_id}/scores`, `POST /review/{assignment_id}/finalize` |
