@@ -28,6 +28,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     headers,
     credentials: "include",
   });
+  if (response.status === 204) return undefined as T;
   const payload = (await response.json()) as T | ApiProblem;
   if (!response.ok) {
     const problem = payload as ApiProblem;

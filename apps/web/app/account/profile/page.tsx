@@ -1,0 +1,17 @@
+import { ProfilePanel } from "@/components/profile-panel";
+import { currentLocale } from "@/components/site-shell";
+import { type MessageKey, translate } from "@/lib/i18n";
+
+const keys = [
+  "loading", "error", "details", "language", "uz", "ru", "en", "displayName", "city", "goal", "firstJob", "upskill",
+  "automation", "leadership", "hiring", "experience", "workFormats", "remote", "hybrid",
+  "onsite", "hours", "openToOffers", "save", "visibility", "mode", "private", "link",
+  "employers", "public", "publicId", "grants", "organizationId", "purpose", "expiresAt",
+  "contactAccess", "createGrant", "revoked", "active", "revoke", "success",
+] as const;
+
+export default async function ProfilePage() {
+  const locale = await currentLocale();
+  const labels = Object.fromEntries(keys.map((key) => [key, translate(locale, `profile.${key}` as MessageKey)]));
+  return <main className="page candidate-page"><p className="eyebrow">{translate(locale, "profile.eyebrow")}</p><h1 className="auth-title">{translate(locale, "profile.title")}</h1><p className="lede">{translate(locale, "profile.body")}</p><ProfilePanel labels={labels} /></main>;
+}

@@ -185,7 +185,11 @@ a {
   gap: 0.5rem;
 }
 
-.auth-form input {
+.auth-form input,
+.auth-form select,
+.profile-settings input,
+.profile-settings select,
+.claim-form select {
   min-height: 3rem;
   padding: 0.75rem 0.9rem;
   border: 1px solid var(--line);
@@ -193,6 +197,115 @@ a {
   color: var(--fg);
   background: var(--bg-0);
   font: inherit;
+}
+
+.candidate-page,
+.passport-page {
+  max-width: 76rem;
+  margin-inline: auto;
+}
+
+.candidate-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 0.85fr);
+  gap: 2rem;
+  margin-top: 2rem;
+}
+
+.candidate-grid .auth-form {
+  margin-top: 0;
+}
+
+.candidate-grid fieldset {
+  display: grid;
+  gap: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.profile-settings {
+  align-self: start;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
+  background: rgb(11 11 59 / 72%);
+}
+
+.profile-settings > label,
+.grant-form label,
+.claim-form label {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.grant-form,
+.claim-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.mono-line,
+.privacy-note,
+.skill-row p {
+  color: var(--fg-muted);
+  font: 500 0.82rem "JetBrains Mono", ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 2rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs button,
+.claim-form button,
+.skill-row button,
+.grant-form button {
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem 0.75rem 0 0;
+  color: var(--fg);
+  background: var(--bg-1);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tabs button[aria-selected="true"] {
+  color: var(--bg-0);
+  background: var(--proof);
+}
+
+.claim-form {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  margin-top: 1.5rem;
+}
+
+.passport-section {
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+}
+
+.passport-section.verified {
+  border-color: var(--proof);
+}
+
+.skill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.skill-row p {
+  margin: 0.25rem 0 0;
 }
 
 .auth-form button {
@@ -279,6 +392,11 @@ a {
   }
 
   .foundation-row {
+    grid-template-columns: 1fr;
+  }
+
+  .candidate-grid,
+  .claim-form {
     grid-template-columns: 1fr;
   }
 }
