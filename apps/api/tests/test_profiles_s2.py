@@ -1,3 +1,5 @@
+import json
+import logging
 from datetime import timedelta
 from typing import Any, Protocol, cast
 
@@ -16,6 +18,7 @@ from contexts.profiles.models import (
     VisibilityGrantRevocation,
 )
 from contexts.skills.models import Skill, SkillClaim, SkillPrerequisite, TaxonomyVersion
+from observability.logging import JsonFormatter
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -350,3 +353,22 @@ def test_tc_priv_009_anonymous_cannot_use_owner_endpoints() -> None:
     assert client.get("/api/v1/me/visibility").status_code in (401, 403)
     assert client.get("/api/v1/me/claims").status_code in (401, 403)
     assert client.get("/api/v1/me/passport").status_code in (401, 403)
+
+
+def test_tc_priv_010_public_profile_identifier_is_not_logged(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """TC-PRIV-010 [PRIV-003]: dynamic profile identifiers are replaced by route patterns."""
+    public_id = "01a1e2fd-aa24-7112-a876-97b8941150cc"
+    with caplog.at_level(logging.INFO, logger="qa_uz.request"):
+        assert APIClient().get(f"/api/v1/candidates/{public_id}").status_code == 404
+    application_records = [record for record in caplog.records if record.name == "qa_uz.request"]
+    assert public_id not in " ".join(record.getMessage() for record in application_records)
+    assert any(
+        getattr(record, "path", None) == "api/v1/candidates/<uuid:public_id>"
+        for record in application_records
+    )
+    django_record = next(record for record in caplog.records if record.name == "django.request")
+    rendered = json.loads(JsonFormatter().format(django_record))
+    assert public_id not in str(rendered)
+    assert rendered["path"] == "api/v1/candidates/<uuid:public_id>"

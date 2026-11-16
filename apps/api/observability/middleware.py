@@ -16,12 +16,13 @@ class TraceIdMiddleware:
         request.trace_id = trace_id  # type: ignore[attr-defined]
         response = self.get_response(request)
         response["X-Trace-Id"] = trace_id
+        route = request.resolver_match.route if request.resolver_match else request.path
         logger.info(
             "request_completed",
             extra={
                 "trace_id": trace_id,
                 "method": request.method,
-                "path": request.path,
+                "path": route,
                 "status_code": response.status_code,
             },
         )
