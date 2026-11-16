@@ -123,3 +123,12 @@ jobs:
         run: >-
           docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1
           detect --source=/repo --redact --no-banner --exit-code=1
+
+  privacy-e2e:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: docker compose up -d --build --wait postgres redis mail api worker beat web
+      - run: docker compose --profile checks run --build --rm privacy-e2e
+      - if: always()
+        run: docker compose logs --no-color api worker beat web

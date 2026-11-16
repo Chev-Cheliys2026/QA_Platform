@@ -1,0 +1,183 @@
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+import uuid
+
+from playwright.sync_api import BrowserContext, Page, sync_playwright
+
+BASE_URL = os.getenv("E2E_BASE_URL", "http://localhost:3000")
+MAILPIT_API_URL = os.getenv("MAILPIT_API_URL", "http://localhost:8025")
+PASSWORD = "Demo-Playwright-Password-2026!"
+CURRENT_STEP = "startup"
+
+
+def mark(step: str) -> None:
+    global CURRENT_STEP
+    CURRENT_STEP = step
+
+
+def wait_for_http(url: str) -> None:
+    for _ in range(60):
+        try:
+            with urllib.request.urlopen(url, timeout=2):
+                return
+        except (OSError, urllib.error.URLError):
+            time.sleep(1)
+    raise AssertionError("service readiness timeout")
+
+
+def mailpit_json(path: str) -> dict[str, object]:
+    with urllib.request.urlopen(f"{MAILPIT_API_URL}{path}", timeout=5) as response:
+        payload: dict[str, object] = json.load(response)
+    return payload
+
+
+def clear_mailpit() -> None:
+    request = urllib.request.Request(f"{MAILPIT_API_URL}/api/v1/messages", method="DELETE")
+    with urllib.request.urlopen(request, timeout=5):
+        pass
+
+
+def verification_token() -> str:
+    for _ in range(20):
+        listing = mailpit_json("/api/v1/messages")
+        messages = listing.get("messages")
+        if isinstance(messages, list) and messages:
+            message_id = messages[0]["ID"]
+            message = mailpit_json(f"/api/v1/message/{message_id}")
+            text = message.get("Text")
+            if isinstance(text, str):
+                match = re.search(r"#token=([^\s]+)", text)
+                if match:
+                    return match.group(1)
+        time.sleep(1)
+    raise AssertionError("verification delivery timeout")
+
+
+def goto_ready(page: Page, path: str) -> int:
+    response = page.goto(f"{BASE_URL}{path}")
+    page.wait_for_load_state("networkidle")
+    return response.status if response is not None else 0
+
+
+def public_id(page: Page) -> str:
+    text = page.locator(".mono-line").inner_text()
+    match = re.search(r"[0-9a-f]{8}-[0-9a-f-]{27,}", text, re.IGNORECASE)
+    if not match:
+        raise AssertionError("public id missing")
+    return match.group(0)
+
+
+def set_visibility(page: Page, mode: str) -> str:
+    with page.expect_response(
+        lambda response: response.request.method == "PUT"
+        and response.url.endswith("/api/v1/me/visibility")
+    ) as response_info:
+        page.locator(".profile-settings select").first.select_option(mode)
+    payload = response_info.value.json()
+    page.wait_for_load_state("networkidle")
+    return str(payload["public_id"])
+
+
+def assert_concealed(context: BrowserContext, profile_id: str, display_name: str) -> None:
+    page = context.new_page()
+    status = goto_ready(page, f"/candidate/{profile_id}")
+    content = page.content()
+    assert status == 404
+    assert display_name not in content
+    assert "@example.invalid" not in content
+    page.close()
+
+
+def run() -> None:
+    mark("service readiness")
+    wait_for_http(BASE_URL)
+    wait_for_http(MAILPIT_API_URL)
+    clear_mailpit()
+    email = f"privacy-{uuid.uuid4().hex[:12]}@example.invalid"
+    display_name = "Privacy Demo Candidate"
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True)
+        owner = browser.new_context()
+        page = owner.new_page()
+        console_errors: list[str] = []
+        page.on("console", lambda message: console_errors.append(message.type) if message.type == "error" else None)
+
+        mark("registration")
+        goto_ready(page, "/register")
+        page.locator('input[name="email"]').fill(email)
+        page.locator('input[name="password"]').fill(PASSWORD)
+        page.locator(".consent-check input").check()
+        page.locator('form.auth-form button[type="submit"]').click()
+        page.locator('form.auth-form [role="status"]').wait_for()
+
+        mark("email verification")
+        token = verification_token()
+        goto_ready(page, f"/verify-email#token={token}")
+        page.locator('form.auth-form button[type="submit"]').click()
+        page.locator('form.auth-form [role="status"]').wait_for()
+
+        mark("login")
+        goto_ready(page, "/login")
+        page.locator('input[name="email"]').fill(email)
+        page.locator('input[name="password"]').fill(PASSWORD)
+        page.locator('form.auth-form button[type="submit"]').click()
+        page.locator('form.auth-form [role="status"]').wait_for()
+
+        mark("profile edit")
+        goto_ready(page, "/account/profile")
+        page.locator('input[name="displayName"]').fill(display_name)
+        page.locator('input[name="city"]').fill("Toshkent")
+        page.locator('select[name="goal"]').select_option("first_job")
+        page.locator('input[name="openToOffers"]').check()
+        page.locator('form.auth-form button[type="submit"]').click()
+        page.locator('[role="status"]').wait_for()
+
+        mark("private concealment")
+        original_id = public_id(page)
+        anonymous = browser.new_context()
+        assert_concealed(anonymous, original_id, display_name)
+
+        mark("link visibility")
+        link_id = set_visibility(page, "link")
+        assert link_id != original_id
+        public_page = anonymous.new_page()
+        assert goto_ready(public_page, f"/candidate/{link_id}") == 200
+        assert display_name in public_page.locator("h1").inner_text()
+        assert email not in public_page.content()
+        robots = public_page.locator('meta[name="robots"]').get_attribute("content") or ""
+        assert "noindex" in robots
+        public_page.close()
+
+        mark("link revocation")
+        set_visibility(page, "private")
+        assert_concealed(anonymous, link_id, display_name)
+        mark("public visibility")
+        set_visibility(page, "public")
+        public_page = anonymous.new_page()
+        assert goto_ready(public_page, f"/candidate/{link_id}") == 200
+        assert email not in public_page.content()
+        public_page.close()
+
+        mark("passport categories")
+        goto_ready(page, "/passport")
+        page.locator('.claim-form button[type="submit"]').click()
+        page.locator(".skill-row").wait_for()
+        assert page.locator(".passport-section").count() == 3
+        assert not console_errors
+        anonymous.close()
+        owner.close()
+        browser.close()
+
+
+if __name__ == "__main__":
+    try:
+        run()
+    except Exception:
+        print(f"profile privacy e2e failed at {CURRENT_STEP}; sensitive details suppressed", file=sys.stderr)
+        raise SystemExit(1)
+    print("profile privacy e2e passed")
