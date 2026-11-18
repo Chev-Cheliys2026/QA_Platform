@@ -212,6 +212,11 @@ a {
   margin-top: 2rem;
 }
 
+.lab-control, .lab-session { display: grid; gap: 1rem; }
+.lab-card { align-items: center; background: var(--surface); border: 1px solid var(--line); display: flex; justify-content: space-between; padding: 1.25rem; }
+.lab-session { background: var(--surface); border-left: 4px solid var(--accent); margin-top: 1rem; padding: 1.25rem; }
+.lab-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+
 .candidate-grid .auth-form {
   margin-top: 0;
 }
