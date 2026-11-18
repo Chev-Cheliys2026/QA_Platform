@@ -13,7 +13,9 @@ docker compose exec -T api python manage.py check_celery
 docker compose ps
 ```
 
-После запуска: web — `http://localhost:3000`, API health — `http://localhost:8000/api/v1/health`, Shop Lab — `http://localhost:8080`, Mailpit — `http://localhost:8025`, S3 endpoint — `http://localhost:9000`.
+После запуска: платформа — `http://app.localhost`, Shop Lab — `http://lab.localhost`, API health — `http://localhost:8000/api/v1/health`, Mailpit — `http://localhost:8025`, S3 endpoint — `http://localhost:9000`. Платформа и лаборатория идут через один локальный порт, но разные host names; cookie платформы host-only и не передаётся lab-host.
+
+В WSL2 команды выполняются из каталога репозитория на смонтированном диске Windows. Docker Desktop должен иметь включённую WSL integration; затем `docker compose up --build --wait` поднимает gateway на порту 80. Для проверки S3: `docker compose --profile checks run --build --rm lab-e2e`, `python scripts/scan_lab_leaks.py` и `sh scripts/chaos_lab_cleanup.sh`.
 
 Остановка: `docker compose down`. Удаление локальных данных выполняется только явно: `docker compose down --volumes`.
 
