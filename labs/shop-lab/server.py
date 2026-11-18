@@ -1,0 +1,324 @@
+import hashlib
+import hmac
+import http.cookies
+import json
+import os
+import secrets
+import threading
+import urllib.error
+import urllib.request
+import uuid
+from datetime import datetime, timezone
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+API_BASE = os.getenv("API_INTERNAL_BASE_URL", "http://api:8000/api/v1")
+TRACE_KEY = os.getenv("LAB_TRACE_HMAC_KEY", "dev-only-lab-trace-key-change-me")
+INTERNAL_KEY = os.getenv("LAB_INTERNAL_KEY", "dev-only-lab-internal-key-change-me")
+PUBLIC_DIR = Path(__file__).parent / "public"
+COOKIE_NAME = "qa_uz_lab"
+
+ROUNDING = "a91f6c2e7b4d"
+NEGATIVE_QUANTITY = "c37a0d8f15e2"
+PRICE_BOUNDARY = "e48b3a90c761"
+EMAIL_CLASS = "f52c8d14a903"
+ORDER_ACCESS = "b64e2f09d835"
+
+RUNTIMES: dict[str, dict[str, Any]] = {}
+LOCK = threading.RLock()
+
+
+def canonical(payload: dict[str, object]) -> bytes:
+    return json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+
+
+def cart_total(quantity: int, unit_price_minor: int, defect_active: bool) -> float:
+    value = quantity * unit_price_minor / 100
+    return round(value, 1 if defect_active else 2)
+
+
+def quantity_is_allowed(quantity: int, defect_active: bool) -> bool:
+    return defect_active or quantity >= 0
+
+
+def price_is_visible(price_minor: int, limit_minor: int, defect_active: bool) -> bool:
+    return price_minor < limit_minor if defect_active else price_minor <= limit_minor
+
+
+def email_is_allowed(value: str, variant: str | None) -> bool:
+    local, separator, domain = value.partition("@")
+    normal = bool(local and separator and "." in domain and not domain.startswith("."))
+    if variant == "missing_tld":
+        return bool(local and separator and domain)
+    if variant == "plus_alias" and "+" in local:
+        return False
+    return normal
+
+
+def order_is_visible(is_owner: bool, defect_active: bool) -> bool:
+    return is_owner or defect_active
+
+
+def api_json(path: str, payload: dict[str, object]) -> dict[str, Any]:
+    request = urllib.request.Request(
+        f"{API_BASE}{path}",
+        data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=5) as response:
+        result: dict[str, Any] = json.load(response)
+        return result
+
+
+def fresh_state() -> dict[str, object]:
+    return {"quantity": 1, "reset_count": 0, "trace_seq": 0}
+
+
+def behavior(runtime: dict[str, Any], key: str) -> dict[str, object] | None:
+    value = runtime["behaviors"].get(key)
+    return value if isinstance(value, dict) else None
+
+
+def emit_trace(runtime: dict[str, Any], key: str) -> None:
+    runtime["trace_seq"] += 1
+    payload: dict[str, object] = {
+        "version": 1,
+        "session_id": runtime["session_id"],
+        "seq": runtime["trace_seq"],
+        "kind": "behavior_triggered",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "nonce": secrets.token_hex(16),
+        "payload": {"behavior_key": key},
+    }
+    signature = hmac.new(TRACE_KEY.encode(), canonical(payload), hashlib.sha256).hexdigest()
+    request = urllib.request.Request(
+        f"{API_BASE}/internal/lab-trace",
+        data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json", "X-Lab-Signature": signature},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            if response.status != HTTPStatus.ACCEPTED:
+                raise RuntimeError("trace_rejected")
+    except urllib.error.URLError as exc:
+        runtime["trace_seq"] -= 1
+        raise RuntimeError("trace_unavailable") from exc
+
+
+def sync_runtime(runtime: dict[str, Any]) -> None:
+    state = api_json(
+        "/internal/lab-state",
+        {"session_id": runtime["session_id"], "access_token": runtime["access_token"]},
+    )
+    if state["state"] not in ("running", "paused"):
+        raise PermissionError("session_closed")
+    reset_count = int(state["reset_count"])
+    if reset_count != runtime["reset_count"]:
+        trace_seq = runtime["trace_seq"]
+        runtime.update(fresh_state())
+        runtime["trace_seq"] = trace_seq
+        runtime["reset_count"] = reset_count
+
+
+class ShopLabHandler(BaseHTTPRequestHandler):
+    server_version = "qa-uz-shop-lab"
+
+    def log_message(self, format: str, *args: object) -> None:
+        print(json.dumps({"event": "lab_request", "method": self.command, "path": self.path.split("?", 1)[0]}))
+
+    def _json(self, status: int, payload: object) -> None:
+        body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "private, no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _body(self) -> dict[str, Any]:
+        length = int(self.headers.get("Content-Length", "0"))
+        if length > 4096:
+            raise ValueError("payload_too_large")
+        payload: dict[str, Any] = json.loads(self.rfile.read(length) or b"{}")
+        return payload
+
+    def _token(self) -> str | None:
+        cookie = http.cookies.SimpleCookie(self.headers.get("Cookie", ""))
+        morsel = cookie.get(COOKIE_NAME)
+        return morsel.value if morsel else None
+
+    def _runtime(self) -> dict[str, Any]:
+        token = self._token()
+        if token is None:
+            raise PermissionError("session_missing")
+        with LOCK:
+            runtime = RUNTIMES.get(token)
+            if runtime is None:
+                raise PermissionError("session_missing")
+            sync_runtime(runtime)
+            return runtime
+
+    def _asset(self, path: Path, content_type: str) -> None:
+        if not path.is_file() or PUBLIC_DIR.resolve() not in path.resolve().parents:
+            self.send_error(404)
+            return
+        body = path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self) -> None:
+        parsed = urlparse(self.path)
+        if parsed.path == "/health":
+            self._json(200, {"status": "ok"})
+            return
+        if parsed.path == "/":
+            self._asset(PUBLIC_DIR / "index.html", "text/html; charset=utf-8")
+            return
+        if parsed.path.startswith("/assets/"):
+            name = parsed.path.removeprefix("/assets/")
+            content_type = "text/javascript" if name.endswith(".js") else "text/css"
+            self._asset(PUBLIC_DIR / name, content_type)
+            return
+        if parsed.path.startswith("/internal/sessions/"):
+            if not hmac.compare_digest(
+                self.headers.get("X-Lab-Internal-Key", ""), INTERNAL_KEY
+            ):
+                self._json(404, {"code": "not_found"})
+                return
+            session_id = parsed.path.rsplit("/", 1)[1]
+            with LOCK:
+                exists = any(
+                    value["session_id"] == session_id for value in RUNTIMES.values()
+                )
+            self._json(200 if exists else 404, {"exists": exists})
+            return
+        try:
+            runtime = self._runtime()
+            if parsed.path == "/api/session":
+                self._json(200, {"build": runtime["build"], "expires_at": runtime["expires_at"], "locale": runtime["locale"]})
+                return
+            if parsed.path == "/api/catalog":
+                boundary = behavior(runtime, PRICE_BOUNDARY)
+                boundary_minor = int(boundary["boundary_price_minor"]) if boundary else 5000
+                items = [{"id": "demo-1", "name_key": "notebook", "price_minor": 125}, {"id": "demo-2", "name_key": "headset", "price_minor": boundary_minor}]
+                maximum = parse_qs(parsed.query).get("max")
+                if maximum and maximum[0]:
+                    limit_minor = round(float(maximum[0]) * 100)
+                    if boundary and any(item["price_minor"] == limit_minor for item in items):
+                        emit_trace(runtime, PRICE_BOUNDARY)
+                    items = [item for item in items if price_is_visible(int(item["price_minor"]), limit_minor, bool(boundary))]
+                self._json(200, {"items": [{"id": item["id"], "name": item["name_key"], "price": int(item["price_minor"]) / 100} for item in items]})
+                return
+            if parsed.path == "/api/cart":
+                rounding = behavior(runtime, ROUNDING)
+                unit_minor = int(rounding["unit_price_minor"]) if rounding else 125
+                quantity = int(runtime["quantity"])
+                if rounding and (quantity * unit_minor) % 10:
+                    emit_trace(runtime, ROUNDING)
+                self._json(200, {"quantity": quantity, "total": cart_total(quantity, unit_minor, bool(rounding))})
+                return
+            if parsed.path.startswith("/api/orders/"):
+                order_id = int(parsed.path.rsplit("/", 1)[1])
+                is_owner = order_id == 4100
+                access = behavior(runtime, ORDER_ACCESS)
+                if not order_is_visible(is_owner, bool(access)):
+                    self._json(404, {"code": "not_found"})
+                    return
+                if not is_owner and access:
+                    emit_trace(runtime, ORDER_ACCESS)
+                self._json(200, {"id": order_id, "items": ["demo-item"], "currency": "demo"})
+                return
+            self._json(404, {"code": "not_found"})
+        except (PermissionError, urllib.error.URLError):
+            self._json(401, {"code": "session_expired"})
+        except (ValueError, RuntimeError):
+            self._json(422, {"code": "validation_failed"})
+
+    def do_POST(self) -> None:
+        if self.path == "/launch":
+            length = min(int(self.headers.get("Content-Length", "0")), 2048)
+            form = parse_qs(self.rfile.read(length).decode())
+            token = form.get("launch_token", [""])[0]
+            try:
+                launched = api_json("/internal/lab-launch", {"launch_token": token})
+            except urllib.error.URLError:
+                self._json(400, {"code": "invalid_token"})
+                return
+            access_token = str(launched["access_token"])
+            runtime = {
+                "session_id": str(launched["session_id"]),
+                "access_token": access_token,
+                "build": launched["build"],
+                "expires_at": launched["expires_at"],
+                "locale": launched["locale"],
+                "behaviors": {item["key"]: item["params"] for item in launched["behaviors"]},
+                **fresh_state(),
+            }
+            with LOCK:
+                RUNTIMES[access_token] = runtime
+            self.send_response(303)
+            self.send_header("Location", "/")
+            self.send_header(
+                "Set-Cookie", f"{COOKIE_NAME}={access_token}; Path=/; HttpOnly; SameSite=Strict"
+            )
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
+        try:
+            runtime = self._runtime()
+            payload = self._body()
+            if self.path == "/api/cart":
+                quantity = int(payload.get("quantity", 0))
+                negative = behavior(runtime, NEGATIVE_QUANTITY)
+                if not quantity_is_allowed(quantity, bool(negative)):
+                    self._json(422, {"code": "validation_failed"})
+                    return
+                runtime["quantity"] = quantity
+                if quantity < 0 and negative:
+                    emit_trace(runtime, NEGATIVE_QUANTITY)
+                self._json(200, {"status": "updated"})
+                return
+            if self.path == "/api/checkout":
+                email = str(payload.get("email", ""))
+                email_behavior = behavior(runtime, EMAIL_CLASS)
+                variant = str(email_behavior["validation_variant"]) if email_behavior else None
+                allowed = email_is_allowed(email, variant)
+                normal = email_is_allowed(email, None)
+                if email_behavior and allowed != normal:
+                    emit_trace(runtime, EMAIL_CLASS)
+                self._json(200 if allowed else 422, {"status": "accepted" if allowed else "rejected"})
+                return
+            self._json(404, {"code": "not_found"})
+        except (PermissionError, urllib.error.URLError):
+            self._json(401, {"code": "session_expired"})
+        except (ValueError, RuntimeError):
+            self._json(422, {"code": "validation_failed"})
+
+    def do_DELETE(self) -> None:
+        if not self.path.startswith("/internal/sessions/") or not hmac.compare_digest(
+            self.headers.get("X-Lab-Internal-Key", ""), INTERNAL_KEY
+        ):
+            self._json(404, {"code": "not_found"})
+            return
+        session_id = self.path.rsplit("/", 1)[1]
+        with LOCK:
+            tokens = [key for key, value in RUNTIMES.items() if value["session_id"] == session_id]
+            for key in tokens:
+                del RUNTIMES[key]
+        self.send_response(204)
+        self.end_headers()
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("0.0.0.0", 8080), ShopLabHandler).serve_forever()
