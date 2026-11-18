@@ -39,6 +39,16 @@ def enqueue_auth_email(*, kind: str, token_record_id: uuid.UUID) -> OutboxEvent:
     )
 
 
+def enqueue_event(*, kind: str, aggregate_type: str, aggregate_id: uuid.UUID) -> OutboxEvent:
+    return OutboxEvent.objects.create(
+        kind=kind,
+        aggregate_type=aggregate_type,
+        aggregate_id=aggregate_id,
+        payload={},
+        available_at=timezone.now(),
+    )
+
+
 def validate_outbox_payload(payload: dict[str, object]) -> None:
     if SENSITIVE_PAYLOAD_KEYS.intersection(key.casefold() for key in payload):
         raise ValueError("Sensitive values are forbidden in outbox payload")
@@ -68,6 +78,14 @@ def process_outbox_event(event_id: uuid.UUID, sender: EmailSender | None = None)
     if event.processed_at is not None:
         return
     validate_outbox_payload(event.payload)
+    if event.kind == "lab.cleanup_requested":
+        from contexts.labs.services import process_cleanup
+
+        process_cleanup(event.aggregate_id)
+        event.processed_at = timezone.now()
+        event.attempts += 1
+        event.save(update_fields=["processed_at", "attempts"])
+        return
     action = get_action_email(event.aggregate_id)
     route = "verify-email" if action.purpose == "verify_email" else "reset-password"
     link = f"{settings.AUTH_BASE_URL}/{route}#token={action.raw_token}"

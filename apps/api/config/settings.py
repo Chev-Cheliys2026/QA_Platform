@@ -20,6 +20,7 @@ INSTALLED_APPS = [
     "contexts.orgs.apps.OrgsConfig",
     "contexts.profiles.apps.ProfilesConfig",
     "contexts.skills.apps.SkillsConfig",
+    "contexts.labs.apps.LabsConfig",
     "contexts.notifications.apps.NotificationsConfig",
     "contexts.platform.apps.PlatformConfig",
 ]
@@ -83,12 +84,18 @@ CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/1")
 CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/2")
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 30
-CELERY_IMPORTS = ("contexts.platform.tasks", "contexts.notifications.tasks")
+CELERY_IMPORTS = (
+    "contexts.platform.tasks",
+    "contexts.notifications.tasks",
+    "contexts.labs.tasks",
+)
 CELERY_BEAT_SCHEDULE = {
     "dispatch-pending-outbox": {
         "task": "notifications.dispatch_pending_outbox",
         "schedule": 5.0,
-    }
+    },
+    "expire-lab-sessions": {"task": "labs.expire_sessions", "schedule": 10.0},
+    "reconcile-lab-cleanup": {"task": "labs.reconcile_cleanup", "schedule": 10.0},
 }
 
 AUTH_TOKEN_KEY = os.getenv("AUTH_TOKEN_KEY", "dev-only-auth-token-key-change-me")
@@ -113,6 +120,17 @@ SMTP_PORT = int(os.getenv("SMTP_PORT", "1025"))
 SMTP_FROM_EMAIL = os.getenv("SMTP_FROM_EMAIL", "no-reply@qa-uz.invalid")
 SMTP_USE_TLS = os.getenv("SMTP_USE_TLS", "false").lower() == "true"
 DEV_EXPOSE_INVITATION_LINKS = os.getenv("DEV_EXPOSE_INVITATION_LINKS", "true").lower() == "true"
+
+LAB_TOKEN_KEY = os.getenv("LAB_TOKEN_KEY", "dev-only-lab-token-key-change-me")
+LAB_TRACE_HMAC_KEY = os.getenv("LAB_TRACE_HMAC_KEY", "dev-only-lab-trace-key-change-me")
+LAB_INTERNAL_KEY = os.getenv("LAB_INTERNAL_KEY", "dev-only-lab-internal-key-change-me")
+LAB_INTERNAL_BASE_URL = os.getenv("LAB_INTERNAL_BASE_URL", "http://shop-lab:8080")
+LAB_PUBLIC_LAUNCH_URL = os.getenv("LAB_PUBLIC_LAUNCH_URL", "http://lab.localhost/launch")
+LAB_ACTIVE_SESSION_LIMIT = int(os.getenv("LAB_ACTIVE_SESSION_LIMIT", "1"))
+LAB_LAUNCH_TOKEN_TTL_SECONDS = int(os.getenv("LAB_LAUNCH_TOKEN_TTL_SECONDS", "300"))
+LAB_CLEANUP_DEADLINE_SECONDS = int(os.getenv("LAB_CLEANUP_DEADLINE_SECONDS", "30"))
+LAB_CHAOS_CLEANUP_PAUSE_SECONDS = int(os.getenv("LAB_CHAOS_CLEANUP_PAUSE_SECONDS", "0"))
+LAB_TRACE_CLOCK_SKEW_SECONDS = int(os.getenv("LAB_TRACE_CLOCK_SKEW_SECONDS", "60"))
 
 CSRF_COOKIE_HTTPONLY = False
 CSRF_COOKIE_SAMESITE = "Lax"

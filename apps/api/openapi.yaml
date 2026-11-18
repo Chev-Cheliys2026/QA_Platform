@@ -310,6 +310,172 @@ paths:
               schema:
                 $ref: '#/components/schemas/PlatformStatus'
           description: ''
+  /api/v1/internal/lab-launch:
+    post:
+      operationId: internal_lab_launch_create
+      tags:
+      - internal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LabLaunch'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LabLaunch'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LabLaunch'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabLaunchResponse'
+          description: ''
+  /api/v1/internal/lab-state:
+    post:
+      operationId: internal_lab_state_create
+      tags:
+      - internal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LabRuntimeState'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LabRuntimeState'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LabRuntimeState'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabRuntimeStateResponse'
+          description: ''
+  /api/v1/internal/lab-trace:
+    post:
+      operationId: internal_lab_trace_create
+      tags:
+      - internal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LabTrace'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LabTrace'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LabTrace'
+        required: true
+      responses:
+        '202':
+          description: No response body
+  /api/v1/lab-sessions/{session_id}:
+    get:
+      operationId: lab_sessions_retrieve
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - lab-sessions
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabSession'
+          description: ''
+  /api/v1/lab-sessions/{session_id}/finish:
+    post:
+      operationId: lab_sessions_finish_create
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - lab-sessions
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabSession'
+          description: ''
+  /api/v1/lab-sessions/{session_id}/reset:
+    post:
+      operationId: lab_sessions_reset_create
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - lab-sessions
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabReset'
+          description: ''
+  /api/v1/labs:
+    get:
+      operationId: labs_list
+      tags:
+      - labs
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LabTemplate'
+          description: ''
+  /api/v1/labs/{template_id}/sessions:
+    post:
+      operationId: labs_sessions_create
+      parameters:
+      - in: path
+        name: template_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - labs
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LabSessionCreated'
+          description: ''
   /api/v1/legal/documents:
     get:
       operationId: legal_documents_list
@@ -855,6 +1021,204 @@ components:
       required:
       - id
       - status
+    LabBehavior:
+      type: object
+      properties:
+        key:
+          type: string
+        params:
+          type: object
+          additionalProperties: {}
+      required:
+      - key
+      - params
+    LabLaunch:
+      type: object
+      properties:
+        launch_token:
+          type: string
+          maxLength: 256
+      required:
+      - launch_token
+    LabLaunchResponse:
+      type: object
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        access_token:
+          type: string
+          writeOnly: true
+        build:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        locale:
+          type: string
+        behaviors:
+          type: array
+          items:
+            $ref: '#/components/schemas/LabBehavior'
+      required:
+      - access_token
+      - behaviors
+      - build
+      - expires_at
+      - locale
+      - session_id
+    LabReset:
+      type: object
+      properties:
+        reset_count:
+          type: integer
+        reset_limit:
+          type: integer
+      required:
+      - reset_count
+      - reset_limit
+    LabRuntimeState:
+      type: object
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        access_token:
+          type: string
+          writeOnly: true
+      required:
+      - access_token
+      - session_id
+    LabRuntimeStateResponse:
+      type: object
+      properties:
+        state:
+          type: string
+        reset_count:
+          type: integer
+        expires_at:
+          type: string
+          format: date-time
+      required:
+      - expires_at
+      - reset_count
+      - state
+    LabSession:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+        seed:
+          type: integer
+        build:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        reset_count:
+          type: integer
+        reset_limit:
+          type: integer
+      required:
+      - build
+      - expires_at
+      - id
+      - reset_count
+      - reset_limit
+      - seed
+      - state
+    LabSessionCreated:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+        seed:
+          type: integer
+        build:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        reset_count:
+          type: integer
+        reset_limit:
+          type: integer
+        launch_action:
+          type: string
+          format: uri
+        launch_token:
+          type: string
+          writeOnly: true
+      required:
+      - build
+      - expires_at
+      - id
+      - launch_action
+      - launch_token
+      - reset_count
+      - reset_limit
+      - seed
+      - state
+    LabTemplate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title_key:
+          type: string
+        version:
+          type: string
+        build:
+          type: string
+        is_training:
+          type: boolean
+      required:
+      - build
+      - id
+      - is_training
+      - slug
+      - title_key
+      - version
+    LabTrace:
+      type: object
+      properties:
+        version:
+          type: integer
+        session_id:
+          type: string
+          format: uuid
+        seq:
+          type: integer
+          minimum: 1
+        kind:
+          type: string
+          maxLength: 64
+        timestamp:
+          type: string
+          format: date-time
+        nonce:
+          type: string
+          maxLength: 64
+        payload:
+          type: object
+          additionalProperties: {}
+      required:
+      - kind
+      - nonce
+      - payload
+      - seq
+      - session_id
+      - timestamp
+      - version
     LegalDocument:
       type: object
       properties:
@@ -891,16 +1255,6 @@ components:
         * `beginner` - Beginner
         * `intermediate` - Intermediate
         * `advanced` - Advanced
-    LocaleEnum:
-      enum:
-      - uz-Latn-UZ
-      - ru-UZ
-      - en
-      type: string
-      description: |-
-        * `uz-Latn-UZ` - Uzbek (Latin)
-        * `ru-UZ` - Russian
-        * `en` - English
     Login:
       type: object
       properties:
@@ -1005,6 +1359,8 @@ components:
           type: string
           format: uuid
           readOnly: true
+        locale:
+          $ref: '#/components/schemas/ProfileLocaleEnum'
         display_name:
           type: string
           maxLength: 80
@@ -1050,6 +1406,8 @@ components:
           type: string
           format: uuid
           readOnly: true
+        locale:
+          $ref: '#/components/schemas/ProfileLocaleEnum'
         display_name:
           type: string
           maxLength: 80
@@ -1089,8 +1447,19 @@ components:
       - goal
       - hours_per_week
       - id
+      - locale
       - open_to_offers
       - work_formats
+    ProfileLocaleEnum:
+      enum:
+      - uz-Latn-UZ
+      - ru-UZ
+      - en
+      type: string
+      description: |-
+        * `uz-Latn-UZ` - uz-Latn-UZ
+        * `ru-UZ` - ru-UZ
+        * `en` - en
     Register:
       type: object
       properties:
@@ -1103,7 +1472,7 @@ components:
           writeOnly: true
           maxLength: 256
         locale:
-          $ref: '#/components/schemas/LocaleEnum'
+          $ref: '#/components/schemas/RegisterLocaleEnum'
         consent_document_ids:
           type: array
           items:
@@ -1115,6 +1484,16 @@ components:
       - email
       - locale
       - password
+    RegisterLocaleEnum:
+      enum:
+      - uz-Latn-UZ
+      - ru-UZ
+      - en
+      type: string
+      description: |-
+        * `uz-Latn-UZ` - Uzbek (Latin)
+        * `ru-UZ` - Russian
+        * `en` - English
     Skill:
       type: object
       properties:

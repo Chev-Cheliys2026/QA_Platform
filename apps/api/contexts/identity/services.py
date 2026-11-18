@@ -51,6 +51,20 @@ def _now() -> datetime:
     return timezone.now()
 
 
+@transaction.atomic
+def create_verified_demo_identity(*, email: str, locale: str) -> uuid.UUID:
+    """Create a verified demo identity for local destructive test harnesses only."""
+    if not settings.DEBUG:
+        raise RuntimeError("Demo identity provisioning is disabled outside development")
+    user = User.objects.create(locale=locale)
+    Identity.objects.create(
+        user=user,
+        email_normalized=normalize_email(email),
+        verified_at=_now(),
+    )
+    return user.id
+
+
 def set_user_locale(*, user_id: uuid.UUID, locale: str) -> None:
     if locale not in User.Locale.values:
         raise ValueError("Unsupported locale")

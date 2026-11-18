@@ -1,0 +1,37 @@
+[
+  {
+    "model": "labs.labtemplate",
+    "pk": "019a8000-0000-7000-8000-000000000001",
+    "fields": {"slug": "shop-lab", "title_key": "lab.shop.title", "is_training": true, "created_at": "2026-11-18T00:00:00Z"}
+  },
+  {
+    "model": "labs.labtemplateversion",
+    "pk": "019a8000-0000-7000-8000-000000000002",
+    "fields": {"template": "019a8000-0000-7000-8000-000000000001", "version": "1.0.0-s3", "build": "shop-lab@1.0.0-s3", "defect_selection_count": 3, "session_ttl_seconds": 1800, "reset_limit": 2, "is_published": true, "published_at": "2026-11-18T00:00:00Z", "created_at": "2026-11-18T00:00:00Z"}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000101",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000002", "code": "LD-01", "behavior_key": "a91f6c2e7b4d", "oracle_id": "shop-cart-total-rounding-v1", "requirements_ref": "SHOP-CART-PRICE-001", "expected_state": {"precision": 2, "currency": "demo"}, "trigger_signature": {"event": "cart_total", "fractional_minor": true}, "severity_reference": "medium", "accessibility_impact": "", "grading_policy": {"area": "cart", "trace_required": true}, "remediation": "Use integer minor units and render two decimal places.", "params_schema": {"unit_price_minor": "integer"}}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000102",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000002", "code": "LD-02", "behavior_key": "c37a0d8f15e2", "oracle_id": "shop-negative-quantity-v1", "requirements_ref": "SHOP-CART-QTY-002", "expected_state": {"minimum_quantity": 0}, "trigger_signature": {"event": "quantity_changed", "value_lt": 0}, "severity_reference": "medium", "accessibility_impact": "", "grading_policy": {"area": "cart", "trace_required": true}, "remediation": "Validate quantity on the server and client.", "params_schema": {"minimum_quantity": "integer"}}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000104",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000002", "code": "LD-04", "behavior_key": "e48b3a90c761", "oracle_id": "shop-price-filter-boundary-v1", "requirements_ref": "SHOP-FILTER-PRICE-004", "expected_state": {"upper_bound_inclusive": true}, "trigger_signature": {"event": "price_filter", "price_equals_limit": true}, "severity_reference": "low", "accessibility_impact": "", "grading_policy": {"area": "catalog", "trace_required": true}, "remediation": "Use an inclusive comparison for the upper bound.", "params_schema": {"boundary_price_minor": "integer"}}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000106",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000002", "code": "LD-06", "behavior_key": "f52c8d14a903", "oracle_id": "shop-email-validation-v1", "requirements_ref": "SHOP-CHECKOUT-EMAIL-006", "expected_state": {"accept_plus_alias": true, "require_domain_suffix": true}, "trigger_signature": {"event": "checkout_email", "invalid_class": true}, "severity_reference": "medium", "accessibility_impact": "", "grading_policy": {"area": "checkout", "trace_required": true}, "remediation": "Use standards-aligned email validation and server checks.", "params_schema": {"validation_variant": "string"}}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000109",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000002", "code": "LD-09", "behavior_key": "b64e2f09d835", "oracle_id": "shop-order-object-access-v1", "requirements_ref": "SHOP-ORDER-AUTH-009", "expected_state": {"owner_required": true}, "trigger_signature": {"event": "order_read", "foreign_owner": true}, "severity_reference": "high", "accessibility_impact": "", "grading_policy": {"area": "orders", "trace_required": true}, "remediation": "Authorize every order by the current lab identity.", "params_schema": {"neighbor_offset": "integer"}}
+  }
+]

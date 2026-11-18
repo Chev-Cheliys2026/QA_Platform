@@ -1,0 +1,75 @@
+from typing import Any
+
+from rest_framework import serializers
+
+
+class ApiSerializer(serializers.Serializer[Any]):
+    pass
+
+
+class LabTemplateSerializer(ApiSerializer):
+    id = serializers.UUIDField()
+    slug = serializers.CharField()
+    title_key = serializers.CharField()
+    version = serializers.CharField()
+    build = serializers.CharField()
+    is_training = serializers.BooleanField()
+
+
+class LabSessionSerializer(ApiSerializer):
+    id = serializers.UUIDField()
+    state = serializers.CharField()
+    seed = serializers.IntegerField()
+    build = serializers.CharField()
+    expires_at = serializers.DateTimeField()
+    reset_count = serializers.IntegerField()
+    reset_limit = serializers.IntegerField()
+
+
+class LabSessionCreatedSerializer(LabSessionSerializer):
+    launch_action = serializers.URLField()
+    launch_token = serializers.CharField(write_only=True)
+
+
+class LabResetSerializer(ApiSerializer):
+    reset_count = serializers.IntegerField()
+    reset_limit = serializers.IntegerField()
+
+
+class LabLaunchSerializer(ApiSerializer):
+    launch_token = serializers.CharField(max_length=256)
+
+
+class LabBehaviorSerializer(ApiSerializer):
+    key = serializers.CharField()
+    params = serializers.DictField()
+
+
+class LabLaunchResponseSerializer(ApiSerializer):
+    session_id = serializers.UUIDField()
+    access_token = serializers.CharField(write_only=True)
+    build = serializers.CharField()
+    expires_at = serializers.DateTimeField()
+    locale = serializers.CharField()
+    behaviors = LabBehaviorSerializer(many=True)
+
+
+class LabTraceSerializer(ApiSerializer):
+    version = serializers.IntegerField()
+    session_id = serializers.UUIDField()
+    seq = serializers.IntegerField(min_value=1)
+    kind = serializers.CharField(max_length=64)
+    timestamp = serializers.DateTimeField()
+    nonce = serializers.CharField(max_length=64)
+    payload = serializers.DictField()
+
+
+class LabRuntimeStateSerializer(ApiSerializer):
+    session_id = serializers.UUIDField()
+    access_token = serializers.CharField(write_only=True)
+
+
+class LabRuntimeStateResponseSerializer(ApiSerializer):
+    state = serializers.CharField()
+    reset_count = serializers.IntegerField()
+    expires_at = serializers.DateTimeField()
