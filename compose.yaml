@@ -6,18 +6,23 @@ x-api-environment: &api-environment
   CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/1}
   CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/2}
   DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-only-django-key-change-me}
-  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,api}
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,api,app.localhost}
   DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
   AUTH_TOKEN_KEY: ${AUTH_TOKEN_KEY:-dev-only-auth-token-key-change-me}
   AUTH_FIELD_KEY: ${AUTH_FIELD_KEY:-dev-only-field-key-change-me}
   AUTH_BASE_URL: ${AUTH_BASE_URL:-http://localhost:3000}
   AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
-  CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-http://localhost:3000,http://web:3000}
+  CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-http://localhost:3000,http://web:3000,http://app.localhost}
   SMTP_HOST: ${SMTP_HOST:-mail}
   SMTP_PORT: ${SMTP_PORT:-1025}
   SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-no-reply@qa-uz.invalid}
   SMTP_USE_TLS: ${SMTP_USE_TLS:-false}
   DEV_EXPOSE_INVITATION_LINKS: ${DEV_EXPOSE_INVITATION_LINKS:-true}
+  LAB_TOKEN_KEY: ${LAB_TOKEN_KEY:-dev-only-lab-token-key-change-me}
+  LAB_TRACE_HMAC_KEY: ${LAB_TRACE_HMAC_KEY:-dev-only-lab-trace-key-change-me}
+  LAB_INTERNAL_KEY: ${LAB_INTERNAL_KEY:-dev-only-lab-internal-key-change-me}
+  LAB_INTERNAL_BASE_URL: ${LAB_INTERNAL_BASE_URL:-http://shop-lab:8080}
+  LAB_PUBLIC_LAUNCH_URL: ${LAB_PUBLIC_LAUNCH_URL:-http://lab.localhost/launch}
 
 services:
   postgres:
@@ -77,7 +82,7 @@ services:
     build:
       context: ./apps/api
     environment: *api-environment
-    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py loaddata fixtures/demo/legal_documents.json fixtures/demo/taxonomy_s2.json && python manage.py runserver 0.0.0.0:8000"]
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py loaddata fixtures/demo/legal_documents.json fixtures/demo/taxonomy_s2.json fixtures/demo/labs_s3.json && python manage.py runserver 0.0.0.0:8000"]
     ports:
       - "8000:8000"
     depends_on:
@@ -85,6 +90,9 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    networks:
+      - default
+      - lab-control
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2)"]
       interval: 5s
@@ -106,6 +114,26 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
+    networks:
+      - default
+      - lab-control
+
+  worker-chaos:
+    profiles: [chaos]
+    build:
+      context: ./apps/api
+    environment:
+      <<: *api-environment
+      LAB_CHAOS_CLEANUP_PAUSE_SECONDS: 30
+    command: ["celery", "-A", "config", "worker", "--loglevel=WARNING", "--hostname=chaos@%h", "--concurrency=1"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - default
+      - lab-control
 
   beat:
     build:
@@ -152,12 +180,62 @@ services:
       mail:
         condition: service_started
 
+  lab-e2e:
+    profiles: [checks]
+    build:
+      context: .
+      dockerfile: apps/web/e2e/Dockerfile
+    command: ["python", "test_lab_isolation.py"]
+    environment:
+      E2E_BASE_URL: http://app.localhost
+      MAILPIT_API_URL: http://mail:8025
+    depends_on:
+      gateway:
+        condition: service_started
+      api:
+        condition: service_healthy
+      mail:
+        condition: service_started
+
   shop-lab:
     build:
       context: ./labs/shop-lab
+    environment:
+      API_INTERNAL_BASE_URL: http://api:8000/api/v1
+      LAB_TRACE_HMAC_KEY: ${LAB_TRACE_HMAC_KEY:-dev-only-lab-trace-key-change-me}
+      LAB_INTERNAL_KEY: ${LAB_INTERNAL_KEY:-dev-only-lab-internal-key-change-me}
+    networks:
+      - lab-edge
+      - lab-control
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  gateway:
+    build:
+      context: ./infra/dev-gateway
     ports:
-      - "8080:8080"
+      - "80:8080"
+    depends_on:
+      web:
+        condition: service_started
+      shop-lab:
+        condition: service_healthy
+    networks:
+      default:
+        aliases:
+          - app.localhost
+          - lab.localhost
+      lab-edge:
 
 volumes:
   postgres-data:
   object-storage-data:
+
+networks:
+  lab-edge:
+    internal: true
+  lab-control:
+    internal: true

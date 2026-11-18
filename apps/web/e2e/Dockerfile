@@ -7,6 +7,6 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
 WORKDIR /app
 COPY apps/web/e2e/requirements.lock /tmp/requirements.lock
 RUN python -m pip install --no-cache-dir -r /tmp/requirements.lock
-COPY apps/web/e2e/test_profile_privacy.py ./test_profile_privacy.py
+COPY apps/web/e2e/*.py ./
 
 CMD ["python", "test_profile_privacy.py"]

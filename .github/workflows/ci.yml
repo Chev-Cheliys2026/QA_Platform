@@ -128,7 +128,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7.0.1
-      - run: docker compose up -d --build --wait postgres redis mail api worker beat web
+      - run: docker compose up -d --build --wait postgres redis mail api worker beat web shop-lab gateway
       - run: docker compose --profile checks run --build --rm privacy-e2e
+      - name: Verify lab host behavior and origin isolation
+        run: |
+          docker compose run --rm --no-deps shop-lab python -m unittest -v test_server.py
+          docker compose --profile checks run --build --rm lab-e2e
+          python scripts/scan_lab_leaks.py
+      - name: Verify lab cleanup survives worker death
+        run: sh scripts/chaos_lab_cleanup.sh
       - if: always()
-        run: docker compose logs --no-color api worker beat web
+        run: docker compose logs --no-color api worker beat web shop-lab gateway

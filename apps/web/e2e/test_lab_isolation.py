@@ -1,0 +1,101 @@
+import json
+import os
+import re
+import time
+import urllib.request
+import uuid
+
+from playwright.sync_api import sync_playwright
+
+APP_URL = os.getenv("E2E_BASE_URL", "http://app.localhost")
+MAILPIT_URL = os.getenv("MAILPIT_API_URL", "http://mail:8025")
+PASSWORD = "Demo-Playwright-Password-2026!"
+
+
+def mail(path: str, method: str = "GET") -> dict[str, object]:
+    request = urllib.request.Request(f"{MAILPIT_URL}{path}", method=method)
+    with urllib.request.urlopen(request, timeout=5) as response:
+        body = response.read()
+        return json.loads(body) if method == "GET" and body else {}
+
+
+def verification_token() -> str:
+    for _ in range(30):
+        messages = mail("/api/v1/messages").get("messages")
+        if isinstance(messages, list) and messages:
+            message = mail(f"/api/v1/message/{messages[0]['ID']}")
+            match = re.search(r"#token=([^\s]+)", str(message.get("Text", "")))
+            if match:
+                return match.group(1)
+        time.sleep(1)
+    raise AssertionError("verification delivery timeout")
+
+
+def run() -> None:
+    mail("/api/v1/messages", "DELETE")
+    email = f"lab-{uuid.uuid4().hex[:12]}@example.invalid"
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(
+            headless=True,
+            proxy={"server": "http://gateway:8080"},
+            args=["--proxy-bypass-list=<-loopback>"],
+        )
+        context = browser.new_context()
+        page = context.new_page()
+        page.goto(f"{APP_URL}/register")
+        page.locator('input[name="email"]').fill(email)
+        page.locator('input[name="password"]').fill(PASSWORD)
+        page.locator(".consent-check input").check()
+        page.locator('button[type="submit"]').click()
+        page.locator('[role="status"]').wait_for()
+        token = verification_token()
+        page.goto(f"{APP_URL}/verify-email#token={token}")
+        page.locator('button[type="submit"]').click()
+        page.locator('[role="status"]').wait_for()
+        page.goto(f"{APP_URL}/login")
+        page.locator('input[name="email"]').fill(email)
+        page.locator('input[name="password"]').fill(PASSWORD)
+        page.locator('button[type="submit"]').click()
+        page.locator('[role="status"]').wait_for()
+
+        platform_cookie = next(
+            cookie for cookie in context.cookies() if cookie["name"] == "qa_uz_session"
+        )
+        assert platform_cookie["domain"] == "app.localhost"
+        requests: list[str] = []
+        context.on(
+            "request",
+            lambda request: requests.append(request.headers.get("cookie", ""))
+            if request.url.startswith("http://lab.localhost")
+            else None,
+        )
+        page.goto(f"{APP_URL}/lab")
+        page.locator('[data-testid="lab-start"]').click()
+        page.locator('[data-testid="lab-open"]').wait_for()
+        with page.expect_popup() as popup_info:
+            page.locator('[data-testid="lab-open"]').click()
+        lab = popup_info.value
+        lab.wait_for_url("http://lab.localhost/")
+        lab.wait_for_load_state("networkidle")
+        assert requests
+        assert all("qa_uz_session=" not in header for header in requests)
+        cookies = context.cookies()
+        assert next(c for c in cookies if c["name"] == "qa_uz_lab")["domain"] == "lab.localhost"
+
+        cors_result = lab.evaluate(
+            """async () => {
+              try {
+                await fetch('http://app.localhost/api/v1/labs', {credentials: 'include'});
+                return 'unexpected-success';
+              } catch (error) {
+                return error instanceof TypeError ? 'blocked' : 'other-error';
+              }
+            }"""
+        )
+        assert cors_result == "blocked"
+        context.close()
+        browser.close()
+
+
+if __name__ == "__main__":
+    run()
