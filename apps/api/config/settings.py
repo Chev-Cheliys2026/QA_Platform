@@ -21,6 +21,8 @@ INSTALLED_APPS = [
     "contexts.profiles.apps.ProfilesConfig",
     "contexts.skills.apps.SkillsConfig",
     "contexts.labs.apps.LabsConfig",
+    "contexts.assessments",
+    "contexts.evidence",
     "contexts.notifications.apps.NotificationsConfig",
     "contexts.platform.apps.PlatformConfig",
 ]
