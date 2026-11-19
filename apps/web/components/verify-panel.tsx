@@ -1,0 +1,44 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+
+import { assessmentLabel } from "@/components/report-panel";
+import { apiRequest } from "@/lib/api";
+import type { Locale } from "@/lib/i18n";
+
+export type Verification = {
+  skill: string;
+  issuer: string;
+  issued_at: string;
+  valid_until: string;
+  status: "active" | "revoked" | "expired" | "invalid";
+};
+
+export function VerifyPanel({ evidenceId, locale }: { evidenceId: string; locale: Locale }) {
+  const t = (key: string) => assessmentLabel(locale, key);
+  const record = useQuery({
+    queryKey: ["verify", evidenceId, locale],
+    queryFn: () => apiRequest<Verification>(`/verify/${encodeURIComponent(evidenceId)}?locale=${locale}`),
+    retry: false,
+  });
+  if (record.isPending) return <p role="status">{t("loading")}</p>;
+  if (record.isError) return (
+    <>
+      <p role="alert">{t(record.error.message === "not_found" ? "unavailable" : "error")}</p>
+      {record.error.message !== "not_found" && <button type="button" onClick={() => void record.refetch()}>{t("retry")}</button>}
+    </>
+  );
+  const data = record.data;
+  const date = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Asia/Tashkent" }).format(new Date(value));
+  return (
+    <article className="passport-section">
+      <h2>{data.skill}</h2>
+      <p role="status">{t(`evidence_${data.status}`)}</p>
+      <dl className="s4-details">
+        <dt>{t("issuer")}</dt><dd>{data.issuer}</dd>
+        <dt>{t("issued")}</dt><dd><time dateTime={data.issued_at}>{date(data.issued_at)}</time></dd>
+        <dt>{t("validUntil")}</dt><dd><time dateTime={data.valid_until}>{date(data.valid_until)}</time></dd>
+      </dl>
+    </article>
+  );
+}

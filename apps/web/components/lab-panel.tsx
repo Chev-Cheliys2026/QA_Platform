@@ -4,6 +4,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { apiRequest } from "@/lib/api";
+import { ReportPanel } from "@/components/report-panel";
+import type { Locale } from "@/lib/i18n";
 
 type Lab = {
   id: string;
@@ -17,6 +19,7 @@ type Session = {
   id: string;
   state: string;
   seed: number;
+  report_build: string;
   build: string;
   expires_at: string;
   reset_count: number;
@@ -26,7 +29,7 @@ type Session = {
 };
 type Reset = { reset_count: number; reset_limit: number };
 
-export function LabPanel({ labels }: Readonly<{ labels: Record<string, string> }>) {
+export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, string>; locale: Locale }>) {
   const [session, setSession] = useState<Session>();
   const labs = useQuery({ queryKey: ["labs"], queryFn: () => apiRequest<Lab[]>("/labs") });
   const start = useMutation({
@@ -83,6 +86,7 @@ export function LabPanel({ labels }: Readonly<{ labels: Record<string, string> }
           </div>
         </div>
       )}
+      <ReportPanel locale={locale} session={session} />
       {(start.isError || reset.isError || finish.isError) && <p role="alert">{labels.error}</p>}
     </section>
   );
