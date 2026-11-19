@@ -1,1 +1,116 @@
-"""services boundary for the evidence context."""
+import calendar
+import hashlib
+import hmac
+import json
+import uuid
+from datetime import UTC, datetime
+
+from django.db import transaction
+from django.utils import timezone
+
+from contexts.evidence.models import Evidence, EvidenceRevocation, EvidenceVisibility
+from contexts.evidence.policies import owns_evidence
+from contexts.identity.selectors import is_active_staff
+from contexts.notifications.services import enqueue_event
+
+
+def integrity_hash(evidence: Evidence) -> str:
+    payload = {
+        "version": 1,
+        "id": str(evidence.id),
+        "assessment": str(evidence.assessment_id),
+        "subject": str(evidence.subject_id),
+        "skill": evidence.skill_slug,
+        "template_version": str(evidence.template_version_id),
+        "rubric_version": evidence.rubric_version,
+        "issuer": evidence.issuer,
+        "score": evidence.score,
+        "issued_at": evidence.issued_at.astimezone(UTC).isoformat(),
+        "valid_until": evidence.valid_until.astimezone(UTC).isoformat(),
+        "source": evidence.source,
+    }
+    return hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+def integrity_valid(evidence: Evidence) -> bool:
+    return hmac.compare_digest(evidence.integrity_hash, integrity_hash(evidence))
+
+
+def valid_until(issued: datetime) -> datetime:
+    year = issued.year + 1
+    day = min(issued.day, calendar.monthrange(year, issued.month)[1])
+    return issued.replace(year=year, day=day)
+
+
+def _revoke(evidence: Evidence, actor: uuid.UUID, reason: str) -> None:
+    _, created = EvidenceRevocation.objects.get_or_create(
+        evidence=evidence, defaults={"actor_id": actor, "reason": reason}
+    )
+    if created:
+        enqueue_event(
+            kind="evidence.revoked", aggregate_type="evidence.evidence", aggregate_id=evidence.id
+        )
+
+
+@transaction.atomic
+def apply_final_assessment(
+    *,
+    assessment_id: uuid.UUID,
+    subject_id: uuid.UUID,
+    template_version_id: uuid.UUID,
+    rubric_version: str,
+    score: int,
+    passed: bool,
+    reproduced: bool,
+    superseded_id: uuid.UUID | None,
+    reviewer_id: uuid.UUID,
+) -> None:
+    # The database also verifies the assessment and its subject at insertion.
+    if superseded_id:
+        previous = Evidence.objects.select_for_update().filter(assessment_id=superseded_id).first()
+        if previous:
+            _revoke(previous, reviewer_id, "assessment_superseded")
+    if (
+        not passed
+        or not reproduced
+        or Evidence.objects.filter(assessment_id=assessment_id).exists()
+    ):
+        return
+    now = timezone.now()
+    evidence = Evidence(
+        assessment_id=assessment_id,
+        subject_id=subject_id,
+        template_version_id=template_version_id,
+        rubric_version=rubric_version,
+        issuer="QA Uz",
+        skill_slug="bug-reporting",
+        score=score,
+        issued_at=now,
+        valid_until=valid_until(now),
+        source="independent_review",
+    )
+    evidence.integrity_hash = integrity_hash(evidence)
+    evidence.save(force_insert=True)
+    enqueue_event(
+        kind="evidence.issued", aggregate_type="evidence.evidence", aggregate_id=evidence.id
+    )
+
+
+@transaction.atomic
+def revoke(actor: uuid.UUID, evidence_id: uuid.UUID, reason: str) -> None:
+    if not is_active_staff(actor):
+        raise PermissionError
+    evidence = Evidence.objects.select_for_update().get(pk=evidence_id)
+    _revoke(evidence, actor, reason)
+
+
+@transaction.atomic
+def set_visibility(actor: uuid.UUID, evidence_id: uuid.UUID, published: bool) -> None:
+    evidence = Evidence.objects.select_for_update().get(pk=evidence_id, subject_id=actor)
+    if not owns_evidence(evidence, actor):
+        raise Evidence.DoesNotExist
+    latest = evidence.visibility_events.order_by("-pk").first()
+    if (latest.published if latest else False) != published:
+        EvidenceVisibility.objects.create(evidence=evidence, published=published)

@@ -1,7 +1,7 @@
 import uuid
 from dataclasses import dataclass
 
-from contexts.identity.models import ActionToken, Identity
+from contexts.identity.models import ActionToken, Identity, StaffAssignment, User
 from contexts.identity.security import create_link_token
 
 
@@ -33,3 +33,19 @@ def get_action_email(token_id: uuid.UUID) -> ActionEmail:
         recipient=token.user.identity.email_normalized,
         locale=token.user.locale,
     )
+
+
+def lock_active_user(user_id: uuid.UUID) -> bool:
+    return User.objects.select_for_update().filter(id=user_id, is_active=True).exists()
+
+
+def is_active_staff(user_id: uuid.UUID) -> bool:
+    return StaffAssignment.objects.filter(
+        user_id=user_id, active=True, user__is_active=True
+    ).exists()
+
+
+def is_verified_user(user_id: uuid.UUID) -> bool:
+    return Identity.objects.filter(
+        user_id=user_id, user__is_active=True, verified_at__isnull=False
+    ).exists()

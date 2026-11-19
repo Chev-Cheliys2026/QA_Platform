@@ -79,6 +79,7 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "QA Uz public API contract.",
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "OAS_VERSION": "3.1.0",
 }
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")

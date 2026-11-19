@@ -382,3 +382,12 @@ def record_trace(payload: dict[str, object], signature: str) -> LabTraceEvent:
     session.last_trace_seq = seq
     session.save(update_fields=["last_trace_seq", "updated_at"])
     return event
+
+
+def get_owned_report_build(session_id: uuid.UUID, actor: uuid.UUID) -> str | None:
+    session = (
+        LabSession.objects.filter(id=session_id, user_id=actor)
+        .select_related("template_version")
+        .first()
+    )
+    return f"{session.template_version.build}-{session.seed}" if session else None
