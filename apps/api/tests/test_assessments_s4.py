@@ -202,7 +202,11 @@ def test_tc_asm_002_trace_gate_remains_human_controlled(scenario: Scenario) -> N
     data: dict[str, object] = {"confirmed": True, "return_for_revision": False}
     assert _post(first_client, f"/api/v1/review/{first}/finalize", data).status_code == 204
     assert Assessment.objects.count() == 0
+    staff_queue = "/api/v1/admin/review/queue"
+    staff = _client(scenario.staff)
+    assert staff.get(staff_queue).json() == [{"id": report_id, "state": "second_review"}]
     second = assign(scenario, report_id, scenario.second)
+    assert staff.get(staff_queue).json() == []
     second_client = _client(scenario.second)
     score(second_client, second, WEIGHTS)
     rejected = _post(second_client, f"/api/v1/review/{second}/finalize", data)
@@ -390,3 +394,53 @@ def test_tc_evd_003_expiry_and_hash(scenario: Scenario, monkeypatch: pytest.Monk
     with monkeypatch.context() as clock:
         clock.setattr("contexts.evidence.selectors.timezone.now", lambda: record.valid_until)
         assert APIClient().get(f"/api/v1/verify/{record.id}").json()["status"] == "expired"
+
+
+def test_tc_s4_access_001_report_and_review_boundaries(scenario: Scenario) -> None:
+    """TC-S4-ACCESS-001 [LAB-006, ASM-004, ASM-006]: roles and ownership apply on every action."""
+    report_id = submit(scenario)
+    assignment_id = assign(scenario, report_id, scenario.reviewer)
+    org = Organization.objects.create(name="Demo organization unrelated to the report")
+    OrgMembership.objects.create(organization=org, user_id=scenario.outsider.id, role="owner")
+    report_url = f"/api/v1/submissions/{report_id}"
+    review_url = f"/api/v1/review/{assignment_id}"
+    reads = ("/api/v1/me/submissions", scenario.session_url, report_url, "/api/v1/review/queue")
+    writes: list[tuple[str, dict[str, object]]] = [
+        (f"{report_url}/submit", {"version": 1}),
+        (f"{report_url}/appeal", {"reason": "Demo appeal"}),
+        (f"{review_url}/scores", {"criteria": WEIGHTS, "notes": "Demo review"}),
+        (f"{review_url}/finalize", {"confirmed": True}),
+        (f"/api/v1/admin/submissions/{report_id}/assign", {"reviewer_id": str(scenario.second.id)}),
+    ]
+    anonymous = APIClient()
+    for url in reads:
+        assert anonymous.get(url).status_code == 401
+    for url, body in writes:
+        assert anonymous.post(url, body, format="json").status_code == 401
+
+    for actor in (scenario.second, scenario.outsider):
+        foreign = _client(actor)
+        assert foreign.get(reads[0]).json() == []
+        assert foreign.get(reads[1]).status_code == 404
+        assert foreign.get(reads[2]).status_code == 404
+        assert foreign.get(reads[3]).json() == []
+        assert (
+            _post(
+                foreign, scenario.session_url, scenario.report, idempotency_key=uuid.uuid4()
+            ).status_code
+            == 404
+        )
+        csrf = foreign.cookies["csrftoken"].value
+        assert (
+            foreign.patch(
+                report_url,
+                {"title": "Demo change"},
+                format="json",
+                HTTP_X_CSRFTOKEN=csrf,
+                HTTP_IF_MATCH='"1"',
+            ).status_code
+            == 404
+        )
+        for url, body in writes[:-1]:
+            assert _post(foreign, url, body).status_code == 404
+        assert _post(foreign, *writes[-1]).status_code == 403
