@@ -21,6 +21,8 @@ INSTALLED_APPS = [
     "contexts.profiles.apps.ProfilesConfig",
     "contexts.skills.apps.SkillsConfig",
     "contexts.labs.apps.LabsConfig",
+    "contexts.assessments",
+    "contexts.evidence",
     "contexts.notifications.apps.NotificationsConfig",
     "contexts.platform.apps.PlatformConfig",
 ]
@@ -77,6 +79,7 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "QA Uz public API contract.",
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "OAS_VERSION": "3.1.0",
 }
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")

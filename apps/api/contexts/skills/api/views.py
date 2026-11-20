@@ -6,6 +6,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from contexts.evidence.selectors import passport_evidence
 from contexts.identity.api.views import AuthenticatedView
 from contexts.identity.authentication import (
     DigestSessionAuthentication,
@@ -51,11 +52,32 @@ def claim_payloads(user_id: uuid.UUID, locale: str) -> list[dict[str, object]]:
     ]
 
 
-def passport_payload(user_id: uuid.UUID, locale: str) -> dict[str, object]:
+def passport_payload(user_id: uuid.UUID, locale: str, *, owner: bool) -> dict[str, object]:
+    entries = passport_evidence(user_id, owner=owner)
+    _, localized = list_localized_skills(locale)
+    names = {skill.slug: skill for skill in localized}
+    active = {entry["skill_slug"] for entry in entries if entry["status"] == "active"}
     return {
         "claimed": claim_payloads(user_id, locale),
         "course": [],
-        "verified": [],
+        "verified": [
+            {
+                "id": skill.id,
+                "slug": skill.slug,
+                "name": skill.name,
+                "aliases": skill.aliases,
+                "prerequisite_ids": skill.prerequisite_ids,
+            }
+            for skill in localized
+            if skill.slug in active
+        ],
+        "evidence": [
+            {
+                **entry,
+                "skill": names[slug].name if (slug := str(entry["skill_slug"])) in names else slug,
+            }
+            for entry in entries
+        ],
     }
 
 
@@ -118,7 +140,7 @@ class MyPassportView(AuthenticatedView):
     @extend_schema(responses={200: PassportSerializer})
     def get(self, request: Request) -> Response:
         user = authenticated_user(request)
-        return privacy_headers(Response(passport_payload(user.id, user.locale)))
+        return privacy_headers(Response(passport_payload(user.id, user.locale, owner=True)))
 
 
 class CandidatePassportView(APIView):
@@ -134,5 +156,11 @@ class CandidatePassportView(APIView):
                 problem(request, code="not_found", status_code=404, detail="Not found.")
             )
         return privacy_headers(
-            Response(passport_payload(profile.user_id, locale_for_request(request, viewer_user_id)))
+            Response(
+                passport_payload(
+                    profile.user_id,
+                    locale_for_request(request, viewer_user_id),
+                    owner=viewer_user_id == profile.user_id,
+                )
+            )
         )

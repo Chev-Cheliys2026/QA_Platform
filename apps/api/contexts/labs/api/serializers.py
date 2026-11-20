@@ -20,6 +20,7 @@ class LabSessionSerializer(ApiSerializer):
     id = serializers.UUIDField()
     state = serializers.CharField()
     seed = serializers.IntegerField()
+    report_build = serializers.CharField()
     build = serializers.CharField()
     expires_at = serializers.DateTimeField()
     reset_count = serializers.IntegerField()

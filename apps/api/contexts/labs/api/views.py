@@ -46,6 +46,7 @@ def session_payload(session: LabSession) -> dict[str, object]:
         "id": session.id,
         "state": session.state,
         "seed": session.seed,
+        "report_build": f"{session.template_version.build}-{session.seed}",
         "build": session.template_version.build,
         "expires_at": session.ttl_expires_at,
         "reset_count": session.reset_count,

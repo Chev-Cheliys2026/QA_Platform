@@ -22,3 +22,24 @@ def selected_behavior_keys(session_id: uuid.UUID) -> list[str]:
         .order_by("position")
         .values_list("defect__behavior_key", flat=True)
     )
+
+
+def report_session(session_id: uuid.UUID, user_id: uuid.UUID) -> LabSession:
+    return (
+        LabSession.objects.select_for_update(of=("self",))
+        .select_related("template_version__template")
+        .get(id=session_id, user_id=user_id)
+    )
+
+
+def supports_report(session: LabSession, *, area: str, requirement: str, build: str) -> bool:
+    if build != f"{session.template_version.build}-{session.seed}":
+        return False
+    behaviors = session.defects.filter(
+        defect__requirements_ref=requirement, defect__grading_policy__area=area
+    ).values_list("defect__behavior_key", flat=True)
+    return session.trace_events.filter(
+        kind="behavior_triggered",
+        payload__behavior_key__in=list(behaviors),
+        seq__lte=session.last_trace_seq,
+    ).exists()

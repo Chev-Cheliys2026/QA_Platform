@@ -1,20 +1,31 @@
 "use client";
 
+import Link from "next/link";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 
+import { assessmentLabel } from "@/components/report-panel";
+import type { Verification } from "@/components/verify-panel";
 import { apiRequest } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 
 type Skill = { id: string; slug: string; name: string };
 type Claim = Skill & { skill_id: string; level: string; source: string };
-type Passport = { claimed: Claim[]; course: Skill[]; verified: Skill[] };
+type Evidence = Verification & { id: string; published: boolean; rubric_version: string; integrity_hash: string };
+type Passport = { claimed: Claim[]; course: Skill[]; verified: Skill[]; evidence: Evidence[] };
 type Taxonomy = { version: string; skills: Skill[] };
 
 export function PassportPanel({ locale, labels }: Readonly<{ locale: Locale; labels: Record<string, string> }>) {
   const [tab, setTab] = useState<"candidate" | "employer">("candidate");
   const queryClient = useQueryClient();
   const passport = useQuery({ queryKey: ["passport"], queryFn: () => apiRequest<Passport>("/me/passport") });
+  const t = (key: string) => assessmentLabel(locale, key);
+  const visibility = useMutation({
+    mutationFn: ({ id, published }: { id: string; published: boolean }) =>
+      apiRequest(`/me/evidence/${id}/visibility`, { method: "PUT", body: JSON.stringify({ published }) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["passport"] }),
+  });
   const taxonomy = useQuery({ queryKey: ["skills", locale], queryFn: () => apiRequest<Taxonomy>(`/skills?locale=${locale}`) });
   const addClaim = useMutation({
     mutationFn: (payload: Record<string, unknown>) => apiRequest("/me/claims", { method: "POST", body: JSON.stringify(payload) }),
@@ -31,7 +42,10 @@ export function PassportPanel({ locale, labels }: Readonly<{ locale: Locale; lab
   }
   if (passport.isPending || taxonomy.isPending) return <p role="status">{labels.loading}</p>;
   if (passport.isError || taxonomy.isError) return <p role="alert">{labels.error}</p>;
-  const data = passport.data ?? { claimed: [], course: [], verified: [] };
+  const data = passport.data ?? { claimed: [], course: [], verified: [], evidence: [] };
+  const evidence = data.evidence.filter((entry) => tab === "candidate" || (entry.published && entry.status === "active"));
+  const count = tab === "candidate" ? data.verified.length : new Set(evidence.map((entry) => entry.skill)).size;
+  const formatDate = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Asia/Tashkent" }).format(new Date(value));
   return (
     <div>
       <div className="tabs" role="tablist"><button aria-selected={tab === "candidate"} onClick={() => setTab("candidate")} role="tab" type="button">{labels.candidateTab}</button><button aria-selected={tab === "employer"} onClick={() => setTab("employer")} role="tab" type="button">{labels.employerTab}</button></div>
@@ -39,8 +53,26 @@ export function PassportPanel({ locale, labels }: Readonly<{ locale: Locale; lab
       {tab === "employer" && <p className="privacy-note">{labels.employerExplanation}</p>}
       <section className="passport-section"><h2>{labels.claimed} · {data.claimed.length}</h2>{data.claimed.length ? data.claimed.map((claim) => <article className="skill-row" key={claim.id}><div><strong>{claim.name}</strong><p>{labels[claim.level]} · {labels[claim.source]}</p></div>{tab === "candidate" && <button onClick={() => removeClaim.mutate(claim.id)} type="button">{labels.remove}</button>}</article>) : <p>{labels.empty}</p>}</section>
       <section className="passport-section"><h2>{labels.course} · {data.course.length}</h2><p>{labels.courseEmpty}</p></section>
-      <section className="passport-section verified"><h2>{labels.verified} · {data.verified.length}</h2><p>{labels.verifiedEmpty}</p></section>
-      {(addClaim.isError || removeClaim.isError) && <p role="alert">{labels.error}</p>}
+      <section className="passport-section verified">
+        <h2>{labels.verified} · {count}</h2>
+        {evidence.length === 0 && <p>{labels.verifiedEmpty}</p>}
+        {evidence.map((entry) => (
+          <article className="skill-row" key={entry.id}>
+            <div>
+              <strong>{entry.skill}</strong>
+              <p>{t(`evidence_${entry.status}`)} · {entry.issuer} · {entry.rubric_version}</p>
+              <p>{t("issued")} <time dateTime={entry.issued_at}>{formatDate(entry.issued_at)}</time> · {t("validUntil")} <time dateTime={entry.valid_until}>{formatDate(entry.valid_until)}</time></p>
+              {entry.published && <Link href={`/verify/${entry.id}`}>{t("verify")}</Link>}
+              {tab === "candidate" && <details><summary>{t("integrity")}</summary><code className="s4-hash">{entry.integrity_hash}</code></details>}
+            </div>
+            {tab === "candidate" && <button type="button" disabled={visibility.isPending}
+              onClick={() => visibility.mutate({ id: entry.id, published: !entry.published })}>
+              {t(entry.published ? "unpublish" : "publish")}
+            </button>}
+          </article>
+        ))}
+      </section>
+      {(addClaim.isError || removeClaim.isError || visibility.isError) && <p role="alert">{labels.error}</p>}
     </div>
   );
 }

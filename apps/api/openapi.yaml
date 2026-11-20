@@ -1,9 +1,87 @@
-openapi: 3.0.3
+openapi: 3.1.0
 info:
   title: QA Uz API
   version: 0.1.0
   description: QA Uz public API contract.
 paths:
+  /api/v1/admin/evidence/{evidence_id}/revoke:
+    post:
+      operationId: admin_evidence_revoke_create
+      parameters:
+      - in: path
+        name: evidence_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Revocation'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Revocation'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Revocation'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/admin/review/queue:
+    get:
+      operationId: admin_review_queue_list
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaffQueueItem'
+          description: ''
+  /api/v1/admin/submissions/{report_id}/assign:
+    post:
+      operationId: admin_submissions_assign_create
+      parameters:
+      - in: path
+        name: report_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Assign'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Assign'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Assign'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Assignment'
+          description: ''
   /api/v1/auth/2fa/confirm:
     post:
       operationId: auth_2fa_confirm_create
@@ -441,6 +519,67 @@ paths:
               schema:
                 $ref: '#/components/schemas/LabReset'
           description: ''
+  /api/v1/lab-sessions/{session_id}/submissions:
+    get:
+      operationId: lab_sessions_submissions_list
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - lab-sessions
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Submission'
+          description: ''
+    post:
+      operationId: lab_sessions_submissions_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: session_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - lab-sessions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Report'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Report'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Report'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedSubmission'
+          description: ''
   /api/v1/labs:
     get:
       operationId: labs_list
@@ -590,6 +729,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConsentReceipt'
           description: ''
+  /api/v1/me/evidence/{evidence_id}/visibility:
+    put:
+      operationId: me_evidence_visibility_update
+      parameters:
+      - in: path
+        name: evidence_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvidenceVisibility'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EvidenceVisibility'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EvidenceVisibility'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/me/passport:
     get:
       operationId: me_passport_retrieve
@@ -641,6 +809,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Profile'
+          description: ''
+  /api/v1/me/submissions:
+    get:
+      operationId: me_submissions_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Submission'
           description: ''
   /api/v1/me/visibility:
     get:
@@ -831,6 +1015,80 @@ paths:
               schema:
                 $ref: '#/components/schemas/PlatformStatus'
           description: ''
+  /api/v1/review/{assignment_id}/finalize:
+    post:
+      operationId: review_finalize_create
+      parameters:
+      - in: path
+        name: assignment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - review
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Finalize'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Finalize'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Finalize'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/review/{assignment_id}/scores:
+    post:
+      operationId: review_scores_create
+      parameters:
+      - in: path
+        name: assignment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - review
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Score'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Score'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Score'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/review/queue:
+    get:
+      operationId: review_queue_list
+      tags:
+      - review
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/QueueItem'
+          description: ''
   /api/v1/skills:
     get:
       operationId: skills_retrieve
@@ -843,8 +1101,191 @@ paths:
               schema:
                 $ref: '#/components/schemas/Taxonomy'
           description: ''
+  /api/v1/submissions/{report_id}:
+    get:
+      operationId: submissions_retrieve
+      parameters:
+      - in: path
+        name: report_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - submissions
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Submission'
+          description: ''
+    patch:
+      operationId: submissions_partial_update
+      parameters:
+      - in: header
+        name: If-Match
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: report_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - submissions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedReport'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedReport'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedReport'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Submission'
+          description: ''
+  /api/v1/submissions/{report_id}/appeal:
+    post:
+      operationId: submissions_appeal_create
+      parameters:
+      - in: path
+        name: report_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - submissions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Appeal'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Appeal'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Appeal'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Submission'
+          description: ''
+  /api/v1/submissions/{report_id}/submit:
+    post:
+      operationId: submissions_submit_create
+      parameters:
+      - in: path
+        name: report_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - submissions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Submit'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Submit'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Submit'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Submission'
+          description: ''
+  /api/v1/verify/{evidence_id}:
+    get:
+      operationId: verify_retrieve
+      parameters:
+      - in: path
+        name: evidence_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - verify
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Verify'
+          description: ''
 components:
   schemas:
+    Appeal:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 1500
+      required:
+      - reason
+    AreaEnum:
+      enum:
+      - cart
+      - catalog
+      - checkout
+      - orders
+      type: string
+      description: |-
+        * `cart` - cart
+        * `catalog` - catalog
+        * `checkout` - checkout
+        * `orders` - orders
+    Assign:
+      type: object
+      properties:
+        reviewer_id:
+          type: string
+          format: uuid
+      required:
+      - reviewer_id
+    Assignment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        stage:
+          type: string
+      required:
+      - id
+      - stage
     AuthStatus:
       type: object
       properties:
@@ -922,6 +1363,43 @@ components:
           format: uuid
       required:
       - receipt_id
+    CreatedSubmission:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+        version:
+          type: integer
+        report:
+          $ref: '#/components/schemas/Report'
+        rubric:
+          type: string
+      required:
+      - id
+      - report
+      - rubric
+      - state
+      - version
+    EvidenceVisibility:
+      type: object
+      properties:
+        published:
+          type: boolean
+      required:
+      - published
+    Finalize:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+        return_for_revision:
+          type: boolean
+          default: false
+      required:
+      - confirmed
     GoalEnum:
       enum:
       - first_job
@@ -1016,8 +1494,9 @@ components:
         status:
           type: string
         dev_link:
-          type: string
-          nullable: true
+          type:
+          - string
+          - 'null'
       required:
       - id
       - status
@@ -1113,6 +1592,8 @@ components:
           type: string
         seed:
           type: integer
+        report_build:
+          type: string
         build:
           type: string
         expires_at:
@@ -1126,6 +1607,7 @@ components:
       - build
       - expires_at
       - id
+      - report_build
       - reset_count
       - reset_limit
       - seed
@@ -1140,6 +1622,8 @@ components:
           type: string
         seed:
           type: integer
+        report_build:
+          type: string
         build:
           type: string
         expires_at:
@@ -1161,6 +1645,7 @@ components:
       - id
       - launch_action
       - launch_token
+      - report_build
       - reset_count
       - reset_limit
       - seed
@@ -1325,10 +1810,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Skill'
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/PassportEvidence'
       required:
       - claimed
       - course
+      - evidence
       - verified
+    PassportEvidence:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        skill_slug:
+          type: string
+        issuer:
+          type: string
+        issued_at:
+          type: string
+          format: date-time
+        valid_until:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+        published:
+          type: boolean
+        integrity_hash:
+          type: string
+        rubric_version:
+          type: string
+        skill:
+          type: string
+      required:
+      - id
+      - integrity_hash
+      - issued_at
+      - issuer
+      - published
+      - rubric_version
+      - skill
+      - skill_slug
+      - status
+      - valid_until
     PasswordResetConfirm:
       type: object
       properties:
@@ -1372,26 +1899,73 @@ components:
           - $ref: '#/components/schemas/GoalEnum'
           - $ref: '#/components/schemas/BlankEnum'
         experience_years:
-          type: integer
+          type:
+          - integer
+          - 'null'
           maximum: 60
           minimum: 0
-          nullable: true
         work_formats:
           type: array
           items:
             $ref: '#/components/schemas/WorkFormatsEnum'
           maxItems: 3
         hours_per_week:
-          type: integer
+          type:
+          - integer
+          - 'null'
           maximum: 80
           minimum: 1
-          nullable: true
         open_to_offers:
           type: boolean
         contact_email:
           type: string
           format: email
           readOnly: true
+    PatchedReport:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 160
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        preconditions:
+          type: string
+          maxLength: 1500
+        environment:
+          type: string
+          maxLength: 240
+        build:
+          type: string
+          maxLength: 110
+        steps:
+          type: array
+          items:
+            type: string
+            maxLength: 400
+          maxItems: 15
+          minItems: 1
+        expected:
+          type: string
+          maxLength: 1500
+        actual:
+          type: string
+          maxLength: 1500
+        evidence_refs:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+          maxItems: 10
+        impact:
+          type: string
+          maxLength: 1500
+        reproducibility:
+          $ref: '#/components/schemas/ReproducibilityEnum'
+        area:
+          $ref: '#/components/schemas/AreaEnum'
+        requirement:
+          $ref: '#/components/schemas/RequirementEnum'
     PlatformStatus:
       type: object
       properties:
@@ -1419,20 +1993,22 @@ components:
           - $ref: '#/components/schemas/GoalEnum'
           - $ref: '#/components/schemas/BlankEnum'
         experience_years:
-          type: integer
+          type:
+          - integer
+          - 'null'
           maximum: 60
           minimum: 0
-          nullable: true
         work_formats:
           type: array
           items:
             $ref: '#/components/schemas/WorkFormatsEnum'
           maxItems: 3
         hours_per_week:
-          type: integer
+          type:
+          - integer
+          - 'null'
           maximum: 80
           minimum: 1
-          nullable: true
         open_to_offers:
           type: boolean
         contact_email:
@@ -1460,6 +2036,52 @@ components:
         * `uz-Latn-UZ` - uz-Latn-UZ
         * `ru-UZ` - ru-UZ
         * `en` - en
+    QueueItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        stage:
+          type: string
+        report:
+          $ref: '#/components/schemas/Report'
+        rubric:
+          type: string
+        weights:
+          type: object
+          additionalProperties:
+            type: integer
+        suggested_score:
+          type: integer
+        trace_supported:
+          type: boolean
+        scored:
+          type: boolean
+        appeal_reason:
+          type:
+          - string
+          - 'null'
+      required:
+      - appeal_reason
+      - id
+      - report
+      - rubric
+      - scored
+      - stage
+      - suggested_score
+      - trace_supported
+      - weights
+    ReasonEnum:
+      enum:
+      - assessment_error
+      - integrity_issue
+      - policy_violation
+      type: string
+      description: |-
+        * `assessment_error` - assessment_error
+        * `integrity_issue` - integrity_issue
+        * `policy_violation` - policy_violation
     Register:
       type: object
       properties:
@@ -1494,6 +2116,144 @@ components:
         * `uz-Latn-UZ` - Uzbek (Latin)
         * `ru-UZ` - Russian
         * `en` - English
+    Report:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 160
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        preconditions:
+          type: string
+          maxLength: 1500
+        environment:
+          type: string
+          maxLength: 240
+        build:
+          type: string
+          maxLength: 110
+        steps:
+          type: array
+          items:
+            type: string
+            maxLength: 400
+          maxItems: 15
+          minItems: 1
+        expected:
+          type: string
+          maxLength: 1500
+        actual:
+          type: string
+          maxLength: 1500
+        evidence_refs:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+          maxItems: 10
+        impact:
+          type: string
+          maxLength: 1500
+        reproducibility:
+          $ref: '#/components/schemas/ReproducibilityEnum'
+        area:
+          $ref: '#/components/schemas/AreaEnum'
+        requirement:
+          $ref: '#/components/schemas/RequirementEnum'
+      required:
+      - actual
+      - area
+      - build
+      - environment
+      - evidence_refs
+      - expected
+      - impact
+      - preconditions
+      - reproducibility
+      - requirement
+      - severity
+      - steps
+      - title
+    ReproducibilityEnum:
+      enum:
+      - always
+      - sometimes
+      - once
+      type: string
+      description: |-
+        * `always` - always
+        * `sometimes` - sometimes
+        * `once` - once
+    RequirementEnum:
+      enum:
+      - SHOP-CART-PRICE-001
+      - SHOP-CART-QTY-002
+      - SHOP-FILTER-PRICE-004
+      - SHOP-CHECKOUT-EMAIL-006
+      - SHOP-ORDER-AUTH-009
+      type: string
+      description: |-
+        * `SHOP-CART-PRICE-001` - SHOP-CART-PRICE-001
+        * `SHOP-CART-QTY-002` - SHOP-CART-QTY-002
+        * `SHOP-FILTER-PRICE-004` - SHOP-FILTER-PRICE-004
+        * `SHOP-CHECKOUT-EMAIL-006` - SHOP-CHECKOUT-EMAIL-006
+        * `SHOP-ORDER-AUTH-009` - SHOP-ORDER-AUTH-009
+    Result:
+      type: object
+      properties:
+        band:
+          type: string
+        total:
+          type: integer
+        criteria:
+          type: object
+          additionalProperties:
+            type: integer
+        notes:
+          type: string
+        reproduced:
+          type: boolean
+      required:
+      - band
+      - criteria
+      - notes
+      - reproduced
+      - total
+    Revocation:
+      type: object
+      properties:
+        reason:
+          $ref: '#/components/schemas/ReasonEnum'
+      required:
+      - reason
+    Score:
+      type: object
+      properties:
+        criteria:
+          type: object
+          additionalProperties:
+            type: integer
+            maximum: 25
+            minimum: 0
+        notes:
+          type: string
+          maxLength: 2000
+      required:
+      - criteria
+      - notes
+    SeverityEnum:
+      enum:
+      - low
+      - medium
+      - high
+      - critical
+      type: string
+      description: |-
+        * `low` - low
+        * `medium` - medium
+        * `high` - high
+        * `critical` - critical
     Skill:
       type: object
       properties:
@@ -1529,6 +2289,74 @@ components:
         * `self` - Self-assessment
         * `work` - Work
         * `education` - Education
+    StaffQueueItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+      required:
+      - id
+      - state
+    StatusEnum:
+      enum:
+      - active
+      - expired
+      - revoked
+      - invalid
+      type: string
+      description: |-
+        * `active` - active
+        * `expired` - expired
+        * `revoked` - revoked
+        * `invalid` - invalid
+    Submission:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+        version:
+          type: integer
+        report:
+          $ref: '#/components/schemas/Report'
+        rubric:
+          type: string
+        attempt_remaining:
+          type: integer
+        next_attempt_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        result:
+          oneOf:
+          - $ref: '#/components/schemas/Result'
+          - type: 'null'
+        can_appeal:
+          type: boolean
+      required:
+      - attempt_remaining
+      - can_appeal
+      - id
+      - next_attempt_at
+      - report
+      - result
+      - rubric
+      - state
+      - version
+    Submit:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - version
     Taxonomy:
       type: object
       properties:
@@ -1587,6 +2415,27 @@ components:
       required:
       - challenge_token
       - code
+    Verify:
+      type: object
+      properties:
+        skill:
+          type: string
+        issuer:
+          type: string
+        issued_at:
+          type: string
+          format: date-time
+        valid_until:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+      required:
+      - issued_at
+      - issuer
+      - skill
+      - status
+      - valid_until
     Visibility:
       type: object
       properties:

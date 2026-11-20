@@ -327,9 +327,9 @@ def test_tc_skl_003_passport_keeps_categories_separate(taxonomy: None) -> None:
     response = cast(_Response, client.get("/api/v1/me/passport"))
     payload = response.json()
     assert response.status_code == 200
-    assert set(payload) == {"claimed", "course", "verified"}
+    assert set(payload) == {"claimed", "course", "verified", "evidence"}
     assert len(payload["claimed"]) == 1
-    assert payload["course"] == payload["verified"] == []
+    assert payload["course"] == payload["verified"] == payload["evidence"] == []
     serialized = str(payload).casefold()
     assert "percent" not in serialized and "score" not in serialized and "rating" not in serialized
     _assert_private_headers(response)

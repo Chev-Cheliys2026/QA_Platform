@@ -1,0 +1,207 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useRef, useState } from "react";
+
+import { apiRequest } from "@/lib/api";
+import { type Locale, type MessageKey, translate } from "@/lib/i18n";
+
+export type Report = {
+  title: string;
+  severity: string;
+  preconditions: string;
+  environment: string;
+  build: string;
+  steps: string[];
+  expected: string;
+  actual: string;
+  evidence_refs: string[];
+  impact: string;
+  reproducibility: string;
+  area: string;
+  requirement: string;
+};
+
+type Submission = {
+  id: string;
+  state: string;
+  version: number;
+  report: Report;
+  rubric: string;
+  attempt_remaining: number;
+  next_attempt_at: string | null;
+  can_appeal: boolean;
+  result: { band: string; total: number; criteria: Record<string, number>; notes: string; reproduced: boolean } | null;
+};
+
+type Session = { id: string; report_build: string };
+type Labels = (key: string) => string;
+
+const requirements = [
+  ["cart", "SHOP-CART-PRICE-001"],
+  ["cart", "SHOP-CART-QTY-002"],
+  ["catalog", "SHOP-FILTER-PRICE-004"],
+  ["checkout", "SHOP-CHECKOUT-EMAIL-006"],
+  ["orders", "SHOP-ORDER-AUTH-009"],
+] as const;
+
+const longFields = ["preconditions", "steps", "expected", "actual", "evidence_refs", "impact"] as const;
+
+export function assessmentLabel(locale: Locale, key: string): string {
+  return translate(locale, `assessment.${key}` as MessageKey);
+}
+
+function ReportForm({ initial, build, t, busy, onSave, onCancel }: {
+  initial?: Report; build: string; t: Labels; busy: boolean;
+  onSave: (report: Report) => void; onCancel: () => void;
+}) {
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const field = (name: string) => String(form.get(name) ?? "").trim();
+    const lines = (name: string) => field(name).split("\n").map((part) => part.trim()).filter(Boolean);
+    const requirement = field("requirement");
+    const area = requirements.find((item) => item[1] === requirement)?.[0] ?? "";
+    onSave({
+      title: field("title"), severity: field("severity"), preconditions: field("preconditions"),
+      environment: field("environment"), build, steps: lines("steps"), expected: field("expected"),
+      actual: field("actual"), evidence_refs: lines("evidence_refs"), impact: field("impact"),
+      reproducibility: field("reproducibility"), area, requirement,
+    });
+  }
+
+  return (
+    <form className="claim-form s4-form" onSubmit={submit}>
+      <p>{t("demo")}</p>
+      <label>{t("title")}<input name="title" defaultValue={initial?.title} maxLength={160} required /></label>
+      <label>{t("environment")}<input name="environment" defaultValue={initial?.environment} maxLength={240} required /></label>
+      <p>{t("build")} · {build}</p>
+      <label>{t("requirement")}
+        <select name="requirement" defaultValue={initial?.requirement ?? ""} required>
+          <option value="">{t("chooseRequirement")}</option>
+          {requirements.map(([, id]) => <option key={id} value={id}>{t(id)}</option>)}
+        </select>
+      </label>
+      <label>{t("severity")}
+        <select name="severity" defaultValue={initial?.severity ?? "medium"}>
+          {["low", "medium", "high", "critical"].map((value) => <option key={value} value={value}>{t(value)}</option>)}
+        </select>
+      </label>
+      <label>{t("reproducibility")}
+        <select name="reproducibility" defaultValue={initial?.reproducibility ?? "always"}>
+          {["always", "sometimes", "once"].map((value) => <option key={value} value={value}>{t(value)}</option>)}
+        </select>
+      </label>
+      {longFields.map((field) => {
+        const value = initial?.[field];
+        return (
+          <label key={field}>{t(field)}
+            <textarea name={field} defaultValue={Array.isArray(value) ? value.join("\n") : value}
+              maxLength={field === "steps" ? 6000 : field === "evidence_refs" ? 2000 : 1500}
+              required={field !== "evidence_refs"} rows={3} />
+          </label>
+        );
+      })}
+      <div className="lab-actions">
+        <button disabled={busy} type="submit">{t("save")}</button>
+        <button disabled={busy} type="button" onClick={onCancel}>{t("cancel")}</button>
+      </div>
+    </form>
+  );
+}
+
+export function ReportPanel({ locale, session }: { locale: Locale; session?: Session }) {
+  const t = (key: string) => assessmentLabel(locale, key);
+  const client = useQueryClient();
+  const [editing, setEditing] = useState<Submission | "new" | null>(null);
+  const retryKey = useRef<{ body: string; key: string } | null>(null);
+  const reports = useQuery({
+    queryKey: ["submissions"],
+    queryFn: () => apiRequest<Submission[]>("/me/submissions"),
+    refetchInterval: 15000,
+  });
+  const save = useMutation({
+    mutationFn: (report: Report) => {
+      const body = JSON.stringify(report);
+      if (editing && editing !== "new") {
+        return apiRequest(`/submissions/${editing.id}`, {
+          method: "PATCH", body, headers: { "If-Match": `"${editing.version}"` },
+        });
+      }
+      if (session === undefined) throw new Error("request_failed");
+      if (retryKey.current?.body !== body) retryKey.current = { body, key: crypto.randomUUID() };
+      return apiRequest(`/lab-sessions/${session.id}/submissions`, {
+        method: "POST", body, headers: { "Idempotency-Key": retryKey.current.key },
+      });
+    },
+    onSuccess: () => {
+      retryKey.current = null;
+      setEditing(null);
+      return client.invalidateQueries({ queryKey: ["submissions"] });
+    },
+  });
+  const action = useMutation({
+    mutationFn: ({ id, operation, data }: { id: string; operation: "submit" | "appeal"; data: object }) =>
+      apiRequest(`/submissions/${id}/${operation}`, { method: "POST", body: JSON.stringify(data) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["submissions"] }),
+  });
+  const error = (save.error ?? action.error ?? reports.error)?.message;
+  const message = error && ["quota_exceeded", "unauthenticated", "validation_failed", "rate_limited", "conflict"].includes(error)
+    ? error : "error";
+  const date = (value: string) => new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tashkent",
+  }).format(new Date(value));
+
+  return (
+    <section className="passport-section" aria-labelledby="submissions-heading">
+      <h2 id="submissions-heading">{t("reports")}</h2>
+      {reports.isPending && <p role="status">{t("loading")}</p>}
+      {error && <p role="alert">{t(message)}</p>}
+      {reports.isError && <button type="button" onClick={() => void reports.refetch()}>{t("retry")}</button>}
+      {session && !editing && <button type="button" onClick={() => { save.reset(); setEditing("new"); }}>{t("new")}</button>}
+      {editing && (editing !== "new" || session) && (
+        <ReportForm key={editing === "new" ? "new" : editing.id} initial={editing === "new" ? undefined : editing.report}
+          build={editing === "new" ? session!.report_build : editing.report.build} t={t}
+          busy={save.isPending} onSave={(report) => save.mutate(report)} onCancel={() => setEditing(null)} />
+      )}
+      {reports.data?.length === 0 && <p>{t("empty")}</p>}
+      {reports.data?.map((entry) => {
+        const editable = entry.state === "draft" || entry.state === "needs_revision";
+        const queued = entry.state === "needs_revision" && entry.result !== null;
+        const delayed = entry.next_attempt_at !== null;
+        return (
+          <article key={entry.id} className="passport-section">
+            <h3>{entry.report.title}</h3>
+            <p role="status">{t(entry.state)} · {t("version")} {entry.version}</p>
+            <p>{t("remaining")} {entry.attempt_remaining}</p>
+            {delayed && entry.next_attempt_at && <p>{t("nextAttempt")} <time dateTime={entry.next_attempt_at}>{date(entry.next_attempt_at)}</time></p>}
+            {entry.result && (
+              <>
+                <p>{t(entry.result.band)} · {entry.result.total}/100 · {t(entry.result.reproduced ? "reproduced" : "notReproduced")}</p>
+                <dl>{Object.entries(entry.result.criteria).map(([key, value]) => <div key={key}><dt>{t(key)}</dt><dd>{value}</dd></div>)}</dl>
+                <p>{entry.result.notes}</p>
+              </>
+            )}
+            {editable && (
+              <div className="lab-actions">
+                <button type="button" onClick={() => { save.reset(); setEditing(entry); }}>{t("edit")}</button>
+                <button type="button" disabled={Boolean(delayed) || queued || entry.attempt_remaining === 0 || action.isPending}
+                  onClick={() => action.mutate({ id: entry.id, operation: "submit", data: { version: entry.version } })}>{t("submit")}</button>
+              </div>
+            )}
+            {entry.can_appeal && (
+              <form className="claim-form s4-form" onSubmit={(event) => {
+                event.preventDefault();
+                const reason = new FormData(event.currentTarget).get("reason");
+                action.mutate({ id: entry.id, operation: "appeal", data: { reason } });
+              }}>
+                <label>{t("appealReason")}<textarea name="reason" required maxLength={1500} rows={2} /></label>
+                <button type="submit" disabled={action.isPending}>{t("appeal")}</button>
+              </form>
+            )}
+          </article>
+        );
+      })}
+    </section>
+  );
+}

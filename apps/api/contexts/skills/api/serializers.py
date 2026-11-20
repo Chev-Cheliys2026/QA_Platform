@@ -2,6 +2,7 @@ from typing import Any
 
 from rest_framework import serializers
 
+from contexts.evidence.api.serializers import EvidenceSerializer
 from contexts.skills.models import SkillClaim
 
 
@@ -34,7 +35,12 @@ class ClaimSerializer(ClaimCreateSerializer):
     name = serializers.CharField(read_only=True)
 
 
+class PassportEvidenceSerializer(EvidenceSerializer):
+    skill = serializers.CharField()
+
+
 class PassportSerializer(ApiSerializer):
     claimed = ClaimSerializer(many=True)
     course = SkillSerializer(many=True)
     verified = SkillSerializer(many=True)
+    evidence = PassportEvidenceSerializer(many=True)

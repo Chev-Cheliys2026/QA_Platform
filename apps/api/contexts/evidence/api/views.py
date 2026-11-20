@@ -1,0 +1,95 @@
+import uuid
+
+from drf_spectacular.utils import extend_schema
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from contexts.evidence.api.serializers import (
+    EvidenceVisibilitySerializer,
+    RevocationSerializer,
+    VerifySerializer,
+)
+from contexts.evidence.models import Evidence
+from contexts.evidence.selectors import records, status
+from contexts.evidence.services import revoke, set_visibility
+from contexts.identity.api.views import AuthenticatedView
+from contexts.identity.authentication import authenticated_user
+from contexts.skills.selectors import list_localized_skills
+from platform_api.problems import problem
+from platform_api.responses import privacy_headers
+
+
+def concealed(request: Request) -> Response:
+    return privacy_headers(problem(request, code="not_found", status_code=404, detail="Not found."))
+
+
+class VerifyView(APIView):
+    @extend_schema(responses=VerifySerializer)
+    def get(self, request: Request, evidence_id: uuid.UUID) -> Response:
+        evidence = records(published_only=True).filter(id=evidence_id).first()
+        if evidence is None:
+            return concealed(request)
+        _, skills = list_localized_skills(request.query_params.get("locale", "uz-Latn-UZ"))
+        name = next(
+            (skill.name for skill in skills if skill.slug == evidence.skill_slug),
+            evidence.skill_slug,
+        )
+        response = privacy_headers(
+            Response(
+                VerifySerializer(
+                    {
+                        "skill": name,
+                        "issuer": evidence.issuer,
+                        "issued_at": evidence.issued_at,
+                        "valid_until": evidence.valid_until,
+                        "status": status(evidence),
+                    }
+                ).data
+            )
+        )
+        response["Referrer-Policy"] = "no-referrer"
+        return response
+
+
+class VisibilityView(AuthenticatedView):
+    @extend_schema(request=EvidenceVisibilitySerializer, responses={204: None})
+    def put(self, request: Request, evidence_id: uuid.UUID) -> Response:
+        data = EvidenceVisibilitySerializer(data=request.data)
+        if not data.is_valid():
+            return privacy_headers(
+                problem(
+                    request, code="validation_failed", status_code=422, detail="Invalid visibility."
+                )
+            )
+        try:
+            set_visibility(
+                authenticated_user(request).id, evidence_id, data.validated_data["published"]
+            )
+        except Evidence.DoesNotExist:
+            return concealed(request)
+        return privacy_headers(Response(status=204))
+
+
+class RevokeView(AuthenticatedView):
+    @extend_schema(request=RevocationSerializer, responses={204: None})
+    def post(self, request: Request, evidence_id: uuid.UUID) -> Response:
+        data = RevocationSerializer(data=request.data)
+        if not data.is_valid():
+            return privacy_headers(
+                problem(
+                    request,
+                    code="validation_failed",
+                    status_code=422,
+                    detail="Invalid revocation reason.",
+                )
+            )
+        try:
+            revoke(authenticated_user(request).id, evidence_id, data.validated_data["reason"])
+        except PermissionError:
+            return privacy_headers(
+                problem(request, code="forbidden", status_code=403, detail="Forbidden.")
+            )
+        except Evidence.DoesNotExist:
+            return concealed(request)
+        return privacy_headers(Response(status=204))

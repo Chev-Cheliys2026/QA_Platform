@@ -416,3 +416,27 @@ a {
     transition-duration: 0.01ms !important;
   }
 }
+
+.s4-form {
+  align-items: start;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+
+.s4-form label {
+  min-width: 0;
+}
+
+.s4-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.s4-details dd, .s4-hash {
+  overflow-wrap: anywhere;
+}
+
+.s4-details dd {
+  margin: 0 0 0.75rem;
+  white-space: pre-wrap;
+}

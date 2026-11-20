@@ -86,6 +86,16 @@ def process_outbox_event(event_id: uuid.UUID, sender: EmailSender | None = None)
         event.attempts += 1
         event.save(update_fields=["processed_at", "attempts"])
         return
+    if event.kind in {
+        "submission.submitted",
+        "assessment.finalized",
+        "evidence.issued",
+        "evidence.revoked",
+    }:
+        event.processed_at = timezone.now()
+        event.attempts += 1
+        event.save(update_fields=["processed_at", "attempts"])
+        return
     action = get_action_email(event.aggregate_id)
     route = "verify-email" if action.purpose == "verify_email" else "reset-password"
     link = f"{settings.AUTH_BASE_URL}/{route}#token={action.raw_token}"
