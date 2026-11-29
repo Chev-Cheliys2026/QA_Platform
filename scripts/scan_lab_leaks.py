@@ -46,11 +46,12 @@ def main() -> int:
     parser.add_argument("--bundle", type=Path, default=Path("labs/shop-lab/public"))
     parser.add_argument("--openapi", type=Path, default=Path("apps/api/openapi.yaml"))
     parser.add_argument(
-        "--fixture", type=Path, default=Path("apps/api/fixtures/demo/labs_s3.json")
+        "--fixture", type=Path, action="append"
     )
     parser.add_argument("--skip-runtime", action="store_true")
     args = parser.parse_args()
-    values = oracle_values(args.fixture)
+    fixtures = args.fixture or sorted(Path("apps/api/fixtures/demo").glob("labs_s*.json"))
+    values = set().union(*(oracle_values(fixture) for fixture in fixtures))
     findings: list[str] = []
     for path in args.bundle.rglob("*"):
         if path.is_file() and path.suffix in {".html", ".js", ".css", ".map"}:

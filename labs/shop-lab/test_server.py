@@ -1,4 +1,11 @@
+import json
+import threading
 import unittest
+import urllib.error
+import urllib.request
+from unittest.mock import patch
+
+import server
 
 from server import (
     cart_total,
@@ -36,6 +43,128 @@ class SeededDefectBehaviorTests(unittest.TestCase):
         """TC-LAB-DEFECT-009 [LAB-004, LD-09]."""
         self.assertTrue(order_is_visible(False, True))
         self.assertFalse(order_is_visible(False, False))
+
+
+class ShopCatalogTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.http = server.ThreadingHTTPServer(("127.0.0.1", 0), server.ShopLabHandler)
+        cls.thread = threading.Thread(target=cls.http.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.http.shutdown()
+        cls.http.server_close()
+        cls.thread.join()
+
+    def setUp(self) -> None:
+        self.runtime = {
+            "build": "shop-lab@1.0.0-s6",
+            "locale": "uz-Latn-UZ",
+            "behaviors": {},
+            **server.fresh_state(),
+        }
+        server.RUNTIMES["test"] = self.runtime
+        self.addCleanup(server.RUNTIMES.clear)
+        sync = patch.object(server, "sync_runtime")
+        sync.start()
+        self.addCleanup(sync.stop)
+        trace = patch.object(server, "emit_trace")
+        self.trace = trace.start()
+        self.addCleanup(trace.stop)
+
+    def request(self, path, data=None, status=200):
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{self.http.server_port}/api/{path}",
+            data=None if data is None else json.dumps(data).encode(),
+            headers={"Cookie": f"{server.COOKIE_NAME}=test", "Content-Type": "application/json"},
+        )
+        try:
+            response = urllib.request.urlopen(request, timeout=3)
+        except urllib.error.HTTPError as error:
+            response = error
+        with response:
+            self.assertEqual(response.status, status)
+            return json.load(response)
+
+    def select(self, key):
+        self.runtime["behaviors"][key] = {}
+
+    def test_coupon_only_reapplies_on_restoration(self):
+        self.request("coupon", {})
+        self.request("coupon", {"restored": True})
+        self.assertEqual(self.runtime["coupon_uses"], 1)
+        self.select(server.COUPON_REPLAY)
+        self.request("coupon", {"restored": True})
+        self.assertEqual(self.runtime["coupon_uses"], 2)
+        self.trace.assert_called_once_with(self.runtime, server.COUPON_REPLAY)
+
+    def test_sort_uses_numeric_order_unless_selected(self):
+        def prices():
+            return [item["price"] for item in self.request("catalog?sort=price")["items"]]
+        self.assertEqual(prices(), [1.25, 20, 50, 100])
+        self.select(server.LEXICAL_PRICE)
+        self.assertEqual(prices(), [1.25, 100, 20, 50])
+        self.trace.assert_called_once_with(self.runtime, server.LEXICAL_PRICE)
+
+    def test_name_apostrophe(self):
+        address = {"email": "demo@example.test", "name": "Oʻktam"}
+        self.request("checkout", address)
+        self.select(server.ADDRESS_NAME)
+        self.request("checkout", address, status=422)
+        self.request("checkout", {**address, "name": "Aziz"})
+        self.trace.assert_called_once_with(self.runtime, server.ADDRESS_NAME)
+
+    def test_order_and_receipt_preview(self):
+        self.assertEqual(self.request("demo-order", {"repeat": True}), {"receipts": 1, "stock": 0})
+        self.runtime.update(server.fresh_state())
+        self.select(server.RECEIPT_PREVIEW)
+        self.select(server.STOCK_DISPLAY)
+        self.assertEqual(self.request("demo-order", {}), {"receipts": 1, "stock": 1})
+        self.assertEqual(self.request("demo-order", {"repeat": True}), {"receipts": 2, "stock": 1})
+        self.assertIs(self.runtime["demo_order"], True)
+        self.assertEqual([args[1] for args, _ in self.trace.call_args_list],
+                         [server.STOCK_DISPLAY, server.RECEIPT_PREVIEW])
+
+    def test_dialog_variants_are_limited_to_their_trigger(self):
+        self.select(server.NARROW_DIALOG)
+        self.select(server.DIALOG_FOCUS)
+        self.assertEqual(self.request("demo-preview", {"width": 321}), {"placement": "inline", "interaction": "modal"})
+        self.assertEqual(self.request("demo-preview", {"width": 320, "keyboard": True}),
+                         {"placement": "fixed", "interaction": "inline"})
+        self.assertEqual([args[1] for args, _ in self.trace.call_args_list],
+                         [server.NARROW_DIALOG, server.DIALOG_FOCUS])
+
+    def test_uzbek_count_and_invoice_rounding(self):
+        normal = self.request("cart")
+        self.assertEqual(normal["item_count"], "1 mahsulot")
+        self.assertEqual(normal["tax"], "1 481,49")
+        self.select(server.ITEM_LABEL)
+        self.select(server.TAX_DISPLAY)
+        changed = self.request("cart")
+        self.assertEqual(changed["item_count"], "1 mahsulotlar")
+        self.assertEqual(changed["tax"], "1481.48")
+        self.assertEqual([args[1] for args, _ in self.trace.call_args_list],
+                         [server.ITEM_LABEL, server.TAX_DISPLAY])
+
+    def test_idle_cart_reports_expiration_unless_selected(self):
+        self.runtime["cart_activity"] -= 60
+        self.assertTrue(self.request("cart")["expired"])
+        self.runtime.update(server.fresh_state())
+        self.runtime["cart_activity"] -= 60
+        self.select(server.CART_IDLE)
+        cart = self.request("cart")
+        self.assertEqual(cart["quantity"], 0)
+        self.assertFalse(cart["expired"])
+        self.trace.assert_called_once_with(self.runtime, server.CART_IDLE)
+
+    def test_legacy_cart_and_catalog_are_preserved(self):
+        self.runtime["build"] = "shop-lab@1.0.0-s3"
+        self.assertEqual(self.request("cart"), {"quantity": 1, "total": 1.25})
+        self.assertEqual(len(self.request("catalog")["items"]), 2)
+        self.request("demo-order", {}, status=404)
+        self.trace.assert_not_called()
 
 
 if __name__ == "__main__":

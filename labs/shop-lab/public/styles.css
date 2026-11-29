@@ -16,3 +16,10 @@ label { display:grid; gap:.35rem; }
 input { border:1px solid var(--line); padding:.5rem; }
 .error { color:#8b1e1e; }
 @media (max-width: 360px) { .topbar { align-items:flex-start; flex-direction:column; } }
+
+dialog { max-width: min(28rem, calc(100% - 2rem)); border: 1px solid currentColor; border-radius: .75rem; }
+dialog::backdrop { background: rgb(0 0 0 / 45%); }
+@media (max-width: 320px) {
+  dialog.payment-overlay { position: fixed; inset: auto 0 0; margin: 0; max-width: none; width: 100%; }
+  #demo-pay { position: sticky; bottom: 0; }
+}

@@ -3,21 +3,177 @@ const messages = {
   "ru-UZ": { training:"Учебный стенд", title:"Демо-магазин", intro:"Используйте только демонстрационные данные.", catalog:"Каталог", cart:"Корзина", checkout:"Оформление", orders:"Заказы", loading:"Загрузка…", quantity:"Количество", update:"Обновить", email:"Email", submit:"Проверить", maxPrice:"Максимальная цена", filter:"Фильтровать", openNeighbor:"Открыть соседний заказ", remaining:"Осталось", total:"Итого", notebook:"Демо-блокнот", headset:"Демо-гарнитура" },
   en: { training:"Training lab", title:"Demo shop", intro:"Use demo data only.", catalog:"Catalog", cart:"Cart", checkout:"Checkout", orders:"Orders", loading:"Loading…", quantity:"Quantity", update:"Update", email:"Email", submit:"Validate", maxPrice:"Maximum price", filter:"Filter", openNeighbor:"Open adjacent order", remaining:"Remaining", total:"Total", notebook:"Demo notebook", headset:"Demo headset" }
 };
-const locale = document.documentElement.lang in messages ? document.documentElement.lang : "uz-Latn-UZ";
-const t = messages[locale];
-document.querySelectorAll("[data-i18n]").forEach((node) => { node.textContent = t[node.dataset.i18n]; });
-document.querySelectorAll("[data-view]").forEach((button) => { button.textContent = t[button.dataset.view]; button.addEventListener("click", () => render(button.dataset.view)); });
+const extended = {
+  "uz-Latn-UZ": { sort:"Narx bo‘yicha", coupon:"Kuponni qo‘llash", discount:"Chegirma", invoice:"Hisob", tax:"QQS", expired:"Savat muddati tugadi.", name:"Ism", preview:"To‘lovni ko‘rib chiqish", pay:"Demo buyurtma", close:"Yopish", stock:"Omborda", receipt:"Demo chek", case:"Demo g‘ilof", bag:"Demo sumka", accepted:"Qabul qilindi", rejected:"Qiymatlarni tekshiring", error:"Amal bajarilmadi." },
+  "ru-UZ": { sort:"По цене", coupon:"Применить купон", discount:"Скидка", invoice:"Счёт", tax:"НДС", expired:"Срок хранения корзины истёк.", name:"Имя", preview:"Предпросмотр оплаты", pay:"Демо-заказ", close:"Закрыть", stock:"В наличии", receipt:"Демо-чек", case:"Демо-чехол", bag:"Демо-сумка", accepted:"Принято", rejected:"Проверьте значения", error:"Действие не выполнено." },
+  en: { sort:"Sort by price", coupon:"Apply coupon", discount:"Discount", invoice:"Invoice", tax:"VAT", expired:"Your cart has expired.", name:"Name", preview:"Payment preview", pay:"Place demo order", close:"Close", stock:"In stock", receipt:"Demo receipt", case:"Demo case", bag:"Demo bag", accepted:"Accepted", rejected:"Check the values", error:"Action failed." }
+};
+
+let locale = "uz-Latn-UZ";
+let t = messages[locale];
+let session;
+let currentView;
+let couponApplied = false;
 const content = document.querySelector("#content");
 const status = document.querySelector("#status");
-let session;
-async function api(path, options={}) { const response = await fetch(path,{...options,headers:{"Content-Type":"application/json",...(options.headers||{})}}); const body = response.status===204?{}:await response.json(); if(!response.ok) throw new Error(body.code||"request_failed"); return body; }
-function money(value){ return new Intl.NumberFormat(locale,{minimumFractionDigits:2,maximumFractionDigits:2}).format(value); }
-async function render(view="catalog") { status.textContent=t.loading; try { if(view==="catalog"){ const data=await api("/api/catalog"); content.innerHTML=`<form id="filter"><label>${t.maxPrice}<input name="max" type="number" step="0.01"></label><button>${t.filter}</button></form><div class="grid">${data.items.map((p)=>`<article class="card"><h2>${t[p.name]}</h2><p>${money(p.price)}</p></article>`).join("")}</div>`; document.querySelector("#filter").onsubmit=async(e)=>{e.preventDefault();const max=new FormData(e.target).get("max");const d=await api(`/api/catalog?max=${encodeURIComponent(max)}`);content.querySelector(".grid").innerHTML=d.items.map((p)=>`<article class="card"><h2>${t[p.name]}</h2><p>${money(p.price)}</p></article>`).join("");}; }
-      if(view==="cart"){ const data=await api("/api/cart"); content.innerHTML=`<form id="cart"><label>${t.quantity}<input name="quantity" type="number" value="${data.quantity}"></label><button>${t.update}</button></form><p>${t.total}: <strong>${money(data.total)}</strong></p>`; document.querySelector("#cart").onsubmit=async(e)=>{e.preventDefault();await api("/api/cart",{method:"POST",body:JSON.stringify({quantity:Number(new FormData(e.target).get("quantity"))})});render("cart");}; }
-      if(view==="checkout"){ content.innerHTML=`<form id="checkout"><label>${t.email}<input name="email" type="text"></label><button>${t.submit}</button></form>`; document.querySelector("#checkout").onsubmit=async(e)=>{e.preventDefault();status.textContent=JSON.stringify(await api("/api/checkout",{method:"POST",body:JSON.stringify({email:new FormData(e.target).get("email")})}));}; }
-      if(view==="orders"){ content.innerHTML=`<button id="neighbor">${t.openNeighbor}</button><pre id="order"></pre>`; document.querySelector("#neighbor").onclick=async()=>{document.querySelector("#order").textContent=JSON.stringify(await api("/api/orders/4101"),null,2);}; }
-      status.textContent="";
-    } catch(error) { status.className="error"; status.textContent=String(error.message); }
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: {"Content-Type": "application/json", ...options.headers},
+  });
+  const body = response.status === 204 ? {} : await response.json();
+  if (!response.ok) throw new Error(body.code || "request_failed");
+  return body;
 }
-async function boot(){ try { session=await api("/api/session"); document.documentElement.lang=session.locale; document.title=t.title; const end=new Date(session.expires_at).getTime(); setInterval(()=>{const seconds=Math.max(0,Math.floor((end-Date.now())/1000));document.querySelector("#timer").textContent=`${t.remaining}: ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,"0")}`;},1000); await render(); } catch { location.href="http://app.localhost/lab"; } }
+
+function post(path, body) {
+  return api(path, {method: "POST", body: JSON.stringify(body)});
+}
+
+function money(value) {
+  return new Intl.NumberFormat(locale, {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(value);
+}
+
+function enhanced() {
+  return session.build === "shop-lab@1.0.0-s6";
+}
+
+function action(callback) {
+  return async (event) => {
+    event.preventDefault();
+    try { await callback(event); }
+    catch { status.textContent = t.error; }
+  };
+}
+
+async function catalog() {
+  content.innerHTML = `<form id="filter"><label>${t.maxPrice}<input name="max" type="number" step="0.01"></label><button>${t.filter}</button>
+    ${enhanced() ? `<label><input name="sort" type="checkbox" value="price"> ${t.sort}</label>` : ""}</form><div class="grid"></div>`;
+  async function show(query) {
+    const grid = content.querySelector(".grid");
+    const data = await api(`/api/catalog?${query}`);
+    grid.innerHTML = data.items.map((product) =>
+      `<article class="card"><h2>${t[product.name]}</h2><p>${money(product.price)}</p></article>`).join("");
+  }
+  const form = content.querySelector("form");
+  form.onsubmit = action(() => show(new URLSearchParams(new FormData(form))));
+  await show("");
+}
+
+async function cart(restored) {
+  if (enhanced() && restored && couponApplied) await post("/api/coupon", {restored: true});
+  const data = await api("/api/cart");
+  content.innerHTML = `<form id="cart"><label>${t.quantity}<input name="quantity" type="number" value="${data.quantity}"></label><button>${t.update}</button></form>
+    <p>${t.total}: <strong>${money(data.total)}</strong></p>`;
+  content.querySelector("#cart").onsubmit = action(async (event) => {
+    await post("/api/cart", {quantity: Number(new FormData(event.currentTarget).get("quantity"))});
+    await render("cart");
+  });
+  if (!enhanced()) return;
+  content.insertAdjacentHTML("beforeend", `<button id="coupon">${t.coupon}</button><p id="cart-count"></p>
+    <p>${t.discount}: ${money(data.discount)}</p><p id="invoice"></p>`);
+  content.querySelector("#cart-count").textContent = data.item_count;
+  content.querySelector("#invoice").textContent = `${t.invoice}: ${data.invoice} · ${t.tax}: ${data.tax}`;
+  content.querySelector("#coupon").onclick = action(async () => {
+    await post("/api/coupon", {});
+    couponApplied = true;
+    await render("cart");
+  });
+  if (data.expired) status.textContent = t.expired;
+}
+
+function checkout() {
+  content.innerHTML = `<form id="checkout"><label>${t.email}<input name="email" type="text"></label>
+    ${enhanced() ? `<label>${t.name}<input name="name" type="text"></label>` : ""}
+    <button>${t.submit}</button></form>`;
+  content.querySelector("form").onsubmit = action(async (event) => {
+    try {
+      await post("/api/checkout", Object.fromEntries(new FormData(event.currentTarget)));
+      status.textContent = t.accepted;
+    } catch { status.textContent = t.rejected; }
+  });
+  if (!enhanced()) return;
+  content.insertAdjacentHTML("beforeend", `
+    <button id="payment-preview">${t.preview}</button>
+    <button id="demo-pay">${t.pay}</button><p id="demo-stock"></p><ul id="demo-receipts"></ul>
+    <dialog aria-labelledby="payment-title"><h2 id="payment-title">${t.preview}</h2><form method="dialog"><button>${t.close}</button></form></dialog>`);
+  const dialog = content.querySelector("dialog");
+  const preview = content.querySelector("#payment-preview");
+  preview.onclick = action(async (event) => {
+    const data = await post("/api/demo-preview", {width: innerWidth, keyboard: event.detail === 0});
+    dialog.classList.toggle("payment-overlay", data.placement === "fixed");
+    if (data.interaction === "modal") dialog.showModal();
+    else {
+      // Non-modal preview leaves focus in the document's normal tab order.
+      dialog.show();
+      preview.focus();
+    }
+  });
+  let receiptRequest = 0;
+  const stock = content.querySelector("#demo-stock");
+  const list = content.querySelector("#demo-receipts");
+  content.querySelector("#demo-pay").onclick = action(async (event) => {
+    const request = ++receiptRequest;
+    const data = await post("/api/demo-order", {repeat: event.detail >= 2});
+    if (request !== receiptRequest) return;
+    stock.textContent = `${t.stock}: ${data.stock}`;
+    const receipts = Array.from({length: data.receipts}, () => {
+      const row = document.createElement("li");
+      row.textContent = t.receipt;
+      return row;
+    });
+    list.replaceChildren(...receipts);
+  });
+}
+
+function orders() {
+  content.innerHTML = `<button id="neighbor">${t.openNeighbor}</button><pre id="order"></pre>`;
+  content.querySelector("#neighbor").onclick = action(async () => {
+    content.querySelector("#order").textContent = JSON.stringify(await api("/api/orders/4101"), null, 2);
+  });
+}
+
+async function render(view, restored = false) {
+  currentView = view;
+  status.textContent = "";
+  try {
+    if (view === "catalog") await catalog();
+    if (view === "cart") await cart(restored);
+    if (view === "checkout") checkout();
+    if (view === "orders") orders();
+  } catch { status.textContent = t.error; }
+}
+
+async function boot() {
+  try {
+    session = await api("/api/session");
+    locale = session.locale in messages ? session.locale : locale;
+    t = {...messages[locale], ...extended[locale]};
+    document.documentElement.lang = locale;
+    document.title = t.title;
+    document.querySelectorAll("[data-i18n]").forEach((node) => { node.textContent = t[node.dataset.i18n]; });
+    document.querySelectorAll("[data-view]").forEach((button) => {
+      button.textContent = t[button.dataset.view];
+      button.addEventListener("click", () => {
+        const view = button.dataset.view;
+        if (enhanced() && currentView !== view) history.pushState({view}, "");
+        void render(view);
+      });
+    });
+    if (enhanced()) {
+      history.replaceState({view: "catalog"}, "");
+      window.addEventListener("popstate", (event) => void render(event.state?.view || "catalog", true));
+    }
+    const end = new Date(session.expires_at).getTime();
+    const timer = document.querySelector("#timer");
+    const updateTimer = () => {
+      const seconds = Math.max(0, Math.floor((end - Date.now()) / 1000));
+      timer.textContent = `${t.remaining}: ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+    };
+    updateTimer();
+    setInterval(updateTimer, 1000);
+    await render("catalog");
+  } catch { location.href = "http://app.localhost/lab"; }
+}
 boot();

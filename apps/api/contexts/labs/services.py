@@ -98,6 +98,19 @@ def _params_for(defect: LabDefect, rng: random.Random) -> dict[str, object]:
         return {"validation_variant": rng.choice(["missing_tld", "plus_alias"])}
     if defect.code == "LD-09":
         return {"neighbor_offset": 1}
+    if defect.code in {
+        "LD-03",
+        "LD-05",
+        "LD-07",
+        "LD-08",
+        "LD-10",
+        "LD-11",
+        "LD-12",
+        "LD-13",
+        "LD-14",
+        "LD-15",
+    }:
+        return {}
     raise ValueError("Unsupported defect")
 
 
