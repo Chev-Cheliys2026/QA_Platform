@@ -100,10 +100,17 @@ function checkout() {
     <dialog aria-labelledby="payment-title"><h2 id="payment-title">${t.preview}</h2><form method="dialog"><button>${t.close}</button></form></dialog>`);
   const dialog = content.querySelector("dialog");
   const preview = content.querySelector("#payment-preview");
+  let nonModalPreview = false;
+  dialog.addEventListener("close", () => {
+    (nonModalPreview ? content : preview).focus();
+  });
   preview.onclick = action(async (event) => {
+    if (dialog.open) return;
     const data = await post("/api/demo-preview", {width: innerWidth, keyboard: event.detail === 0});
     dialog.classList.toggle("payment-overlay", data.placement === "fixed");
-    if (data.interaction === "modal") dialog.showModal();
+    if (dialog.open || !dialog.isConnected) return;
+    nonModalPreview = data.interaction === "inline";
+    if (!nonModalPreview) dialog.showModal();
     else {
       // Non-modal preview leaves focus in the document's normal tab order.
       dialog.show();

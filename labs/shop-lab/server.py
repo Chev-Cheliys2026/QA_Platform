@@ -146,30 +146,31 @@ def behavior(runtime: dict[str, Any], key: str) -> dict[str, object] | None:
 
 
 def emit_trace(runtime: dict[str, Any], key: str) -> None:
-    runtime["trace_seq"] += 1
-    payload: dict[str, object] = {
-        "version": 1,
-        "session_id": runtime["session_id"],
-        "seq": runtime["trace_seq"],
-        "kind": "behavior_triggered",
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "nonce": secrets.token_hex(16),
-        "payload": {"behavior_key": key},
-    }
-    signature = hmac.new(TRACE_KEY.encode(), canonical(payload), hashlib.sha256).hexdigest()
-    request = urllib.request.Request(
-        f"{API_BASE}/internal/lab-trace",
-        data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", "X-Lab-Signature": signature},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=5) as response:
-            if response.status != HTTPStatus.ACCEPTED:
-                raise RuntimeError("trace_rejected")
-    except urllib.error.URLError as exc:
-        runtime["trace_seq"] -= 1
-        raise RuntimeError("trace_unavailable") from exc
+    with runtime["trace_lock"]:
+        runtime["trace_seq"] += 1
+        payload: dict[str, object] = {
+            "version": 1,
+            "session_id": runtime["session_id"],
+            "seq": runtime["trace_seq"],
+            "kind": "behavior_triggered",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "nonce": secrets.token_hex(16),
+            "payload": {"behavior_key": key},
+        }
+        signature = hmac.new(TRACE_KEY.encode(), canonical(payload), hashlib.sha256).hexdigest()
+        request = urllib.request.Request(
+            f"{API_BASE}/internal/lab-trace",
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json", "X-Lab-Signature": signature},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=5) as response:
+                if response.status != HTTPStatus.ACCEPTED:
+                    raise RuntimeError("trace_rejected")
+        except urllib.error.URLError as exc:
+            runtime["trace_seq"] -= 1
+            raise RuntimeError("trace_unavailable") from exc
 
 
 def sync_runtime(runtime: dict[str, Any]) -> None:
@@ -181,10 +182,11 @@ def sync_runtime(runtime: dict[str, Any]) -> None:
         raise PermissionError("session_closed")
     reset_count = int(state["reset_count"])
     if reset_count != runtime["reset_count"]:
-        trace_seq = runtime["trace_seq"]
-        runtime.update(fresh_state())
-        runtime["trace_seq"] = trace_seq
-        runtime["reset_count"] = reset_count
+        with runtime["trace_lock"]:
+            trace_seq = runtime["trace_seq"]
+            runtime.update(fresh_state())
+            runtime["trace_seq"] = trace_seq
+            runtime["reset_count"] = reset_count
 
 
 class ShopLabHandler(BaseHTTPRequestHandler):
@@ -339,6 +341,7 @@ class ShopLabHandler(BaseHTTPRequestHandler):
                 "build": launched["build"],
                 "expires_at": launched["expires_at"],
                 "locale": launched["locale"],
+                "trace_lock": threading.Lock(),
                 "behaviors": {item["key"]: item["params"] for item in launched["behaviors"]},
                 **fresh_state(),
             }
