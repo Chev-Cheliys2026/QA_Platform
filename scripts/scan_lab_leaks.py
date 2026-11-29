@@ -82,7 +82,8 @@ def main() -> int:
         )
         if result.returncode:
             return result.returncode
-    print("Lab bundle, API contract, and runtime response scan passed.")
+    scans = "bundle and API contract" if args.skip_runtime else "bundle, API contract, and runtime responses"
+    print(f"Lab {scans} scan passed.")
     return 0
 
 

@@ -4,14 +4,15 @@ title = "QA Uz secret scanning"
 useDefault = true
 
 [[allowlists]]
-description = "Opaque non-secret S3 lab behavior identifiers"
+description = "Opaque non-secret Shop Lab behavior identifiers"
 condition = "AND"
 targetRules = ["generic-api-key"]
 regexTarget = "secret"
 regexes = [
   '''^(a91f6c2e7b4d|c37a0d8f15e2|e48b3a90c761|f52c8d14a903|b64e2f09d835)$''',
+  '''^(793ce204716b|d61c87fa035e|5ea4761c803f|04fcfbd68037|9b9648210ede|8913fca09be4|3597da582837|d95a731bd403|d5ee020ab6ac|fc35304bf6a3)$''',
 ]
 paths = [
-  '''(^|/)apps/api/fixtures/demo/labs_s3\.json$''',
+  '''(^|/)apps/api/fixtures/demo/labs_s[36]\.json$''',
   '''(^|/)labs/shop-lab/server\.py$''',
 ]
