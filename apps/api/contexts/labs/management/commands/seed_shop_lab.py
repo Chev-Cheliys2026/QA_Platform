@@ -1,0 +1,30 @@
+from typing import Any
+
+from django.core.management import call_command
+from django.core.management.base import BaseCommand
+from django.db import transaction
+
+from contexts.labs.models import LabTemplate, LabTemplateVersion
+
+SHOP_TEMPLATE = "019a8000-0000-7000-8000-000000000001"
+LEGACY_VERSION = "019a8000-0000-7000-8000-000000000002"
+CURRENT_VERSION = "019a8000-0000-7000-8000-000000000006"
+
+
+class Command(BaseCommand):
+    help = "Publish the S6 demo catalog while preserving S3 sessions."
+
+    @transaction.atomic
+    def handle(self, *args: Any, **options: Any) -> None:
+        LabTemplate.objects.select_for_update().get_or_create(
+            pk=SHOP_TEMPLATE,
+            defaults={"slug": "shop-lab", "title_key": "lab.shop.title", "is_training": True},
+        )
+        versions = LabTemplateVersion.objects
+        if versions.filter(pk=CURRENT_VERSION).exists():
+            return
+        if not versions.filter(pk=LEGACY_VERSION).exists():
+            call_command("loaddata", "fixtures/demo/labs_s3.json")
+        # Publication switches atomically. Historical build data stays pinned.
+        versions.filter(pk=LEGACY_VERSION).update(is_published=False)
+        call_command("loaddata", "fixtures/demo/labs_s6.json")

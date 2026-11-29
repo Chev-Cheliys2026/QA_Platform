@@ -1,0 +1,82 @@
+[
+  {
+    "model": "labs.labtemplateversion",
+    "pk": "019a8000-0000-7000-8000-000000000006",
+    "fields": {"template": "019a8000-0000-7000-8000-000000000001", "version": "1.0.0-s6", "build": "shop-lab@1.0.0-s6", "defect_selection_count": 6, "session_ttl_seconds": 1800, "reset_limit": 2, "is_published": true, "published_at": "2026-11-29T00:00:00Z", "created_at": "2026-11-29T00:00:00Z"}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000201",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000006", "code": "LD-01", "behavior_key": "a91f6c2e7b4d", "oracle_id": "shop-cart-total-rounding-v1", "requirements_ref": "SHOP-CART-PRICE-001", "expected_state": {"precision": 2, "currency": "demo"}, "trigger_signature": {"event": "cart_total", "fractional_minor": true}, "severity_reference": "medium", "accessibility_impact": "", "grading_policy": {"area": "cart", "trace_required": true}, "remediation": "Use integer minor units and render two decimal places.", "params_schema": {"unit_price_minor": "integer"}}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000202",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000006", "code": "LD-02", "behavior_key": "c37a0d8f15e2", "oracle_id": "shop-negative-quantity-v1", "requirements_ref": "SHOP-CART-QTY-002", "expected_state": {"minimum_quantity": 0}, "trigger_signature": {"event": "quantity_changed", "value_lt": 0}, "severity_reference": "medium", "accessibility_impact": "", "grading_policy": {"area": "cart", "trace_required": true}, "remediation": "Validate quantity on the server and client.", "params_schema": {"minimum_quantity": "integer"}}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000203",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000006", "code": "LD-03", "behavior_key": "793ce204716b", "oracle_id": "shop-coupon-history-v1", "requirements_ref": "SHOP-COUPON-HISTORY-003", "expected_state": {"coupon_applications": 1}, "trigger_signature": {"event": "history_restored"}, "severity_reference": "medium", "accessibility_impact": "", "grading_policy": {"area": "cart", "trace_required": true}, "remediation": "Keep applied coupons idempotent when restoring the cart.", "params_schema": {}}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000204",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000006", "code": "LD-04", "behavior_key": "e48b3a90c761", "oracle_id": "shop-price-filter-boundary-v1", "requirements_ref": "SHOP-FILTER-PRICE-004", "expected_state": {"upper_bound_inclusive": true}, "trigger_signature": {"event": "price_filter", "price_equals_limit": true}, "severity_reference": "low", "accessibility_impact": "", "grading_policy": {"area": "catalog", "trace_required": true}, "remediation": "Use an inclusive comparison for the upper bound.", "params_schema": {"boundary_price_minor": "integer"}}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000205",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000006", "code": "LD-05", "behavior_key": "d61c87fa035e", "oracle_id": "shop-price-order-v1", "requirements_ref": "SHOP-PRICE-ORDER-005", "expected_state": {"order": "numeric"}, "trigger_signature": {"event": "sort_price"}, "severity_reference": "medium", "accessibility_impact": "", "grading_policy": {"area": "catalog", "trace_required": true}, "remediation": "Sort by integer minor units.", "params_schema": {}}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000206",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000006", "code": "LD-06", "behavior_key": "f52c8d14a903", "oracle_id": "shop-email-validation-v1", "requirements_ref": "SHOP-CHECKOUT-EMAIL-006", "expected_state": {"accept_plus_alias": true, "require_domain_suffix": true}, "trigger_signature": {"event": "checkout_email", "invalid_class": true}, "severity_reference": "medium", "accessibility_impact": "", "grading_policy": {"area": "checkout", "trace_required": true}, "remediation": "Use standards-aligned email validation and server checks.", "params_schema": {"validation_variant": "string"}}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000207",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000006", "code": "LD-07", "behavior_key": "5ea4761c803f", "oracle_id": "shop-address-apostrophe-v1", "requirements_ref": "SHOP-ADDRESS-APOSTROPHE-007", "expected_state": {"apostrophes_allowed": true}, "trigger_signature": {"event": "name_submitted"}, "severity_reference": "medium", "accessibility_impact": "", "grading_policy": {"area": "checkout", "trace_required": true}, "remediation": "Accept apostrophes in names.", "params_schema": {}}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000208",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000006", "code": "LD-08", "behavior_key": "04fcfbd68037", "oracle_id": "shop-receipt-duplicate-preview-v1", "requirements_ref": "SHOP-RECEIPT-DUPLICATE-PREVIEW-008", "expected_state": {"receipts": 1}, "trigger_signature": {"event": "receipt_preview_repeated"}, "severity_reference": "medium", "accessibility_impact": "", "grading_policy": {"area": "checkout", "trace_required": true}, "remediation": "Render a single receipt for the single demo order.", "params_schema": {}}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000209",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000006", "code": "LD-09", "behavior_key": "b64e2f09d835", "oracle_id": "shop-order-object-access-v1", "requirements_ref": "SHOP-ORDER-AUTH-009", "expected_state": {"owner_required": true}, "trigger_signature": {"event": "order_read", "foreign_owner": true}, "severity_reference": "high", "accessibility_impact": "", "grading_policy": {"area": "orders", "trace_required": true}, "remediation": "Authorize every order by the current lab identity.", "params_schema": {"neighbor_offset": "integer"}}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000210",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000006", "code": "LD-10", "behavior_key": "9b9648210ede", "oracle_id": "shop-stock-after-order-v1", "requirements_ref": "SHOP-STOCK-AFTER-ORDER-010", "expected_state": {"remaining_stock": 0}, "trigger_signature": {"event": "demo_order_placed"}, "severity_reference": "medium", "accessibility_impact": "", "grading_policy": {"area": "checkout", "trace_required": true}, "remediation": "Display stock after the order.", "params_schema": {}}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000211",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000006", "code": "LD-11", "behavior_key": "8913fca09be4", "oracle_id": "shop-narrow-payment-preview-v1", "requirements_ref": "SHOP-NARROW-PAYMENT-PREVIEW-011", "expected_state": {"payment_button_visible": true}, "trigger_signature": {"event": "payment_preview_320"}, "severity_reference": "medium", "accessibility_impact": "narrow viewport", "grading_policy": {"area": "checkout", "trace_required": true}, "remediation": "Keep the preview clear of the payment button.", "params_schema": {}}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000212",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000006", "code": "LD-12", "behavior_key": "3597da582837", "oracle_id": "shop-payment-preview-focus-v1", "requirements_ref": "SHOP-PAYMENT-PREVIEW-FOCUS-012", "expected_state": {"focus_trapped": true, "focus_restored": true}, "trigger_signature": {"event": "keyboard_preview_opened"}, "severity_reference": "medium", "accessibility_impact": "keyboard", "grading_policy": {"area": "checkout", "trace_required": true}, "remediation": "Use a modal dialog and restore focus to its opener.", "params_schema": {}}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000213",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000006", "code": "LD-13", "behavior_key": "d95a731bd403", "oracle_id": "shop-uzbek-quantity-v1", "requirements_ref": "SHOP-UZBEK-QUANTITY-013", "expected_state": {"singular_label": "1 mahsulot"}, "trigger_signature": {"event": "singular_uzbek_label"}, "severity_reference": "medium", "accessibility_impact": "", "grading_policy": {"area": "cart", "trace_required": true}, "remediation": "Use the invariant Uzbek noun after a number.", "params_schema": {}}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000214",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000006", "code": "LD-14", "behavior_key": "d5ee020ab6ac", "oracle_id": "shop-invoice-format-v1", "requirements_ref": "SHOP-INVOICE-FORMAT-014", "expected_state": {"use_grouping": true, "vat_minor": 148149}, "trigger_signature": {"event": "large_invoice_shown"}, "severity_reference": "medium", "accessibility_impact": "", "grading_policy": {"area": "cart", "trace_required": true}, "remediation": "Round VAT in integer minor units and use locale grouping.", "params_schema": {}}
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000215",
+    "fields": {"template_version": "019a8000-0000-7000-8000-000000000006", "code": "LD-15", "behavior_key": "fc35304bf6a3", "oracle_id": "shop-idle-cart-v1", "requirements_ref": "SHOP-IDLE-CART-015", "expected_state": {"expiry_notice": true}, "trigger_signature": {"event": "cart_idle_expiry"}, "severity_reference": "medium", "accessibility_impact": "", "grading_policy": {"area": "cart", "trace_required": true}, "remediation": "Make expiration visible when the cart is reopened.", "params_schema": {}}
+  }
+]

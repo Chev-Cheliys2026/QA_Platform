@@ -93,6 +93,29 @@ def run() -> None:
             }"""
         )
         assert cors_result == "blocked"
+
+        # LAB-004: a fresh session exposes the S6 controls without exposing its seed selection.
+        state = lab.evaluate("async () => (await fetch('/api/session')).json()")
+        assert re.fullmatch(r"shop-lab@1\.0\.0-s6-\d+", state["build"])
+        assert set(state) == {"build", "expires_at", "locale"}
+        lab.locator('input[name="sort"]').check()
+        with lab.expect_response(lambda response: "sort=price" in response.url):
+            lab.locator("#filter button").click()
+        assert lab.locator(".grid article").count() == 4
+        lab.locator('[data-view="cart"]').click()
+        lab.locator("#coupon").click()
+        lab.locator("#cart-count").wait_for()
+        lab.locator('[data-view="checkout"]').click()
+        lab.locator('#checkout input[name="name"]').fill("Aziz")
+        lab.locator('#checkout input[name="email"]').fill("demo@example.test")
+        lab.locator("#checkout button").click()
+        lab.wait_for_function("document.querySelector('#status').textContent.length > 0")
+        lab.set_viewport_size({"width": 320, "height": 720})
+        lab.locator("#payment-preview").press("Enter")
+        lab.locator("dialog[open]").wait_for()
+        lab.locator("dialog button").click()
+        lab.locator("#demo-pay").dblclick()
+        lab.locator("#demo-receipts li").first.wait_for()
         context.close()
         browser.close()
 

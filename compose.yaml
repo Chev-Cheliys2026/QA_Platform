@@ -82,7 +82,7 @@ services:
     build:
       context: ./apps/api
     environment: *api-environment
-    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py loaddata fixtures/demo/legal_documents.json fixtures/demo/taxonomy_s2.json fixtures/demo/labs_s3.json && python manage.py runserver 0.0.0.0:8000"]
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py loaddata fixtures/demo/legal_documents.json fixtures/demo/taxonomy_s2.json && python manage.py seed_shop_lab && python manage.py runserver 0.0.0.0:8000"]
     ports:
       - "8000:8000"
     depends_on:

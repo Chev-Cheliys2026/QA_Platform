@@ -9,6 +9,7 @@ import urllib.error
 import urllib.request
 import uuid
 from datetime import datetime, timezone
+from time import monotonic
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -26,6 +27,17 @@ NEGATIVE_QUANTITY = "c37a0d8f15e2"
 PRICE_BOUNDARY = "e48b3a90c761"
 EMAIL_CLASS = "f52c8d14a903"
 ORDER_ACCESS = "b64e2f09d835"
+S6_BUILD = "shop-lab@1.0.0-s6"
+COUPON_REPLAY = "793ce204716b"
+LEXICAL_PRICE = "d61c87fa035e"
+ADDRESS_NAME = "5ea4761c803f"
+RECEIPT_PREVIEW = "04fcfbd68037"
+STOCK_DISPLAY = "9b9648210ede"
+NARROW_DIALOG = "8913fca09be4"
+DIALOG_FOCUS = "3597da582837"
+ITEM_LABEL = "d95a731bd403"
+TAX_DISPLAY = "d5ee020ab6ac"
+CART_IDLE = "fc35304bf6a3"
 
 RUNTIMES: dict[str, dict[str, Any]] = {}
 LOCK = threading.RLock()
@@ -75,7 +87,63 @@ def api_json(path: str, payload: dict[str, object]) -> dict[str, Any]:
 
 
 def fresh_state() -> dict[str, object]:
-    return {"quantity": 1, "reset_count": 0, "trace_seq": 0}
+    return {
+        "quantity": 1, "reset_count": 0, "trace_seq": 0, "coupon_uses": 0,
+        "demo_order": False, "stock": 1, "cart_activity": monotonic(), "cart_expired": False,
+    }
+
+
+def display_variant(runtime: dict[str, Any], key: str, triggered: bool) -> bool:
+    if triggered and behavior(runtime, key) is not None:
+        emit_trace(runtime, key)
+        return True
+    return False
+
+
+def cart_format(total_minor: int, locale: str, faulty: bool) -> str:
+    if faulty:
+        return f"{total_minor // 100}.{total_minor % 100:02d}"
+    separator, decimal = (",", ".") if locale == "en" else (" ", ",")
+    whole = f"{total_minor // 100:,}".replace(",", separator)
+    return f"{whole}{decimal}{total_minor % 100:02d}"
+
+
+def demo_cart(runtime: dict[str, Any], total_minor: int) -> dict[str, object]:
+    elapsed = monotonic() - runtime["cart_activity"]
+    if not runtime["cart_expired"] and elapsed >= 60:
+        runtime["cart_expired"] = True
+        runtime["quantity"] = 0
+        runtime["coupon_uses"] = 0
+        display_variant(runtime, CART_IDLE, True)
+        total_minor = 0
+    quantity = runtime["quantity"]
+    locale = runtime["locale"]
+    noun = "item" if quantity == 1 else "items"
+    if locale == "uz-Latn-UZ":
+        noun = "mahsulotlar" if display_variant(runtime, ITEM_LABEL, quantity == 1) else "mahsulot"
+    elif locale == "ru-UZ":
+        noun = "товаров"
+        if quantity % 10 == 1 and quantity % 100 != 11:
+            noun = "товар"
+        elif 2 <= quantity % 10 <= 4 and not 12 <= quantity % 100 <= 14:
+            noun = "товара"
+
+    # A separate demo invoice exposes large-value formatting independently of quantity.
+    invoice_minor = 1234572
+    faulty_tax = display_variant(runtime, TAX_DISPLAY, True)
+    tax_minor = invoice_minor * 12 // 100 if faulty_tax else (invoice_minor * 12 + 50) // 100
+    return {
+        "item_count": f"{quantity} {noun}",
+        "discount": min(max(total_minor, 0), runtime["coupon_uses"] * 25) / 100,
+        "expired": runtime["cart_expired"] and behavior(runtime, CART_IDLE) is None,
+        "invoice": cart_format(invoice_minor, locale, faulty_tax),
+        "tax": cart_format(tax_minor, locale, faulty_tax),
+    }
+
+
+def is_s6(runtime: dict[str, Any]) -> bool:
+    version, _, seed = runtime["build"].rpartition("-")
+    return version == S6_BUILD and seed.isdecimal()
 
 
 def behavior(runtime: dict[str, Any], key: str) -> dict[str, object] | None:
@@ -84,30 +152,31 @@ def behavior(runtime: dict[str, Any], key: str) -> dict[str, object] | None:
 
 
 def emit_trace(runtime: dict[str, Any], key: str) -> None:
-    runtime["trace_seq"] += 1
-    payload: dict[str, object] = {
-        "version": 1,
-        "session_id": runtime["session_id"],
-        "seq": runtime["trace_seq"],
-        "kind": "behavior_triggered",
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "nonce": secrets.token_hex(16),
-        "payload": {"behavior_key": key},
-    }
-    signature = hmac.new(TRACE_KEY.encode(), canonical(payload), hashlib.sha256).hexdigest()
-    request = urllib.request.Request(
-        f"{API_BASE}/internal/lab-trace",
-        data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", "X-Lab-Signature": signature},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=5) as response:
-            if response.status != HTTPStatus.ACCEPTED:
-                raise RuntimeError("trace_rejected")
-    except urllib.error.URLError as exc:
-        runtime["trace_seq"] -= 1
-        raise RuntimeError("trace_unavailable") from exc
+    with runtime["trace_lock"]:
+        runtime["trace_seq"] += 1
+        payload: dict[str, object] = {
+            "version": 1,
+            "session_id": runtime["session_id"],
+            "seq": runtime["trace_seq"],
+            "kind": "behavior_triggered",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "nonce": secrets.token_hex(16),
+            "payload": {"behavior_key": key},
+        }
+        signature = hmac.new(TRACE_KEY.encode(), canonical(payload), hashlib.sha256).hexdigest()
+        request = urllib.request.Request(
+            f"{API_BASE}/internal/lab-trace",
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json", "X-Lab-Signature": signature},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=5) as response:
+                if response.status != HTTPStatus.ACCEPTED:
+                    raise RuntimeError("trace_rejected")
+        except urllib.error.URLError as exc:
+            runtime["trace_seq"] -= 1
+            raise RuntimeError("trace_unavailable") from exc
 
 
 def sync_runtime(runtime: dict[str, Any]) -> None:
@@ -119,10 +188,11 @@ def sync_runtime(runtime: dict[str, Any]) -> None:
         raise PermissionError("session_closed")
     reset_count = int(state["reset_count"])
     if reset_count != runtime["reset_count"]:
-        trace_seq = runtime["trace_seq"]
-        runtime.update(fresh_state())
-        runtime["trace_seq"] = trace_seq
-        runtime["reset_count"] = reset_count
+        with runtime["trace_lock"]:
+            trace_seq = runtime["trace_seq"]
+            runtime.update(fresh_state())
+            runtime["trace_seq"] = trace_seq
+            runtime["reset_count"] = reset_count
 
 
 class ShopLabHandler(BaseHTTPRequestHandler):
@@ -212,7 +282,18 @@ class ShopLabHandler(BaseHTTPRequestHandler):
                 boundary = behavior(runtime, PRICE_BOUNDARY)
                 boundary_minor = int(boundary["boundary_price_minor"]) if boundary else 5000
                 items = [{"id": "demo-1", "name_key": "notebook", "price_minor": 125}, {"id": "demo-2", "name_key": "headset", "price_minor": boundary_minor}]
-                maximum = parse_qs(parsed.query).get("max")
+                query = parse_qs(parsed.query)
+                if is_s6(runtime):
+                    items.extend([
+                        {"id": "demo-3", "name_key": "case", "price_minor": 2000},
+                        {"id": "demo-4", "name_key": "bag", "price_minor": 10000},
+                    ])
+                    if query.get("sort") == ["price"]:
+                        normal = sorted(items, key=lambda item: int(item["price_minor"]))
+                        lexical = sorted(items, key=lambda item: str(int(item["price_minor"]) / 100))
+                        active = display_variant(runtime, LEXICAL_PRICE, normal != lexical)
+                        items = lexical if active else normal
+                maximum = query.get("max")
                 if maximum and maximum[0]:
                     limit_minor = round(float(maximum[0]) * 100)
                     if boundary and any(item["price_minor"] == limit_minor for item in items):
@@ -226,7 +307,11 @@ class ShopLabHandler(BaseHTTPRequestHandler):
                 quantity = int(runtime["quantity"])
                 if rounding and (quantity * unit_minor) % 10:
                     emit_trace(runtime, ROUNDING)
-                self._json(200, {"quantity": quantity, "total": cart_total(quantity, unit_minor, bool(rounding))})
+                extra = {}
+                if is_s6(runtime):
+                    extra = demo_cart(runtime, quantity * unit_minor)
+                    quantity = runtime["quantity"]
+                self._json(200, {"quantity": quantity, "total": cart_total(quantity, unit_minor, bool(rounding)), **extra})
                 return
             if parsed.path.startswith("/api/orders/"):
                 order_id = int(parsed.path.rsplit("/", 1)[1])
@@ -262,6 +347,7 @@ class ShopLabHandler(BaseHTTPRequestHandler):
                 "build": launched["build"],
                 "expires_at": launched["expires_at"],
                 "locale": launched["locale"],
+                "trace_lock": threading.Lock(),
                 "behaviors": {item["key"]: item["params"] for item in launched["behaviors"]},
                 **fresh_state(),
             }
@@ -285,10 +371,42 @@ class ShopLabHandler(BaseHTTPRequestHandler):
                     self._json(422, {"code": "validation_failed"})
                     return
                 runtime["quantity"] = quantity
+                runtime["cart_activity"] = monotonic()
+                runtime["cart_expired"] = False
                 if quantity < 0 and negative:
                     emit_trace(runtime, NEGATIVE_QUANTITY)
                 self._json(200, {"status": "updated"})
                 return
+            if is_s6(runtime):
+                if self.path == "/api/coupon":
+                    with LOCK:
+                        restored = payload.get("restored") is True
+                        if restored:
+                            if display_variant(runtime, COUPON_REPLAY, runtime["coupon_uses"] > 0):
+                                runtime["coupon_uses"] += 1
+                        elif runtime["coupon_uses"] == 0:
+                            runtime["coupon_uses"] += 1
+                    self._json(200, {"status": "updated"})
+                    return
+                if self.path == "/api/demo-preview":
+                    width = int(payload.get("width", 0))
+                    self._json(200, {
+                        "placement": "fixed" if display_variant(runtime, NARROW_DIALOG, 0 < width <= 320) else "inline",
+                        "interaction": "inline" if display_variant(runtime, DIALOG_FOCUS, payload.get("keyboard") is True) else "modal",
+                    })
+                    return
+                if self.path == "/api/demo-order":
+                    with LOCK:
+                        # The sandbox stores one order. The receipt preview can contain two rows.
+                        replay = payload.get("repeat") is True
+                        duplicate_preview = display_variant(runtime, RECEIPT_PREVIEW, replay)
+                        stale_stock = display_variant(runtime, STOCK_DISPLAY, not runtime["demo_order"])
+                        if not runtime["demo_order"]:
+                            runtime["stock"] = int(stale_stock)
+                            runtime["demo_order"] = True
+                        stock = runtime["stock"]
+                    self._json(200, {"receipts": 2 if duplicate_preview else 1, "stock": stock})
+                    return
             if self.path == "/api/checkout":
                 email = str(payload.get("email", ""))
                 email_behavior = behavior(runtime, EMAIL_CLASS)
@@ -297,6 +415,10 @@ class ShopLabHandler(BaseHTTPRequestHandler):
                 normal = email_is_allowed(email, None)
                 if email_behavior and allowed != normal:
                     emit_trace(runtime, EMAIL_CLASS)
+                if is_s6(runtime) and allowed:
+                    name = str(payload.get("name", "")).strip()
+                    apostrophe = any(character in name for character in "'ʻ’ʼ")
+                    allowed = bool(name) and not display_variant(runtime, ADDRESS_NAME, apostrophe)
                 self._json(200 if allowed else 422, {"status": "accepted" if allowed else "rejected"})
                 return
             self._json(404, {"code": "not_found"})
