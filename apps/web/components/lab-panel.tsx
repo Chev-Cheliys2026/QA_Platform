@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 
 import { apiRequest } from "@/lib/api";
@@ -29,6 +30,14 @@ type Session = {
 };
 type Reset = { reset_count: number; reset_limit: number };
 
+function sessionRequestKey(): string {
+  // The demo can run over HTTP, where randomUUID is unavailable.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, string>; locale: Locale }>) {
   const [session, setSession] = useState<Session>();
   const labs = useQuery({ queryKey: ["labs"], queryFn: () => apiRequest<Lab[]>("/labs") });
@@ -36,7 +45,7 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
     mutationFn: (id: string) =>
       apiRequest<Session>(`/labs/${id}/sessions`, {
         method: "POST",
-        headers: { "Idempotency-Key": crypto.randomUUID() },
+        headers: { "Idempotency-Key": sessionRequestKey() },
       }),
     onSuccess: setSession,
   });
@@ -54,6 +63,7 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
   if (labs.isPending) return <p role="status">{labels.loading}</p>;
   if (labs.isError) return <p role="alert">{labels.error}</p>;
   if (!labs.data?.length) return <p className="empty-state">{labels.empty}</p>;
+  const signInRequired = start.error?.message === "unauthenticated";
   return (
     <section className="lab-control">
       {labs.data.map((lab) => (
@@ -87,7 +97,12 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
         </div>
       )}
       <ReportPanel locale={locale} session={session} />
-      {(start.isError || reset.isError || finish.isError) && <p role="alert">{labels.error}</p>}
+      {signInRequired && <div className="lab-actions">
+        <p role="alert">{labels.signInRequired}</p>
+        <Link href="/login">{labels.signIn}</Link>
+        <Link href="/register">{labels.register}</Link>
+      </div>}
+      {((start.isError && !signInRequired) || reset.isError || finish.isError) && <p role="alert">{labels.error}</p>}
     </section>
   );
 }
