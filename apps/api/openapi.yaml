@@ -33,6 +33,22 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/admin/jobs:
+    get:
+      operationId: admin_jobs_list
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Job'
+          description: ''
   /api/v1/admin/orgs:
     get:
       operationId: admin_orgs_list
@@ -532,6 +548,95 @@ paths:
       responses:
         '202':
           description: No response body
+  /api/v1/jobs:
+    get:
+      operationId: jobs_list
+      tags:
+      - jobs
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Job'
+          description: ''
+  /api/v1/jobs/{job_id}:
+    get:
+      operationId: jobs_retrieve
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - jobs
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+          description: ''
+  /api/v1/jobs/{job_id}/actions:
+    post:
+      operationId: jobs_actions_create
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - jobs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobAction'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JobAction'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JobAction'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+          description: ''
+  /api/v1/jobs/{job_id}/history:
+    get:
+      operationId: jobs_history_list
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - jobs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JobChange'
+          description: ''
   /api/v1/lab-sessions/{session_id}:
     get:
       operationId: lab_sessions_retrieve
@@ -834,6 +939,71 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/me/job-organizations:
+    get:
+      operationId: me_job_organizations_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrganizationSummary'
+          description: ''
+  /api/v1/me/jobs:
+    get:
+      operationId: me_jobs_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Job'
+          description: ''
+  /api/v1/me/jobs/{job_id}:
+    put:
+      operationId: me_jobs_update
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobEdit'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JobEdit'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JobEdit'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+          description: ''
   /api/v1/me/passport:
     get:
       operationId: me_passport_retrieve
@@ -1072,6 +1242,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/InvitationResponse'
+          description: ''
+  /api/v1/orgs/{organization_id}/jobs:
+    post:
+      operationId: orgs_jobs_create
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobContent'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JobContent'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JobContent'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
           description: ''
   /api/v1/readiness:
     get:
@@ -1323,6 +1526,22 @@ paths:
           description: ''
 components:
   schemas:
+    ActionEnum:
+      enum:
+      - submit
+      - pause
+      - resume
+      - close
+      - publish
+      - reject
+      type: string
+      description: |-
+        * `submit` - submit
+        * `pause` - pause
+        * `resume` - resume
+        * `close` - close
+        * `publish` - publish
+        * `reject` - reject
     Appeal:
       type: object
       properties:
@@ -1331,6 +1550,14 @@ components:
           maxLength: 1500
       required:
       - reason
+    ApplicationPolicyEnum:
+      enum:
+      - verified_required
+      - open
+      type: string
+      description: |-
+        * `verified_required` - verified_required
+        * `open` - open
     AreaEnum:
       enum:
       - cart
@@ -1459,6 +1686,18 @@ components:
       - rubric
       - state
       - version
+    EmploymentEnum:
+      enum:
+      - full_time
+      - part_time
+      - contract
+      - internship
+      type: string
+      description: |-
+        * `full_time` - full_time
+        * `part_time` - part_time
+        * `contract` - contract
+        * `internship` - internship
     EvidenceVisibility:
       type: object
       properties:
@@ -1576,6 +1815,245 @@ components:
       required:
       - id
       - status
+    Job:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        organization_id:
+          type: string
+          format: uuid
+        state:
+          allOf:
+          - $ref: '#/components/schemas/StateEnum'
+          readOnly: true
+        revision:
+          type: integer
+        content:
+          $ref: '#/components/schemas/JobContent'
+      required:
+      - content
+      - id
+      - organization_id
+      - revision
+      - state
+    JobAction:
+      type: object
+      properties:
+        revision:
+          type: integer
+          minimum: 1
+        action:
+          $ref: '#/components/schemas/ActionEnum'
+        reason:
+          oneOf:
+          - type: string
+            default: ''
+            maxLength: 80
+            pattern: ^[-a-zA-Z0-9_]+$
+          - type: string
+            maxLength: 0
+      required:
+      - action
+      - revision
+    JobChange:
+      type: object
+      properties:
+        revision:
+          type: integer
+        state:
+          type: string
+        content:
+          $ref: '#/components/schemas/JobContent'
+        reason:
+          type: string
+        actor_user_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - actor_user_id
+      - content
+      - created_at
+      - reason
+      - revision
+      - state
+    JobContent:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 160
+        level:
+          $ref: '#/components/schemas/JobLevelEnum'
+        location:
+          type: string
+          default: ''
+          maxLength: 120
+        work_format:
+          $ref: '#/components/schemas/WorkFormatEnum'
+        employment:
+          $ref: '#/components/schemas/EmploymentEnum'
+        salary_min:
+          type:
+          - integer
+          - 'null'
+          maximum: 1000000000000
+          minimum: 0
+          format: int64
+        salary_max:
+          type:
+          - integer
+          - 'null'
+          maximum: 1000000000000
+          minimum: 0
+          format: int64
+        currency:
+          oneOf:
+          - type: string
+            default: ''
+            pattern: ^[A-Z]{3}$
+          - type: string
+            maxLength: 0
+        required_skills:
+          type: array
+          items:
+            type: string
+            maxLength: 80
+            pattern: ^[-a-zA-Z0-9_]+$
+          maxItems: 50
+        preferred_skills:
+          type: array
+          items:
+            type: string
+            maxLength: 80
+            pattern: ^[-a-zA-Z0-9_]+$
+          maxItems: 50
+        languages:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+          maxItems: 12
+        closes_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        stages:
+          type: array
+          items:
+            type: string
+            maxLength: 120
+          maxItems: 12
+        application_policy:
+          allOf:
+          - $ref: '#/components/schemas/ApplicationPolicyEnum'
+          default: verified_required
+      required:
+      - employment
+      - level
+      - title
+      - work_format
+    JobEdit:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 160
+        level:
+          $ref: '#/components/schemas/JobLevelEnum'
+        location:
+          type: string
+          default: ''
+          maxLength: 120
+        work_format:
+          $ref: '#/components/schemas/WorkFormatEnum'
+        employment:
+          $ref: '#/components/schemas/EmploymentEnum'
+        salary_min:
+          type:
+          - integer
+          - 'null'
+          maximum: 1000000000000
+          minimum: 0
+          format: int64
+        salary_max:
+          type:
+          - integer
+          - 'null'
+          maximum: 1000000000000
+          minimum: 0
+          format: int64
+        currency:
+          oneOf:
+          - type: string
+            default: ''
+            pattern: ^[A-Z]{3}$
+          - type: string
+            maxLength: 0
+        required_skills:
+          type: array
+          items:
+            type: string
+            maxLength: 80
+            pattern: ^[-a-zA-Z0-9_]+$
+          maxItems: 50
+        preferred_skills:
+          type: array
+          items:
+            type: string
+            maxLength: 80
+            pattern: ^[-a-zA-Z0-9_]+$
+          maxItems: 50
+        languages:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+          maxItems: 12
+        closes_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        stages:
+          type: array
+          items:
+            type: string
+            maxLength: 120
+          maxItems: 12
+        application_policy:
+          allOf:
+          - $ref: '#/components/schemas/ApplicationPolicyEnum'
+          default: verified_required
+        revision:
+          type: integer
+          minimum: 1
+          writeOnly: true
+      required:
+      - employment
+      - level
+      - revision
+      - title
+      - work_format
+    JobLevelEnum:
+      enum:
+      - intern
+      - junior
+      - middle
+      - senior
+      - lead
+      type: string
+      description: |-
+        * `intern` - intern
+        * `junior` - junior
+        * `middle` - middle
+        * `senior` - senior
+        * `lead` - lead
     LabBehavior:
       type: object
       properties:
@@ -2432,6 +2910,24 @@ components:
       required:
       - id
       - state
+    StateEnum:
+      enum:
+      - draft
+      - pending_review
+      - published
+      - paused
+      - closed
+      - rejected
+      - expired
+      type: string
+      description: |-
+        * `draft` - draft
+        * `pending_review` - pending_review
+        * `published` - published
+        * `paused` - paused
+        * `closed` - closed
+        * `rejected` - rejected
+        * `expired` - expired
     StatusEnum:
       enum:
       - active
@@ -2613,6 +3109,16 @@ components:
       required:
       - mode
       - public_id
+    WorkFormatEnum:
+      enum:
+      - onsite
+      - hybrid
+      - remote
+      type: string
+      description: |-
+        * `onsite` - onsite
+        * `hybrid` - hybrid
+        * `remote` - remote
     WorkFormatsEnum:
       enum:
       - remote

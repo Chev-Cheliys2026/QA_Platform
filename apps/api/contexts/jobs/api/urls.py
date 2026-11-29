@@ -1,0 +1,25 @@
+from django.urls import path
+
+from contexts.jobs.api.views import (
+    JobActionView,
+    JobCreateView,
+    JobHistoryView,
+    JobOrganizationListView,
+    OwnJobListView,
+    OwnJobView,
+    PublicJobListView,
+    PublicJobView,
+    StaffJobListView,
+)
+
+urlpatterns = [
+    path("me/job-organizations", JobOrganizationListView.as_view(), name="job-organizations"),
+    path("me/jobs", OwnJobListView.as_view(), name="own-jobs"),
+    path("orgs/<uuid:organization_id>/jobs", JobCreateView.as_view(), name="job-create"),
+    path("me/jobs/<uuid:job_id>", OwnJobView.as_view(), name="job-edit"),
+    path("jobs/<uuid:job_id>/actions", JobActionView.as_view(), name="job-action"),
+    path("jobs/<uuid:job_id>/history", JobHistoryView.as_view(), name="job-history"),
+    path("admin/jobs", StaffJobListView.as_view(), name="admin-jobs"),
+    path("jobs", PublicJobListView.as_view(), name="public-jobs"),
+    path("jobs/<uuid:job_id>", PublicJobView.as_view(), name="public-job"),
+]

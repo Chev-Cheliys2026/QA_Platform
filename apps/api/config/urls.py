@@ -7,6 +7,7 @@ urlpatterns = [
     path("api/v1/auth/", include("contexts.identity.api.urls")),
     path("api/v1/", include("contexts.consent.api.urls")),
     path("api/v1/", include("contexts.orgs.api.urls")),
+    path("api/v1/", include("contexts.jobs.api.urls")),
     path("api/v1/", include("contexts.profiles.api.urls")),
     path("api/v1/", include("contexts.skills.api.urls")),
     path("api/v1/", include("contexts.labs.api.urls")),

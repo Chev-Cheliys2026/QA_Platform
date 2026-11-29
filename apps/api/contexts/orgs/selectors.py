@@ -1,4 +1,8 @@
+from __future__ import annotations
+
 import uuid
+
+from django.db.models import QuerySet
 
 from contexts.orgs.models import Organization, OrgMembership
 
@@ -21,3 +25,19 @@ def verified_organization_ids(user_id: uuid.UUID) -> set[uuid.UUID]:
 
 def organization_exists(organization_id: uuid.UUID) -> bool:
     return Organization.objects.filter(id=organization_id).exists()
+
+
+def owned_organization_ids(user_id: uuid.UUID) -> QuerySet[OrgMembership, uuid.UUID]:
+    return OrgMembership.objects.filter(
+        user_id=user_id, active=True, role=OrgMembership.Role.OWNER
+    ).values_list("organization_id", flat=True)
+
+
+def verified_organizations() -> QuerySet[Organization, uuid.UUID]:
+    return Organization.objects.filter(is_verified=True).values_list("id", flat=True)
+
+
+def job_organizations(user_id: uuid.UUID) -> QuerySet[Organization]:
+    return Organization.objects.filter(id__in=owned_organization_ids(user_id)).order_by(
+        "name", "id"
+    )

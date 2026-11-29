@@ -63,3 +63,7 @@ def list_active_claims(user_id: uuid.UUID) -> list[SkillClaim]:
         .select_related("skill")
         .order_by("skill__slug")
     )
+
+
+def known_skill_slugs(slugs: set[str]) -> set[str]:
+    return set(Skill.objects.filter(slug__in=slugs).values_list("slug", flat=True))

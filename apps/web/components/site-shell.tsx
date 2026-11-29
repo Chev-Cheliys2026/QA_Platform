@@ -30,6 +30,7 @@ export async function SiteHeader() {
         <Link href="/">{translate(locale, "nav.home")}</Link>
         <Link href="/lab">{translate(locale, "nav.lab")}</Link>
         <Link href="/review">{translate(locale, "assessment.reviewQueue")}</Link>
+        <Link href="/jobs">{translate(locale, "jobs.public")}</Link>
         <Link href="/passport">{translate(locale, "nav.passport")}</Link>
         <Link href="/account/profile">{translate(locale, "nav.candidate")}</Link>
         <Link href="/login">{translate(locale, "nav.login")}</Link>

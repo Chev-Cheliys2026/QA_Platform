@@ -111,3 +111,13 @@ def accept_invitation(*, actor_user_id: uuid.UUID, actor_email: str, raw: str) -
     invitation.accepted_by_user_id = actor_user_id
     invitation.save(update_fields=["used_at", "accepted_by_user_id"])
     return membership
+
+
+def locked_organization_status(organization_id: uuid.UUID) -> bool:
+    verified: bool | None = (
+        Organization.objects.select_for_update()
+        .filter(pk=organization_id)
+        .values_list("is_verified", flat=True)
+        .first()
+    )
+    return verified is True
