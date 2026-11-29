@@ -2,6 +2,8 @@ from typing import Any
 
 from rest_framework import serializers
 
+from contexts.orgs.api.registration import OrganizationRegistrationSerializer
+
 
 class ApiSerializer(serializers.Serializer[Any]):
     pass
@@ -40,5 +42,5 @@ class VerificationHistorySerializer(ApiSerializer):
     created_at = serializers.DateTimeField()
 
 
-class OrganizationVerificationSerializer(OrganizationSummarySerializer):
+class OrganizationVerificationSerializer(OrganizationRegistrationSerializer):
     decisions = VerificationHistorySerializer(many=True)

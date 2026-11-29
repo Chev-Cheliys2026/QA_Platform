@@ -4,11 +4,56 @@ from django.db import models
 
 
 class Organization(models.Model):
+    class Registration(models.TextChoices):
+        LEGACY = "legacy"
+        DRAFT = "draft"
+        PENDING = "pending"
+        APPROVED = "approved"
+        REJECTED = "rejected"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
     name = models.CharField(max_length=160)
+    brand = models.CharField(max_length=160, blank=True)
+    website = models.URLField(max_length=250, blank=True)
+    city = models.CharField(max_length=100, blank=True)
+    industry = models.CharField(max_length=100, blank=True)
+    size = models.CharField(max_length=40, blank=True)
+    registration = models.CharField(
+        max_length=12, choices=Registration.choices, default=Registration.LEGACY
+    )
+    registration_key = models.UUIDField(null=True)
+    registered_by = models.UUIDField(null=True)
+    registration_hash = models.CharField(max_length=64, blank=True)
     is_verified = models.BooleanField(default=False)
     is_demo = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["registered_by", "registration_key"], name="orgs_unique_registration_key"
+            ),
+        ]
+
+
+class OrganizationDocument(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
+    organization = models.ForeignKey(
+        Organization, on_delete=models.PROTECT, related_name="documents"
+    )
+    name = models.CharField(max_length=160)
+    media_type = models.CharField(max_length=24)
+    size = models.PositiveIntegerField()
+    digest = models.CharField(max_length=64)
+    content = models.BinaryField()
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "digest"], name="orgs_unique_document_bytes"
+            )
+        ]
 
 
 class OrgVerificationDecision(models.Model):

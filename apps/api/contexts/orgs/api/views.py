@@ -66,6 +66,17 @@ class OrganizationVerificationView(AuthenticatedView):
                     "id": organization.id,
                     "name": organization.name,
                     "is_verified": organization.is_verified,
+                    "registration": organization.registration,
+                    "brand": organization.brand,
+                    "website": organization.website,
+                    "city": organization.city,
+                    "industry": organization.industry,
+                    "size": organization.size,
+                    "documents": (
+                        organization.documents.defer("content").order_by("uploaded_at", "id")
+                        if organization.registration != Organization.Registration.DRAFT
+                        else []
+                    ),
                     "decisions": decisions,
                 }
             ).data,

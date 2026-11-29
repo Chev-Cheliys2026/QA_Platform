@@ -8,7 +8,16 @@ import { translate, type Locale, type MessageKey } from "@/lib/i18n";
 
 type Organization = { id: string; name: string; is_verified: boolean };
 type Decision = { id: number; actor_user_id: string; verified: boolean; reason: string; created_at: string };
-type Details = Organization & { decisions: Decision[] };
+type Details = Organization & {
+  decisions: Decision[];
+  registration: string;
+  brand: string;
+  website: string;
+  city: string;
+  industry: string;
+  size: string;
+  documents: { id: string; name: string }[];
+};
 type OrganizationPage = { next: string | null; previous: string | null; results: Organization[] };
 
 const listKey = ["admin-organizations"];
@@ -44,6 +53,8 @@ function DecisionPanel({ id, locale }: { id: string; locale: Locale }) {
   if (details.isPending) return <p role="status">{t("loading")}</p>;
   if (details.isError) return <p role="alert">{t(details.error.message === "forbidden" ? "forbidden" : "error")}</p>;
   const organization = details.data;
+  const reviewable = ["legacy", "pending", "approved"].includes(organization.registration);
+  const registrationLabel = (key: string) => translate(locale, `registration.${key}` as MessageKey);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     mutation.mutate(!organization.is_verified);
@@ -53,7 +64,16 @@ function DecisionPanel({ id, locale }: { id: string; locale: Locale }) {
     <section className="passport-section">
       <h2>{organization.name}</h2>
       <p role="status">{status(locale, organization.is_verified)}</p>
-      <form className="claim-form s4-form" onSubmit={submit}>
+      {organization.registration !== "legacy" && <p>{registrationLabel(organization.registration)}</p>}
+      <dl>{(["brand", "website", "city", "industry", "size"] as const).map((key) =>
+        organization[key] && <div key={key}><dt>{registrationLabel(key)}</dt><dd>{organization[key]}</dd></div>)}</dl>
+      {organization.documents.length > 0 && <>
+        <h3>{translate(locale, "registration.documents")}</h3>
+        <ul>{organization.documents.map((document) => (
+          <li key={document.id}><a href={`/api/v1/orgs/${id}/documents/${document.id}`} download>{document.name}</a></li>
+        ))}</ul>
+      </>}
+      {reviewable && <form className="claim-form s4-form" onSubmit={submit}>
         <label>
           {t("reason")}
           <input name="reason" value={reason} onChange={(event) => setReason(event.target.value)}
@@ -63,7 +83,9 @@ function DecisionPanel({ id, locale }: { id: string; locale: Locale }) {
         <button type="submit" disabled={mutation.isPending}>
           {t(organization.is_verified ? "revoke" : "verify")}
         </button>
-      </form>
+        {organization.registration === "pending" && <button type="button" disabled={mutation.isPending || !/^[-a-zA-Z0-9_]+$/.test(reason.trim())}
+          onClick={() => mutation.mutate(false)}>{translate(locale, "registration.reject")}</button>}
+      </form>}
       {mutation.isError && <p role="alert">{t(mutation.error.message === "forbidden" ? "forbidden" : "error")}</p>}
       <h3>{t("history")}</h3>
       {organization.decisions.length === 0 && <p>{t("emptyHistory")}</p>}

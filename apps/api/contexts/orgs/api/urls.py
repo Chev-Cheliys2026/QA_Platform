@@ -1,5 +1,12 @@
 from django.urls import path
 
+from contexts.orgs.api.registration import (
+    OrganizationDocumentUploadView,
+    OrganizationDocumentView,
+    OrganizationRegistrationSubmitView,
+    OrganizationRegistrationUpdateView,
+    OrganizationRegistrationView,
+)
 from contexts.orgs.api.views import (
     AdminOrganizationListView,
     InvitationAcceptView,
@@ -8,6 +15,27 @@ from contexts.orgs.api.views import (
 )
 
 urlpatterns = [
+    path("me/organizations", OrganizationRegistrationView.as_view(), name="org-registration"),
+    path(
+        "me/organizations/<uuid:organization_id>",
+        OrganizationRegistrationUpdateView.as_view(),
+        name="org-registration-edit",
+    ),
+    path(
+        "me/organizations/<uuid:organization_id>/submit",
+        OrganizationRegistrationSubmitView.as_view(),
+        name="org-registration-submit",
+    ),
+    path(
+        "orgs/<uuid:organization_id>/documents",
+        OrganizationDocumentUploadView.as_view(),
+        name="org-document-upload",
+    ),
+    path(
+        "orgs/<uuid:organization_id>/documents/<uuid:document_id>",
+        OrganizationDocumentView.as_view(),
+        name="org-document",
+    ),
     path("admin/orgs", AdminOrganizationListView.as_view(), name="admin-org-list"),
     path(
         "admin/orgs/<uuid:organization_id>/verification",

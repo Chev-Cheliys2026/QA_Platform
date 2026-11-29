@@ -11,6 +11,7 @@ from contexts.identity.security import create_link_token, normalize_email
 from contexts.identity.selectors import is_active_staff
 from contexts.orgs.models import Organization, OrgInvitation, OrgMembership, OrgVerificationDecision
 from contexts.orgs.policies import can_invite
+from contexts.orgs.registration import RegistrationConflict
 
 
 @transaction.atomic
@@ -20,10 +21,21 @@ def set_organization_verification(
     if not is_active_staff(actor):
         raise PermissionError
     organization = Organization.objects.select_for_update().get(pk=organization_id)
-    if organization.is_verified == verified:
-        return
+    registration = Organization.Registration
+    if organization.registration == registration.LEGACY:
+        if organization.is_verified == verified:
+            return
+    else:
+        target = registration.APPROVED if verified else registration.REJECTED
+        if organization.registration == target:
+            return
+        if organization.registration != registration.PENDING and not (
+            not verified and organization.registration == registration.APPROVED
+        ):
+            raise RegistrationConflict()
+        organization.registration = target
     organization.is_verified = verified
-    organization.save(update_fields=["is_verified"])
+    organization.save(update_fields=["is_verified", "registration"])
     OrgVerificationDecision.objects.create(
         organization=organization, actor_user_id=actor, verified=verified, reason=reason
     )

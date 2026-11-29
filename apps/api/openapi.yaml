@@ -1237,6 +1237,100 @@ paths:
                 items:
                   $ref: '#/components/schemas/Opportunity'
           description: ''
+  /api/v1/me/organizations:
+    get:
+      operationId: me_organizations_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrganizationRegistration'
+          description: ''
+    post:
+      operationId: me_organizations_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegistrationInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegistrationInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationRegistration'
+          description: ''
+  /api/v1/me/organizations/{organization_id}:
+    put:
+      operationId: me_organizations_update
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegistrationInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegistrationInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/me/organizations/{organization_id}/submit:
+    post:
+      operationId: me_organizations_submit_create
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/me/passport:
     get:
       operationId: me_passport_retrieve
@@ -1443,6 +1537,88 @@ paths:
               schema:
                 $ref: '#/components/schemas/InvitationResponse'
           description: ''
+  /api/v1/orgs/{organization_id}/documents:
+    post:
+      operationId: orgs_documents_create
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationDocument'
+          description: ''
+  /api/v1/orgs/{organization_id}/documents/{document_id}:
+    get:
+      operationId: orgs_documents_retrieve
+      parameters:
+      - in: path
+        name: document_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
+    delete:
+      operationId: orgs_documents_destroy
+      parameters:
+      - in: path
+        name: document_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/orgs/{organization_id}/invitations:
     post:
       operationId: orgs_invitations_create
@@ -2793,6 +2969,77 @@ components:
       - language_matches
       - level_matches
       - missing
+    OrganizationDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        size:
+          type: integer
+        uploaded_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - name
+      - size
+      - uploaded_at
+    OrganizationRegistration:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 160
+        brand:
+          type: string
+          default: ''
+          maxLength: 160
+        website:
+          oneOf:
+          - type: string
+            format: uri
+            default: ''
+            maxLength: 250
+          - type: string
+            maxLength: 0
+        city:
+          type: string
+          maxLength: 100
+        industry:
+          type: string
+          maxLength: 100
+        size:
+          type: string
+          maxLength: 40
+        id:
+          type: string
+          format: uuid
+        registration:
+          $ref: '#/components/schemas/RegistrationEnum'
+        is_verified:
+          type: boolean
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrganizationDocument'
+        last_decision_reason:
+          type:
+          - string
+          - 'null'
+          readOnly: true
+      required:
+      - city
+      - documents
+      - id
+      - industry
+      - is_verified
+      - last_decision_reason
+      - name
+      - registration
+      - size
     OrganizationSummary:
       type: object
       properties:
@@ -2810,22 +3057,61 @@ components:
     OrganizationVerification:
       type: object
       properties:
+        name:
+          type: string
+          maxLength: 160
+        brand:
+          type: string
+          default: ''
+          maxLength: 160
+        website:
+          oneOf:
+          - type: string
+            format: uri
+            default: ''
+            maxLength: 250
+          - type: string
+            maxLength: 0
+        city:
+          type: string
+          maxLength: 100
+        industry:
+          type: string
+          maxLength: 100
+        size:
+          type: string
+          maxLength: 40
         id:
           type: string
           format: uuid
-        name:
-          type: string
+        registration:
+          $ref: '#/components/schemas/RegistrationEnum'
         is_verified:
           type: boolean
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrganizationDocument'
+        last_decision_reason:
+          type:
+          - string
+          - 'null'
+          readOnly: true
         decisions:
           type: array
           items:
             $ref: '#/components/schemas/VerificationHistory'
       required:
+      - city
       - decisions
+      - documents
       - id
+      - industry
       - is_verified
+      - last_decision_reason
       - name
+      - registration
+      - size
     PaginatedOrganizationSummaryList:
       type: object
       required:
@@ -3170,6 +3456,52 @@ components:
         * `uz-Latn-UZ` - Uzbek (Latin)
         * `ru-UZ` - Russian
         * `en` - English
+    RegistrationEnum:
+      enum:
+      - legacy
+      - draft
+      - pending
+      - approved
+      - rejected
+      type: string
+      description: |-
+        * `legacy` - legacy
+        * `draft` - draft
+        * `pending` - pending
+        * `approved` - approved
+        * `rejected` - rejected
+    RegistrationInput:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 160
+        brand:
+          type: string
+          default: ''
+          maxLength: 160
+        website:
+          oneOf:
+          - type: string
+            format: uri
+            default: ''
+            maxLength: 250
+          - type: string
+            maxLength: 0
+        city:
+          type: string
+          maxLength: 100
+        industry:
+          type: string
+          maxLength: 100
+        size:
+          type: string
+          maxLength: 40
+      required:
+      - city
+      - industry
+      - name
+      - size
     Report:
       type: object
       properties:

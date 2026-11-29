@@ -259,7 +259,10 @@ export function JobsPanel({ locale, mode }: { locale: Locale; mode: Mode }) {
         <Link href="/jobs/applications">{translate(locale, "applications.mine")}</Link>{" · "}
         <Link href="/jobs/opportunities">{t("opportunities")}</Link>
       </p>}
-      {mode === "manage" && <p><Link href="/jobs/inbox">{translate(locale, "applications.inbox")}</Link></p>}
+      {mode === "manage" && <p>
+        <Link href="/jobs/inbox">{translate(locale, "applications.inbox")}</Link>{" · "}
+        <Link href="/organizations">{translate(locale, "registration.title")}</Link>
+      </p>}
       {failure && <p role="alert">{errorLabel(t, failure)}</p>}
       {(results.isPending || (mode === "manage" && organizations.isPending)) && <p role="status">{t("loading")}</p>}
       {mode === "manage" && !editing && !!organizations.data?.length &&
