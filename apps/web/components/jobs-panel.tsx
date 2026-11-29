@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { JobAccessPanel } from "@/components/job-access-panel";
+import { ComplaintForm } from "@/components/staff-operations-panel";
 import { ApplyForm } from "@/components/applications-panel";
 import { apiRequest } from "@/lib/api";
 import { translate, type Locale, type MessageKey } from "@/lib/i18n";
@@ -198,7 +199,10 @@ function JobCard({ job, mode, t, locale, edit, opportunity }: {
           return matched !== null && <p key={factor}>{t(`${factor}Factor`)} — {t(matched ? "match" : "mismatch")}</p>;
         })}
       </section>}
-      {isCandidate && <ApplyForm jobId={job.id} locale={locale} />}
+      {isCandidate && <div className="account-actions">
+        <ApplyForm jobId={job.id} locale={locale} />
+        <ComplaintForm jobId={job.id} organizationId={job.organization_id} locale={locale} />
+      </div>}
       {!isCandidate && <>
         <p role="status">{t(job.state)}</p>
         {mode === "moderate" && (

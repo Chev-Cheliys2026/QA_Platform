@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from django.db import transaction
 from django.utils import timezone
 
+from contexts.audit.services import record
 from contexts.evidence.models import Evidence, EvidenceRevocation, EvidenceVisibility
 from contexts.evidence.policies import owns_evidence
 from contexts.identity.selectors import is_active_staff
@@ -103,7 +104,9 @@ def revoke(actor: uuid.UUID, evidence_id: uuid.UUID, reason: str) -> None:
     if not is_active_staff(actor):
         raise PermissionError
     evidence = Evidence.objects.select_for_update().get(pk=evidence_id)
-    _revoke(evidence, actor, reason)
+    if not hasattr(evidence, "revocation"):
+        _revoke(evidence, actor, reason)
+        record(actor, "evidence_revoked", "evidence", evidence_id, reason)
 
 
 @transaction.atomic

@@ -6,6 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 
+from contexts.audit.services import record
 from contexts.identity.selectors import is_active_staff
 from contexts.jobs.models import Job, JobChange
 from contexts.orgs.selectors import owned_organization_ids
@@ -119,4 +120,6 @@ def transition(actor: uuid.UUID, job: Job, revision: int, action: str, reason: s
     job.revision += 1
     job.save(update_fields=["state", "revision"])
     _record(job, actor, reason)
+    if action in STAFF_TRANSITIONS:
+        record(actor, f"job_{action}", "job", job.id, reason)
     return job

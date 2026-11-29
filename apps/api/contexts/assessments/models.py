@@ -7,6 +7,16 @@ from django.db.models import Q
 class RubricVersion(models.Model):
     code = models.CharField(max_length=32, primary_key=True)
     weights = models.JSONField()
+    is_published = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["is_published"],
+                condition=Q(is_published=True),
+                name="asm_one_active_rubric",
+            ),
+        ]
 
 
 class Submission(models.Model):

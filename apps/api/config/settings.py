@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     "contexts.labs.apps.LabsConfig",
     "contexts.assessments",
     "contexts.evidence",
+    "contexts.audit",
     "contexts.notifications.apps.NotificationsConfig",
     "contexts.platform.apps.PlatformConfig",
 ]

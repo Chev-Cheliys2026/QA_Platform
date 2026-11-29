@@ -11,6 +11,7 @@ export default async function ReviewPage() {
       <h1 className="title">{translate(locale, "assessment.reviewQueue")}</h1>
       <p><Link href="/admin/organizations">{translate(locale, "organizations.title")}</Link></p>
       <p><Link href="/admin/jobs">{translate(locale, "jobs.moderate")}</Link></p>
+      <p><Link href="/admin/operations">{translate(locale, "staff.title")}</Link></p>
       <ReviewPanel locale={locale} />
     </main>
   );

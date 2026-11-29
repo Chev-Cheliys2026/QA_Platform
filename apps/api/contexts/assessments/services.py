@@ -14,12 +14,14 @@ from contexts.assessments.models import (
     AssessmentScore,
     ReproductionCheck,
     ReviewAssignment,
+    RubricVersion,
     Submission,
     SubmissionRequest,
     SubmissionVersion,
 )
 from contexts.assessments.policies import may_review, owns_submission
-from contexts.assessments.rubric import RUBRIC, WEIGHTS, advisory, needs_second_review, score_band
+from contexts.assessments.rubric import advisory, needs_second_review, score_band
+from contexts.audit.services import record
 from contexts.identity.selectors import is_active_staff, is_verified_user, lock_active_user
 from contexts.labs.selectors import report_session, supports_report
 from contexts.notifications.services import enqueue_event
@@ -61,12 +63,15 @@ def create_submission(
         return previous.submission, previous.submission.versions.get(number=1)
     if previous:
         previous.delete()
+    rubric = RubricVersion.objects.filter(is_published=True).first()
+    if rubric is None:
+        raise AssessmentError("rubric_unavailable", 409)
     report = Submission.objects.create(
         owner_id=actor,
         session_id=session_id,
         build=f"{session.template_version.build}-{session.seed}",
         template_version_id=session.template_version_id,
-        rubric_id=RUBRIC,
+        rubric=rubric,
     )
     version = SubmissionVersion.objects.create(submission=report, number=1, payload=payload)
     SubmissionRequest.objects.create(
@@ -146,7 +151,10 @@ def submit_report(actor: uuid.UUID, report_id: uuid.UUID, expected_version: int)
         session, area=payload["area"], requirement=payload["requirement"], build=payload["build"]
     )
     ReproductionCheck.objects.create(version=version, supported=supported)
-    suggested = advisory(payload, supported)
+    suggested = {
+        key: min(value, report.rubric.weights[key])
+        for key, value in advisory(payload, supported).items()
+    }
     AssessmentScore.objects.create(
         version=version, criteria=suggested, total=sum(suggested.values())
     )
@@ -181,6 +189,7 @@ def assign_review(
     )
     if stage == "first":
         set_state(report, "in_review")
+    record(actor, "review_assigned", "submission", report_id, stage)
     return assignment
 
 
@@ -211,8 +220,9 @@ def score_review(
     assignment = assignment_for(actor, assignment_id)
     report = Submission.objects.select_for_update().get(pk=assignment.version.submission_id)
     require_current_assignment(assignment, report)
-    if set(criteria) != set(WEIGHTS) or any(
-        type(value) is not int or not 0 <= value <= WEIGHTS[key] for key, value in criteria.items()
+    weights = report.rubric.weights
+    if set(criteria) != set(weights) or any(
+        type(value) is not int or not 0 <= value <= weights[key] for key, value in criteria.items()
     ):
         raise AssessmentError("validation_failed", 422)
     score, created = AssessmentScore.objects.get_or_create(

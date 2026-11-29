@@ -13,6 +13,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from contexts.audit.services import record
 from contexts.identity.api.views import AuthenticatedView
 from contexts.identity.authentication import authenticated_user
 from contexts.orgs.models import Organization, OrganizationDocument, OrgVerificationDecision
@@ -162,6 +163,14 @@ class OrganizationDocumentView(AuthenticatedView):
             pk=document_id,
             organization_id=organization_id,
         )
+        if not registrations(actor).filter(pk=organization_id).exists():
+            record(
+                actor,
+                "document_downloaded",
+                "organization_document",
+                document_id,
+                "registration_review",
+            )
         return HttpResponse(
             bytes(document.content),
             content_type="application/octet-stream",

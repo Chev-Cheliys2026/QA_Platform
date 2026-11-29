@@ -7,6 +7,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from contexts.audit.services import record
 from contexts.identity.security import create_link_token, normalize_email
 from contexts.identity.selectors import is_active_staff
 from contexts.orgs.models import Organization, OrgInvitation, OrgMembership, OrgVerificationDecision
@@ -36,6 +37,13 @@ def set_organization_verification(
         organization.registration = target
     organization.is_verified = verified
     organization.save(update_fields=["is_verified", "registration"])
+    record(
+        actor,
+        "organization_verified" if verified else "organization_rejected",
+        "organization",
+        organization_id,
+        reason,
+    )
     OrgVerificationDecision.objects.create(
         organization=organization, actor_user_id=actor, verified=verified, reason=reason
     )

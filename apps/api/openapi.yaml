@@ -4,6 +4,67 @@ info:
   version: 0.1.0
   description: QA Uz public API contract.
 paths:
+  /api/v1/admin/audit:
+    get:
+      operationId: admin_audit_list
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditEntry'
+          description: ''
+  /api/v1/admin/complaints:
+    get:
+      operationId: admin_complaints_list
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Complaint'
+          description: ''
+  /api/v1/admin/complaints/{complaint_id}:
+    put:
+      operationId: admin_complaints_update
+      parameters:
+      - in: path
+        name: complaint_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComplaintDecision'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ComplaintDecision'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ComplaintDecision'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/admin/evidence/{evidence_id}/revoke:
     post:
       operationId: admin_evidence_revoke_create
@@ -119,6 +180,77 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/VerificationDecision'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/admin/registry:
+    get:
+      operationId: admin_registry_retrieve
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Registry'
+          description: ''
+  /api/v1/admin/registry/labs/{version_id}:
+    put:
+      operationId: admin_registry_labs_update
+      parameters:
+      - in: path
+        name: version_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PublishInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PublishInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/admin/registry/rubrics/{code}:
+    put:
+      operationId: admin_registry_rubrics_update
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PublishInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PublishInput'
         required: true
       security:
       - cookieAuth: []
@@ -541,6 +673,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Passport'
+          description: ''
+  /api/v1/complaints:
+    post:
+      operationId: complaints_create
+      tags:
+      - complaints
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComplaintInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ComplaintInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ComplaintInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Complaint'
           description: ''
   /api/v1/health:
     get:
@@ -2132,6 +2290,34 @@ components:
       required:
       - id
       - stage
+    AuditEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor_id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        target_type:
+          type: string
+        target_id:
+          type: string
+        reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - action
+      - actor_id
+      - created_at
+      - id
+      - reason
+      - target_id
+      - target_type
     AuthStatus:
       type: object
       properties:
@@ -2183,6 +2369,69 @@ components:
       - level
       - skill_id
       - source
+    Complaint:
+      type: object
+      properties:
+        target_type:
+          $ref: '#/components/schemas/TargetTypeEnum'
+        target_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          maxLength: 80
+          pattern: ^[-a-zA-Z0-9_]+$
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - created_at
+      - id
+      - reason
+      - status
+      - target_id
+      - target_type
+    ComplaintDecision:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/ComplaintDecisionStatusEnum'
+        reason:
+          type: string
+          maxLength: 80
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - reason
+      - status
+    ComplaintDecisionStatusEnum:
+      enum:
+      - resolved
+      - dismissed
+      type: string
+      description: |-
+        * `resolved` - resolved
+        * `dismissed` - dismissed
+    ComplaintInput:
+      type: object
+      properties:
+        target_type:
+          $ref: '#/components/schemas/TargetTypeEnum'
+        target_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          maxLength: 80
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - reason
+      - target_id
+      - target_type
     ConsentReceipt:
       type: object
       properties:
@@ -2686,6 +2935,26 @@ components:
       - expires_at
       - locale
       - session_id
+    LabRegistry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        template__slug:
+          type: string
+        version:
+          type: string
+        build:
+          type: string
+        is_published:
+          type: boolean
+      required:
+      - build
+      - id
+      - is_published
+      - template__slug
+      - version
     LabReset:
       type: object
       properties:
@@ -3376,6 +3645,18 @@ components:
         * `uz-Latn-UZ` - uz-Latn-UZ
         * `ru-UZ` - ru-UZ
         * `en` - en
+    PublishInput:
+      type: object
+      properties:
+        published:
+          type: boolean
+        reason:
+          type: string
+          maxLength: 80
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - published
+      - reason
     QueueItem:
       type: object
       properties:
@@ -3502,6 +3783,20 @@ components:
       - industry
       - name
       - size
+    Registry:
+      type: object
+      properties:
+        labs:
+          type: array
+          items:
+            $ref: '#/components/schemas/LabRegistry'
+        rubrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/RubricRegistry'
+      required:
+      - labs
+      - rubrics
     Report:
       type: object
       properties:
@@ -3623,6 +3918,21 @@ components:
         * `recruiter` - recruiter
         * `qa_lead` - qa_lead
         * `observer` - observer
+    RubricRegistry:
+      type: object
+      properties:
+        code:
+          type: string
+        weights:
+          type: object
+          additionalProperties:
+            type: integer
+        is_published:
+          type: boolean
+      required:
+      - code
+      - is_published
+      - weights
     Score:
       type: object
       properties:
@@ -3782,6 +4092,14 @@ components:
           minimum: 1
       required:
       - version
+    TargetTypeEnum:
+      enum:
+      - job
+      - organization
+      type: string
+      description: |-
+        * `job` - job
+        * `organization` - organization
     Taxonomy:
       type: object
       properties:
