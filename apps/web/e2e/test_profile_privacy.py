@@ -108,6 +108,7 @@ def check_home_fallbacks(browser: Browser) -> None:
     assert page.locator(".home-scene").get_attribute("data-scene") == "static"
     assert page.locator("main h1").is_visible()
     assert page.locator(".home-chapter h2").count() == 3
+    mark("home keyboard demo without WebGL")
     page.locator('.home-entry a[href="#defect"]').click()
     page.locator('input[value="include"]').focus()
     page.keyboard.press("Space")
@@ -116,6 +117,7 @@ def check_home_fallbacks(browser: Browser) -> None:
     page.keyboard.press("Enter")
     page.locator('.home-demo-result[data-correct="true"]').wait_for()
     assert page.locator(".home-demo-result").inner_text()
+    mark("home to lab as guest")
     page.locator(".home-intro a.home-primary").click()
     page.wait_for_url("**/lab")
     page.get_by_test_id("lab-start").click()
