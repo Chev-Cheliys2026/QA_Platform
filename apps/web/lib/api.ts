@@ -22,7 +22,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   if (init.method && !["GET", "HEAD"].includes(init.method)) {
     headers.set("X-CSRFToken", await ensureCsrf());
   }
-  if (init.body) headers.set("Content-Type", "application/json");
+  if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers,

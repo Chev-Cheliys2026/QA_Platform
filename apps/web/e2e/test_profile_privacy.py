@@ -163,6 +163,13 @@ def run() -> None:
         assert email not in public_page.content()
         public_page.close()
 
+        mark("unavailable evidence page")
+        unavailable = anonymous.new_page()
+        unavailable.set_viewport_size({"width": 320, "height": 720})
+        assert goto_ready(unavailable, f"/verify/{uuid.uuid4()}") == 404
+        assert unavailable.evaluate("document.documentElement.scrollWidth === innerWidth")
+        unavailable.close()
+
         mark("passport categories")
         goto_ready(page, "/passport")
         page.locator('.claim-form button[type="submit"]').click()

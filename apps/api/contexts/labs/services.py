@@ -122,7 +122,9 @@ def create_session(
     ):
         raise QuotaExceededError
     template = LabTemplate.objects.get(id=template_id, is_training=True)
-    version = template.versions.get(is_published=True)
+    version = template.versions.filter(is_published=True).first()
+    if version is None:
+        raise LabTemplate.DoesNotExist
     seed = _seed_for(user_id, version.id, idempotency_key)
     launch_token = _signed_launch_token(uuid.uuid7())
     session_id = uuid.UUID(launch_token.split(".", 1)[0])

@@ -4,6 +4,67 @@ info:
   version: 0.1.0
   description: QA Uz public API contract.
 paths:
+  /api/v1/admin/audit:
+    get:
+      operationId: admin_audit_list
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditEntry'
+          description: ''
+  /api/v1/admin/complaints:
+    get:
+      operationId: admin_complaints_list
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Complaint'
+          description: ''
+  /api/v1/admin/complaints/{complaint_id}:
+    put:
+      operationId: admin_complaints_update
+      parameters:
+      - in: path
+        name: complaint_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComplaintDecision'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ComplaintDecision'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ComplaintDecision'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/admin/evidence/{evidence_id}/revoke:
     post:
       operationId: admin_evidence_revoke_create
@@ -27,6 +88,169 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/Revocation'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/admin/jobs:
+    get:
+      operationId: admin_jobs_list
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Job'
+          description: ''
+  /api/v1/admin/orgs:
+    get:
+      operationId: admin_orgs_list
+      parameters:
+      - name: limit
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: offset
+        required: false
+        in: query
+        description: The initial index from which to return the results.
+        schema:
+          type: integer
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOrganizationSummaryList'
+          description: ''
+  /api/v1/admin/orgs/{organization_id}/verification:
+    get:
+      operationId: admin_orgs_verification_retrieve
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationVerification'
+          description: ''
+    put:
+      operationId: admin_orgs_verification_update
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationDecision'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VerificationDecision'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VerificationDecision'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/admin/registry:
+    get:
+      operationId: admin_registry_retrieve
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Registry'
+          description: ''
+  /api/v1/admin/registry/labs/{version_id}:
+    put:
+      operationId: admin_registry_labs_update
+      parameters:
+      - in: path
+        name: version_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PublishInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PublishInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/admin/registry/rubrics/{code}:
+    put:
+      operationId: admin_registry_rubrics_update
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PublishInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PublishInput'
         required: true
       security:
       - cookieAuth: []
@@ -82,6 +306,80 @@ paths:
               schema:
                 $ref: '#/components/schemas/Assignment'
           description: ''
+  /api/v1/applications/{application_id}/contact:
+    post:
+      operationId: applications_contact_create
+      parameters:
+      - in: path
+        name: application_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - applications
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+    put:
+      operationId: applications_contact_update
+      parameters:
+      - in: path
+        name: application_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - applications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactDecisionInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContactDecisionInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContactDecisionInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/applications/{application_id}/status:
+    put:
+      operationId: applications_status_update
+      parameters:
+      - in: path
+        name: application_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - applications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StatusInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StatusInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/auth/2fa/confirm:
     post:
       operationId: auth_2fa_confirm_create
@@ -376,6 +674,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/Passport'
           description: ''
+  /api/v1/complaints:
+    post:
+      operationId: complaints_create
+      tags:
+      - complaints
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComplaintInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ComplaintInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ComplaintInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Complaint'
+          description: ''
   /api/v1/health:
     get:
       operationId: health_retrieve
@@ -456,6 +780,134 @@ paths:
       responses:
         '202':
           description: No response body
+  /api/v1/jobs:
+    get:
+      operationId: jobs_list
+      tags:
+      - jobs
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Job'
+          description: ''
+  /api/v1/jobs/{job_id}:
+    get:
+      operationId: jobs_retrieve
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - jobs
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+          description: ''
+  /api/v1/jobs/{job_id}/actions:
+    post:
+      operationId: jobs_actions_create
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - jobs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobAction'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JobAction'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JobAction'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+          description: ''
+  /api/v1/jobs/{job_id}/apply:
+    post:
+      operationId: jobs_apply_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - jobs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApplicationInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApplicationInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationReceipt'
+          description: ''
+  /api/v1/jobs/{job_id}/history:
+    get:
+      operationId: jobs_history_list
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - jobs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JobChange'
+          description: ''
   /api/v1/lab-sessions/{session_id}:
     get:
       operationId: lab_sessions_retrieve
@@ -629,6 +1081,22 @@ paths:
                 items:
                   $ref: '#/components/schemas/LegalDocument'
           description: ''
+  /api/v1/me/applications:
+    get:
+      operationId: me_applications_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Application'
+          description: ''
   /api/v1/me/claims:
     get:
       operationId: me_claims_list
@@ -687,6 +1155,22 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/me/company-applications:
+    get:
+      operationId: me_company_applications_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Application'
+          description: ''
   /api/v1/me/consents:
     get:
       operationId: me_consents_list
@@ -753,6 +1237,253 @@ paths:
             schema:
               $ref: '#/components/schemas/EvidenceVisibility'
         required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/me/job-organizations:
+    get:
+      operationId: me_job_organizations_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrganizationSummary'
+          description: ''
+  /api/v1/me/jobs:
+    get:
+      operationId: me_jobs_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Job'
+          description: ''
+  /api/v1/me/jobs/{job_id}:
+    put:
+      operationId: me_jobs_update
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobEdit'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JobEdit'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JobEdit'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+          description: ''
+  /api/v1/me/jobs/{job_id}/access:
+    get:
+      operationId: me_jobs_access_list
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JobAccessMember'
+          description: ''
+  /api/v1/me/jobs/{job_id}/access/{user_id}:
+    put:
+      operationId: me_jobs_access_update
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobAccessInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JobAccessInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JobAccessInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/me/opportunities:
+    get:
+      operationId: me_opportunities_list
+      parameters:
+      - in: query
+        name: languages
+        schema:
+          type: string
+        description: Comma-separated languages.
+      - in: query
+        name: level
+        schema:
+          type: string
+      - in: query
+        name: work_format
+        schema:
+          type: string
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Opportunity'
+          description: ''
+  /api/v1/me/organizations:
+    get:
+      operationId: me_organizations_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrganizationRegistration'
+          description: ''
+    post:
+      operationId: me_organizations_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegistrationInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegistrationInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationRegistration'
+          description: ''
+  /api/v1/me/organizations/{organization_id}:
+    put:
+      operationId: me_organizations_update
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegistrationInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegistrationInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/me/organizations/{organization_id}/submit:
+    post:
+      operationId: me_organizations_submit_create
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
       security:
       - cookieAuth: []
       responses:
@@ -964,6 +1695,88 @@ paths:
               schema:
                 $ref: '#/components/schemas/InvitationResponse'
           description: ''
+  /api/v1/orgs/{organization_id}/documents:
+    post:
+      operationId: orgs_documents_create
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationDocument'
+          description: ''
+  /api/v1/orgs/{organization_id}/documents/{document_id}:
+    get:
+      operationId: orgs_documents_retrieve
+      parameters:
+      - in: path
+        name: document_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
+    delete:
+      operationId: orgs_documents_destroy
+      parameters:
+      - in: path
+        name: document_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/orgs/{organization_id}/invitations:
     post:
       operationId: orgs_invitations_create
@@ -996,6 +1809,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/InvitationResponse'
+          description: ''
+  /api/v1/orgs/{organization_id}/jobs:
+    post:
+      operationId: orgs_jobs_create
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orgs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobContent'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JobContent'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JobContent'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
           description: ''
   /api/v1/readiness:
     get:
@@ -1247,6 +2093,22 @@ paths:
           description: ''
 components:
   schemas:
+    ActionEnum:
+      enum:
+      - submit
+      - pause
+      - resume
+      - close
+      - publish
+      - reject
+      type: string
+      description: |-
+        * `submit` - submit
+        * `pause` - pause
+        * `resume` - resume
+        * `close` - close
+        * `publish` - publish
+        * `reject` - reject
     Appeal:
       type: object
       properties:
@@ -1255,6 +2117,148 @@ components:
           maxLength: 1500
       required:
       - reason
+    Application:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        job_id:
+          type: string
+          format: uuid
+        job_title:
+          type: string
+        job_revision:
+          type: integer
+        status:
+          $ref: '#/components/schemas/ApplicationStatusEnum'
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        allowed_statuses:
+          type: array
+          items:
+            type: string
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApplicationEvent'
+        cover_letter:
+          type: string
+        profile_snapshot:
+          type: object
+          additionalProperties: {}
+        evidence_snapshot:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        relevance:
+          type:
+          - object
+          - 'null'
+          additionalProperties: {}
+        contact_status:
+          type:
+          - string
+          - 'null'
+        contact_email:
+          type:
+          - string
+          - 'null'
+          format: email
+        can_request_contact:
+          type: boolean
+      required:
+      - allowed_statuses
+      - can_request_contact
+      - contact_email
+      - contact_status
+      - cover_letter
+      - created_at
+      - evidence_snapshot
+      - history
+      - id
+      - job_id
+      - job_revision
+      - job_title
+      - profile_snapshot
+      - relevance
+      - status
+      - version
+    ApplicationEvent:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/ApplicationStatusEnum'
+        created_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+      required:
+      - created_at
+      - status
+      - version
+    ApplicationInput:
+      type: object
+      properties:
+        cover_letter:
+          type: string
+          default: ''
+          maxLength: 4000
+        share_profile:
+          type: boolean
+      required:
+      - share_profile
+    ApplicationPolicyEnum:
+      enum:
+      - verified_required
+      - open
+      type: string
+      description: |-
+        * `verified_required` - verified_required
+        * `open` - open
+    ApplicationReceipt:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ApplicationReceiptStatusEnum'
+      required:
+      - id
+      - status
+    ApplicationReceiptStatusEnum:
+      enum:
+      - submitted
+      type: string
+      description: '* `submitted` - submitted'
+    ApplicationStatusEnum:
+      enum:
+      - submitted
+      - screening
+      - shortlisted
+      - assessment
+      - interview
+      - offer
+      - hired
+      - rejected
+      - withdrawn
+      type: string
+      description: |-
+        * `submitted` - submitted
+        * `screening` - screening
+        * `shortlisted` - shortlisted
+        * `assessment` - assessment
+        * `interview` - interview
+        * `offer` - offer
+        * `hired` - hired
+        * `rejected` - rejected
+        * `withdrawn` - withdrawn
     AreaEnum:
       enum:
       - cart
@@ -1286,6 +2290,34 @@ components:
       required:
       - id
       - stage
+    AuditEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor_id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        target_type:
+          type: string
+        target_id:
+          type: string
+        reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - action
+      - actor_id
+      - created_at
+      - id
+      - reason
+      - target_id
+      - target_type
     AuthStatus:
       type: object
       properties:
@@ -1337,6 +2369,69 @@ components:
       - level
       - skill_id
       - source
+    Complaint:
+      type: object
+      properties:
+        target_type:
+          $ref: '#/components/schemas/TargetTypeEnum'
+        target_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          maxLength: 80
+          pattern: ^[-a-zA-Z0-9_]+$
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - created_at
+      - id
+      - reason
+      - status
+      - target_id
+      - target_type
+    ComplaintDecision:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/ComplaintDecisionStatusEnum'
+        reason:
+          type: string
+          maxLength: 80
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - reason
+      - status
+    ComplaintDecisionStatusEnum:
+      enum:
+      - resolved
+      - dismissed
+      type: string
+      description: |-
+        * `resolved` - resolved
+        * `dismissed` - dismissed
+    ComplaintInput:
+      type: object
+      properties:
+        target_type:
+          $ref: '#/components/schemas/TargetTypeEnum'
+        target_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          maxLength: 80
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - reason
+      - target_id
+      - target_type
     ConsentReceipt:
       type: object
       properties:
@@ -1363,6 +2458,13 @@ components:
           format: uuid
       required:
       - receipt_id
+    ContactDecisionInput:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/DecisionEnum'
+      required:
+      - decision
     CreatedSubmission:
       type: object
       properties:
@@ -1383,6 +2485,28 @@ components:
       - rubric
       - state
       - version
+    DecisionEnum:
+      enum:
+      - approved
+      - declined
+      - revoked
+      type: string
+      description: |-
+        * `approved` - approved
+        * `declined` - declined
+        * `revoked` - revoked
+    EmploymentEnum:
+      enum:
+      - full_time
+      - part_time
+      - contract
+      - internship
+      type: string
+      description: |-
+        * `full_time` - full_time
+        * `part_time` - part_time
+        * `contract` - contract
+        * `internship` - internship
     EvidenceVisibility:
       type: object
       properties:
@@ -1500,6 +2624,271 @@ components:
       required:
       - id
       - status
+    Job:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        organization_id:
+          type: string
+          format: uuid
+        state:
+          allOf:
+          - $ref: '#/components/schemas/StateEnum'
+          readOnly: true
+        revision:
+          type: integer
+        content:
+          $ref: '#/components/schemas/JobContent'
+      required:
+      - content
+      - id
+      - organization_id
+      - revision
+      - state
+    JobAccessInput:
+      type: object
+      properties:
+        role:
+          oneOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - role
+    JobAccessMember:
+      type: object
+      properties:
+        role:
+          oneOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        user_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+      required:
+      - email
+      - role
+      - user_id
+    JobAction:
+      type: object
+      properties:
+        revision:
+          type: integer
+          minimum: 1
+        action:
+          $ref: '#/components/schemas/ActionEnum'
+        reason:
+          oneOf:
+          - type: string
+            default: ''
+            maxLength: 80
+            pattern: ^[-a-zA-Z0-9_]+$
+          - type: string
+            maxLength: 0
+      required:
+      - action
+      - revision
+    JobChange:
+      type: object
+      properties:
+        revision:
+          type: integer
+        state:
+          type: string
+        content:
+          $ref: '#/components/schemas/JobContent'
+        reason:
+          type: string
+        actor_user_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - actor_user_id
+      - content
+      - created_at
+      - reason
+      - revision
+      - state
+    JobContent:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 160
+        level:
+          $ref: '#/components/schemas/JobLevelEnum'
+        location:
+          type: string
+          default: ''
+          maxLength: 120
+        work_format:
+          $ref: '#/components/schemas/WorkFormatEnum'
+        employment:
+          $ref: '#/components/schemas/EmploymentEnum'
+        salary_min:
+          type:
+          - integer
+          - 'null'
+          maximum: 1000000000000
+          minimum: 0
+          format: int64
+        salary_max:
+          type:
+          - integer
+          - 'null'
+          maximum: 1000000000000
+          minimum: 0
+          format: int64
+        currency:
+          oneOf:
+          - type: string
+            default: ''
+            pattern: ^[A-Z]{3}$
+          - type: string
+            maxLength: 0
+        required_skills:
+          type: array
+          items:
+            type: string
+            maxLength: 80
+            pattern: ^[-a-zA-Z0-9_]+$
+          maxItems: 50
+        preferred_skills:
+          type: array
+          items:
+            type: string
+            maxLength: 80
+            pattern: ^[-a-zA-Z0-9_]+$
+          maxItems: 50
+        languages:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+          maxItems: 12
+        closes_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        stages:
+          type: array
+          items:
+            type: string
+            maxLength: 120
+          maxItems: 12
+        application_policy:
+          allOf:
+          - $ref: '#/components/schemas/ApplicationPolicyEnum'
+          default: verified_required
+      required:
+      - employment
+      - level
+      - title
+      - work_format
+    JobEdit:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 160
+        level:
+          $ref: '#/components/schemas/JobLevelEnum'
+        location:
+          type: string
+          default: ''
+          maxLength: 120
+        work_format:
+          $ref: '#/components/schemas/WorkFormatEnum'
+        employment:
+          $ref: '#/components/schemas/EmploymentEnum'
+        salary_min:
+          type:
+          - integer
+          - 'null'
+          maximum: 1000000000000
+          minimum: 0
+          format: int64
+        salary_max:
+          type:
+          - integer
+          - 'null'
+          maximum: 1000000000000
+          minimum: 0
+          format: int64
+        currency:
+          oneOf:
+          - type: string
+            default: ''
+            pattern: ^[A-Z]{3}$
+          - type: string
+            maxLength: 0
+        required_skills:
+          type: array
+          items:
+            type: string
+            maxLength: 80
+            pattern: ^[-a-zA-Z0-9_]+$
+          maxItems: 50
+        preferred_skills:
+          type: array
+          items:
+            type: string
+            maxLength: 80
+            pattern: ^[-a-zA-Z0-9_]+$
+          maxItems: 50
+        languages:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+          maxItems: 12
+        closes_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        stages:
+          type: array
+          items:
+            type: string
+            maxLength: 120
+          maxItems: 12
+        application_policy:
+          allOf:
+          - $ref: '#/components/schemas/ApplicationPolicyEnum'
+          default: verified_required
+        revision:
+          type: integer
+          minimum: 1
+          writeOnly: true
+      required:
+      - employment
+      - level
+      - revision
+      - title
+      - work_format
+    JobLevelEnum:
+      enum:
+      - intern
+      - junior
+      - middle
+      - senior
+      - lead
+      type: string
+      description: |-
+        * `intern` - intern
+        * `junior` - junior
+        * `middle` - middle
+        * `senior` - senior
+        * `lead` - lead
     LabBehavior:
       type: object
       properties:
@@ -1546,6 +2935,26 @@ components:
       - expires_at
       - locale
       - session_id
+    LabRegistry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        template__slug:
+          type: string
+        version:
+          type: string
+        build:
+          type: string
+        is_published:
+          type: boolean
+      required:
+      - build
+      - id
+      - is_published
+      - template__slug
+      - version
     LabReset:
       type: object
       properties:
@@ -1795,6 +3204,206 @@ components:
         * `link` - Link
         * `employers` - Employers
         * `public` - Public
+    NullEnum:
+      type: 'null'
+    Opportunity:
+      type: object
+      properties:
+        job:
+          $ref: '#/components/schemas/Job'
+        confirmed:
+          type: array
+          items:
+            type: string
+        missing:
+          type: array
+          items:
+            type: string
+        level_matches:
+          type:
+          - boolean
+          - 'null'
+        format_matches:
+          type:
+          - boolean
+          - 'null'
+        language_matches:
+          type:
+          - boolean
+          - 'null'
+      required:
+      - confirmed
+      - format_matches
+      - job
+      - language_matches
+      - level_matches
+      - missing
+    OrganizationDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        size:
+          type: integer
+        uploaded_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - name
+      - size
+      - uploaded_at
+    OrganizationRegistration:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 160
+        brand:
+          type: string
+          default: ''
+          maxLength: 160
+        website:
+          oneOf:
+          - type: string
+            format: uri
+            default: ''
+            maxLength: 250
+          - type: string
+            maxLength: 0
+        city:
+          type: string
+          maxLength: 100
+        industry:
+          type: string
+          maxLength: 100
+        size:
+          type: string
+          maxLength: 40
+        id:
+          type: string
+          format: uuid
+        registration:
+          $ref: '#/components/schemas/RegistrationEnum'
+        is_verified:
+          type: boolean
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrganizationDocument'
+        last_decision_reason:
+          type:
+          - string
+          - 'null'
+          readOnly: true
+      required:
+      - city
+      - documents
+      - id
+      - industry
+      - is_verified
+      - last_decision_reason
+      - name
+      - registration
+      - size
+    OrganizationSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        is_verified:
+          type: boolean
+      required:
+      - id
+      - is_verified
+      - name
+    OrganizationVerification:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 160
+        brand:
+          type: string
+          default: ''
+          maxLength: 160
+        website:
+          oneOf:
+          - type: string
+            format: uri
+            default: ''
+            maxLength: 250
+          - type: string
+            maxLength: 0
+        city:
+          type: string
+          maxLength: 100
+        industry:
+          type: string
+          maxLength: 100
+        size:
+          type: string
+          maxLength: 40
+        id:
+          type: string
+          format: uuid
+        registration:
+          $ref: '#/components/schemas/RegistrationEnum'
+        is_verified:
+          type: boolean
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrganizationDocument'
+        last_decision_reason:
+          type:
+          - string
+          - 'null'
+          readOnly: true
+        decisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/VerificationHistory'
+      required:
+      - city
+      - decisions
+      - documents
+      - id
+      - industry
+      - is_verified
+      - last_decision_reason
+      - name
+      - registration
+      - size
+    PaginatedOrganizationSummaryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=400&limit=100
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=200&limit=100
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrganizationSummary'
     Passport:
       type: object
       properties:
@@ -2036,6 +3645,18 @@ components:
         * `uz-Latn-UZ` - uz-Latn-UZ
         * `ru-UZ` - ru-UZ
         * `en` - en
+    PublishInput:
+      type: object
+      properties:
+        published:
+          type: boolean
+        reason:
+          type: string
+          maxLength: 80
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - published
+      - reason
     QueueItem:
       type: object
       properties:
@@ -2116,6 +3737,66 @@ components:
         * `uz-Latn-UZ` - Uzbek (Latin)
         * `ru-UZ` - Russian
         * `en` - English
+    RegistrationEnum:
+      enum:
+      - legacy
+      - draft
+      - pending
+      - approved
+      - rejected
+      type: string
+      description: |-
+        * `legacy` - legacy
+        * `draft` - draft
+        * `pending` - pending
+        * `approved` - approved
+        * `rejected` - rejected
+    RegistrationInput:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 160
+        brand:
+          type: string
+          default: ''
+          maxLength: 160
+        website:
+          oneOf:
+          - type: string
+            format: uri
+            default: ''
+            maxLength: 250
+          - type: string
+            maxLength: 0
+        city:
+          type: string
+          maxLength: 100
+        industry:
+          type: string
+          maxLength: 100
+        size:
+          type: string
+          maxLength: 40
+      required:
+      - city
+      - industry
+      - name
+      - size
+    Registry:
+      type: object
+      properties:
+        labs:
+          type: array
+          items:
+            $ref: '#/components/schemas/LabRegistry'
+        rubrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/RubricRegistry'
+      required:
+      - labs
+      - rubrics
     Report:
       type: object
       properties:
@@ -2227,6 +3908,31 @@ components:
           $ref: '#/components/schemas/ReasonEnum'
       required:
       - reason
+    RoleEnum:
+      enum:
+      - recruiter
+      - qa_lead
+      - observer
+      type: string
+      description: |-
+        * `recruiter` - recruiter
+        * `qa_lead` - qa_lead
+        * `observer` - observer
+    RubricRegistry:
+      type: object
+      properties:
+        code:
+          type: string
+        weights:
+          type: object
+          additionalProperties:
+            type: integer
+        is_published:
+          type: boolean
+      required:
+      - code
+      - is_published
+      - weights
     Score:
       type: object
       properties:
@@ -2300,6 +4006,24 @@ components:
       required:
       - id
       - state
+    StateEnum:
+      enum:
+      - draft
+      - pending_review
+      - published
+      - paused
+      - closed
+      - rejected
+      - expired
+      type: string
+      description: |-
+        * `draft` - draft
+        * `pending_review` - pending_review
+        * `published` - published
+        * `paused` - paused
+        * `closed` - closed
+        * `rejected` - rejected
+        * `expired` - expired
     StatusEnum:
       enum:
       - active
@@ -2312,6 +4036,17 @@ components:
         * `expired` - expired
         * `revoked` - revoked
         * `invalid` - invalid
+    StatusInput:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        status:
+          $ref: '#/components/schemas/ApplicationStatusEnum'
+      required:
+      - status
+      - version
     Submission:
       type: object
       properties:
@@ -2357,6 +4092,14 @@ components:
           minimum: 1
       required:
       - version
+    TargetTypeEnum:
+      enum:
+      - job
+      - organization
+      type: string
+      description: |-
+        * `job` - job
+        * `organization` - organization
     Taxonomy:
       type: object
       properties:
@@ -2415,6 +4158,39 @@ components:
       required:
       - challenge_token
       - code
+    VerificationDecision:
+      type: object
+      properties:
+        verified:
+          type: boolean
+        reason:
+          type: string
+          maxLength: 80
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - reason
+      - verified
+    VerificationHistory:
+      type: object
+      properties:
+        id:
+          type: integer
+        actor_user_id:
+          type: string
+          format: uuid
+        verified:
+          type: boolean
+        reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - actor_user_id
+      - created_at
+      - id
+      - reason
+      - verified
     Verify:
       type: object
       properties:
@@ -2448,6 +4224,16 @@ components:
       required:
       - mode
       - public_id
+    WorkFormatEnum:
+      enum:
+      - onsite
+      - hybrid
+      - remote
+      type: string
+      description: |-
+        * `onsite` - onsite
+        * `hybrid` - hybrid
+        * `remote` - remote
     WorkFormatsEnum:
       enum:
       - remote

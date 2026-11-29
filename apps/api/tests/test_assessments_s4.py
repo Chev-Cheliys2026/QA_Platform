@@ -45,7 +45,9 @@ def scenario() -> Scenario:
     call_command(
         "loaddata", "fixtures/demo/labs_s3.json", "fixtures/demo/taxonomy_s2.json", verbosity=0
     )
-    RubricVersion.objects.get_or_create(code=RUBRIC, defaults={"weights": WEIGHTS})
+    RubricVersion.objects.get_or_create(
+        code=RUBRIC, defaults={"weights": WEIGHTS, "is_published": True}
+    )
     owner = _user("owner-s4@example.invalid")
     staff = _user("staff-s4@example.invalid")
     StaffAssignment.objects.create(user=staff)

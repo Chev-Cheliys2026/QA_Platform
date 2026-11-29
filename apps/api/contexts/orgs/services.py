@@ -7,9 +7,46 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from contexts.audit.services import record
 from contexts.identity.security import create_link_token, normalize_email
-from contexts.orgs.models import Organization, OrgInvitation, OrgMembership
+from contexts.identity.selectors import is_active_staff
+from contexts.orgs.models import Organization, OrgInvitation, OrgMembership, OrgVerificationDecision
 from contexts.orgs.policies import can_invite
+from contexts.orgs.registration import RegistrationConflict
+
+
+@transaction.atomic
+def set_organization_verification(
+    *, actor: uuid.UUID, organization_id: uuid.UUID, verified: bool, reason: str
+) -> None:
+    if not is_active_staff(actor):
+        raise PermissionError
+    organization = Organization.objects.select_for_update().get(pk=organization_id)
+    registration = Organization.Registration
+    if organization.registration == registration.LEGACY:
+        if organization.is_verified == verified:
+            return
+    else:
+        target = registration.APPROVED if verified else registration.REJECTED
+        if organization.registration == target:
+            return
+        if organization.registration != registration.PENDING and not (
+            not verified and organization.registration == registration.APPROVED
+        ):
+            raise RegistrationConflict()
+        organization.registration = target
+    organization.is_verified = verified
+    organization.save(update_fields=["is_verified", "registration"])
+    record(
+        actor,
+        "organization_verified" if verified else "organization_rejected",
+        "organization",
+        organization_id,
+        reason,
+    )
+    OrgVerificationDecision.objects.create(
+        organization=organization, actor_user_id=actor, verified=verified, reason=reason
+    )
 
 
 class InvitationForbiddenError(Exception):
@@ -94,3 +131,13 @@ def accept_invitation(*, actor_user_id: uuid.UUID, actor_email: str, raw: str) -
     invitation.accepted_by_user_id = actor_user_id
     invitation.save(update_fields=["used_at", "accepted_by_user_id"])
     return membership
+
+
+def locked_organization_status(organization_id: uuid.UUID) -> bool:
+    verified: bool | None = (
+        Organization.objects.select_for_update()
+        .filter(pk=organization_id)
+        .values_list("is_verified", flat=True)
+        .first()
+    )
+    return verified is True

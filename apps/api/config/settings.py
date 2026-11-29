@@ -18,11 +18,13 @@ INSTALLED_APPS = [
     "contexts.identity.apps.IdentityConfig",
     "contexts.consent.apps.ConsentConfig",
     "contexts.orgs.apps.OrgsConfig",
+    "contexts.jobs.apps.JobsConfig",
     "contexts.profiles.apps.ProfilesConfig",
     "contexts.skills.apps.SkillsConfig",
     "contexts.labs.apps.LabsConfig",
     "contexts.assessments",
     "contexts.evidence",
+    "contexts.audit",
     "contexts.notifications.apps.NotificationsConfig",
     "contexts.platform.apps.PlatformConfig",
 ]
@@ -75,6 +77,22 @@ REST_FRAMEWORK = {
 }
 
 SPECTACULAR_SETTINGS = {
+    "ENUM_NAME_OVERRIDES": {
+        "JobLevelEnum": ["intern", "junior", "middle", "senior", "lead"],
+        "ApplicationStatusEnum": [
+            "submitted",
+            "screening",
+            "shortlisted",
+            "assessment",
+            "interview",
+            "offer",
+            "hired",
+            "rejected",
+            "withdrawn",
+        ],
+        "StatusEnum": ["active", "expired", "revoked", "invalid"],
+        "LevelEnum": "contexts.skills.models.SkillClaim.Level",
+    },
     "TITLE": "QA Uz API",
     "DESCRIPTION": "QA Uz public API contract.",
     "VERSION": "0.1.0",

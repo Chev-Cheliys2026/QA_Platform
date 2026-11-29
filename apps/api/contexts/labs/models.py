@@ -38,7 +38,7 @@ class LabTemplateVersion(models.Model):
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
             previous = LabTemplateVersion.objects.get(pk=self.pk)
-            if previous.is_published:
+            if previous.is_published or previous.published_at is not None:
                 raise ValueError("Published lab template versions are immutable")
         super().save(*args, **kwargs)
 
@@ -72,7 +72,9 @@ class LabDefect(models.Model):
         ]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
-        if not self._state.adding and self.template_version.is_published:
+        if not self._state.adding and (
+            self.template_version.is_published or self.template_version.published_at is not None
+        ):
             raise ValueError("Published lab defects are immutable")
         super().save(*args, **kwargs)
 

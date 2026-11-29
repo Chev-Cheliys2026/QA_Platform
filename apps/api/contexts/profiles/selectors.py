@@ -1,6 +1,7 @@
 import uuid
 
 from django.db.models import QuerySet
+from django.utils import timezone
 
 from contexts.profiles.models import CandidateProfile, VisibilityGrant
 
@@ -25,3 +26,18 @@ def find_profile_by_public_id(public_id: uuid.UUID) -> CandidateProfile | None:
 
 def list_profile_grants(profile: CandidateProfile) -> QuerySet[VisibilityGrant]:
     return profile.visibility_grants.select_related("revocation").order_by("-created_at")
+
+
+def application_profile_snapshot(user_id: uuid.UUID) -> dict[str, object]:
+    data = (
+        CandidateProfile.objects.filter(user_id=user_id)
+        .values("display_name", "city", "experience_years", "work_formats")
+        .first()
+    )
+    return dict(data) if data is not None else {}
+
+
+def contact_grant_is_active(grant_id: uuid.UUID) -> bool:
+    return VisibilityGrant.objects.filter(
+        pk=grant_id, contact_access=True, expires_at__gt=timezone.now(), revocation__isnull=True
+    ).exists()
