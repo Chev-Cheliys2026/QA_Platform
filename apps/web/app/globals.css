@@ -393,7 +393,13 @@ a {
   .site-nav {
     grid-column: 1 / -1;
     grid-row: 2;
-    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    justify-content: flex-start;
+  }
+
+  .title {
+    overflow-wrap: anywhere;
   }
 
   .foundation-row {

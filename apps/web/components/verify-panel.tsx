@@ -14,11 +14,20 @@ export type Verification = {
   status: "active" | "revoked" | "expired" | "invalid";
 };
 
-export function VerifyPanel({ evidenceId, locale }: { evidenceId: string; locale: Locale }) {
+export function VerifyPanel({
+  evidenceId,
+  locale,
+  initialRecord,
+}: {
+  evidenceId: string;
+  locale: Locale;
+  initialRecord?: Verification;
+}) {
   const t = (key: string) => assessmentLabel(locale, key);
   const record = useQuery({
     queryKey: ["verify", evidenceId, locale],
     queryFn: () => apiRequest<Verification>(`/verify/${encodeURIComponent(evidenceId)}?locale=${locale}`),
+    initialData: initialRecord,
     retry: false,
   });
   if (record.isPending) return <p role="status">{t("loading")}</p>;
