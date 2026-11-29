@@ -1,5 +1,11 @@
 from django.urls import path
 
+from contexts.jobs.api.applications import (
+    ApplicationStatusView,
+    ApplyView,
+    CandidateApplicationsView,
+    EmployerApplicationsView,
+)
 from contexts.jobs.api.views import (
     JobActionView,
     JobCreateView,
@@ -13,6 +19,16 @@ from contexts.jobs.api.views import (
 )
 
 urlpatterns = [
+    path("jobs/<uuid:job_id>/apply", ApplyView.as_view(), name="job-apply"),
+    path("me/applications", CandidateApplicationsView.as_view(), name="candidate-applications"),
+    path(
+        "me/company-applications", EmployerApplicationsView.as_view(), name="company-applications"
+    ),
+    path(
+        "applications/<uuid:application_id>/status",
+        ApplicationStatusView.as_view(),
+        name="application-status",
+    ),
     path("me/job-organizations", JobOrganizationListView.as_view(), name="job-organizations"),
     path("me/jobs", OwnJobListView.as_view(), name="own-jobs"),
     path("orgs/<uuid:organization_id>/jobs", JobCreateView.as_view(), name="job-create"),

@@ -38,3 +38,58 @@ class JobChange(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["job", "revision"], name="jobs_unique_change_revision"),
         ]
+
+
+class Application(models.Model):
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted"
+        SCREENING = "screening"
+        SHORTLISTED = "shortlisted"
+        ASSESSMENT = "assessment"
+        INTERVIEW = "interview"
+        OFFER = "offer"
+        HIRED = "hired"
+        REJECTED = "rejected"
+        WITHDRAWN = "withdrawn"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
+    job = models.ForeignKey(Job, on_delete=models.PROTECT)
+    candidate_id = models.UUIDField(db_index=True)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.SUBMITTED)
+    version = models.PositiveIntegerField(default=1)
+    job_revision = models.PositiveIntegerField()
+    job_title = models.CharField(max_length=160)
+    cover_letter = models.TextField(blank=True)
+    sharing_consent_at = models.DateTimeField()
+    profile_snapshot = models.JSONField()
+    evidence_snapshot = models.JSONField()
+    request_key = models.UUIDField()
+    request_hash = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["candidate_id", "request_key"], name="jobs_unique_application_request"
+            ),
+            models.UniqueConstraint(
+                fields=["candidate_id", "job"],
+                condition=~models.Q(status__in=["hired", "rejected", "withdrawn"]),
+                name="jobs_unique_active_application",
+            ),
+        ]
+
+
+class ApplicationEvent(models.Model):
+    application = models.ForeignKey(Application, on_delete=models.PROTECT, related_name="events")
+    version = models.PositiveIntegerField()
+    status = models.CharField(max_length=16, choices=Application.Status.choices)
+    actor_user_id = models.UUIDField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["application", "version"], name="jobs_unique_application_event_version"
+            ),
+        ]

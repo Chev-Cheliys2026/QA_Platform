@@ -46,3 +46,17 @@ def passport_evidence(subject_id: uuid.UUID, *, owner: bool) -> list[dict[str, o
             }
         )
     return result
+
+
+def application_evidence_snapshot(subject_id: uuid.UUID) -> list[dict[str, str]]:
+    return [
+        {
+            "id": str(record.id),
+            "skill_slug": record.skill_slug,
+            "issuer": record.issuer,
+            "issued_at": record.issued_at.isoformat(),
+            "valid_until": record.valid_until.isoformat(),
+        }
+        for record in records().filter(subject_id=subject_id).order_by("id")
+        if status(record) == "active"
+    ]

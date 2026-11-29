@@ -174,6 +174,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/Assignment'
           description: ''
+  /api/v1/applications/{application_id}/status:
+    put:
+      operationId: applications_status_update
+      parameters:
+      - in: path
+        name: application_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - applications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StatusInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StatusInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/auth/2fa/confirm:
     post:
       operationId: auth_2fa_confirm_create
@@ -614,6 +643,45 @@ paths:
               schema:
                 $ref: '#/components/schemas/Job'
           description: ''
+  /api/v1/jobs/{job_id}/apply:
+    post:
+      operationId: jobs_apply_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - jobs
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApplicationInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApplicationInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationReceipt'
+          description: ''
   /api/v1/jobs/{job_id}/history:
     get:
       operationId: jobs_history_list
@@ -810,6 +878,22 @@ paths:
                 items:
                   $ref: '#/components/schemas/LegalDocument'
           description: ''
+  /api/v1/me/applications:
+    get:
+      operationId: me_applications_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Application'
+          description: ''
   /api/v1/me/claims:
     get:
       operationId: me_claims_list
@@ -868,6 +952,22 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/me/company-applications:
+    get:
+      operationId: me_company_applications_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Application'
+          description: ''
   /api/v1/me/consents:
     get:
       operationId: me_consents_list
@@ -1550,6 +1650,82 @@ components:
           maxLength: 1500
       required:
       - reason
+    Application:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        job_id:
+          type: string
+          format: uuid
+        job_title:
+          type: string
+        job_revision:
+          type: integer
+        status:
+          $ref: '#/components/schemas/ApplicationStatusEnum'
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        allowed_statuses:
+          type: array
+          items:
+            type: string
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApplicationEvent'
+        cover_letter:
+          type: string
+        profile_snapshot:
+          type: object
+          additionalProperties: {}
+        evidence_snapshot:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - allowed_statuses
+      - cover_letter
+      - created_at
+      - evidence_snapshot
+      - history
+      - id
+      - job_id
+      - job_revision
+      - job_title
+      - profile_snapshot
+      - status
+      - version
+    ApplicationEvent:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/ApplicationStatusEnum'
+        created_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+      required:
+      - created_at
+      - status
+      - version
+    ApplicationInput:
+      type: object
+      properties:
+        cover_letter:
+          type: string
+          default: ''
+          maxLength: 4000
+        share_profile:
+          type: boolean
+      required:
+      - share_profile
     ApplicationPolicyEnum:
       enum:
       - verified_required
@@ -1558,6 +1734,44 @@ components:
       description: |-
         * `verified_required` - verified_required
         * `open` - open
+    ApplicationReceipt:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ApplicationReceiptStatusEnum'
+      required:
+      - id
+      - status
+    ApplicationReceiptStatusEnum:
+      enum:
+      - submitted
+      type: string
+      description: '* `submitted` - submitted'
+    ApplicationStatusEnum:
+      enum:
+      - submitted
+      - screening
+      - shortlisted
+      - assessment
+      - interview
+      - offer
+      - hired
+      - rejected
+      - withdrawn
+      type: string
+      description: |-
+        * `submitted` - submitted
+        * `screening` - screening
+        * `shortlisted` - shortlisted
+        * `assessment` - assessment
+        * `interview` - interview
+        * `offer` - offer
+        * `hired` - hired
+        * `rejected` - rejected
+        * `withdrawn` - withdrawn
     AreaEnum:
       enum:
       - cart
@@ -2940,6 +3154,17 @@ components:
         * `expired` - expired
         * `revoked` - revoked
         * `invalid` - invalid
+    StatusInput:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        status:
+          $ref: '#/components/schemas/ApplicationStatusEnum'
+      required:
+      - status
+      - version
     Submission:
       type: object
       properties:

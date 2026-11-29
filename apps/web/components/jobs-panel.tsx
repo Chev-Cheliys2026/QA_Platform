@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
+import { ApplyForm } from "@/components/applications-panel";
 import { apiRequest } from "@/lib/api";
 import { translate, type Locale, type MessageKey } from "@/lib/i18n";
 
@@ -177,6 +178,7 @@ function JobCard({ job, mode, t, locale, edit }: {
       {content.stages.length > 0 && <p>{t("stagesLabel")} — {list(content.stages)}</p>}
       {content.closes_at && <p>{t("closes_at")} — <time dateTime={content.closes_at}>{date.format(new Date(content.closes_at))}</time></p>}
       <p>{t(content.application_policy)}</p>
+      {mode === "public" && <ApplyForm jobId={job.id} locale={locale} />}
       {mode !== "public" && <>
         <p role="status">{t(job.state)}</p>
         {mode === "moderate" && (
@@ -215,7 +217,11 @@ export function JobsPanel({ locale, mode }: { locale: Locale; mode: Mode }) {
   return (
     <main className="page">
       <h1 className="title">{t(mode)}</h1>
-      {mode === "public" && <p><Link href="/jobs/manage">{t("manage")}</Link></p>}
+      {mode === "public" && <p>
+        <Link href="/jobs/manage">{t("manage")}</Link>{" · "}
+        <Link href="/jobs/applications">{translate(locale, "applications.mine")}</Link>
+      </p>}
+      {mode === "manage" && <p><Link href="/jobs/inbox">{translate(locale, "applications.inbox")}</Link></p>}
       {failure && <p role="alert">{errorLabel(t, failure)}</p>}
       {(jobs.isPending || (mode === "manage" && organizations.isPending)) && <p role="status">{t("loading")}</p>}
       {mode === "manage" && !editing && !!organizations.data?.length &&

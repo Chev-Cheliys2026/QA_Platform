@@ -1,0 +1,137 @@
+import uuid
+from typing import Any
+
+from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework import serializers
+from rest_framework.exceptions import ValidationError
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from contexts.identity.api.views import AuthenticatedView
+from contexts.identity.authentication import authenticated_user
+from contexts.jobs.applications import NEXT, TERMINAL, apply, change_status, employer_applications
+from contexts.jobs.models import Application
+from platform_api.responses import privacy_headers
+
+
+class ApplicationInput(serializers.Serializer[Any]):
+    cover_letter = serializers.CharField(max_length=4000, allow_blank=True, default="")
+    share_profile = serializers.BooleanField()
+
+    def validate_share_profile(self, value: bool) -> bool:
+        if value is not True:
+            raise serializers.ValidationError("Explicit profile sharing consent is required.")
+        return value
+
+
+class ApplicationReceipt(serializers.Serializer[Any]):
+    id = serializers.UUIDField()
+    status = serializers.ChoiceField(choices=[Application.Status.SUBMITTED])
+
+
+class StatusInput(serializers.Serializer[Any]):
+    version = serializers.IntegerField(min_value=1)
+    status = serializers.ChoiceField(choices=Application.Status.values)
+
+
+class ApplicationEventSerializer(serializers.Serializer[Any]):
+    status = serializers.ChoiceField(choices=Application.Status.values)
+    created_at = serializers.DateTimeField()
+    version = serializers.IntegerField()
+
+
+class ApplicationSerializer(serializers.Serializer[Any]):
+    id = serializers.UUIDField()
+    job_id = serializers.UUIDField()
+    job_title = serializers.CharField()
+    job_revision = serializers.IntegerField()
+    status = serializers.ChoiceField(choices=Application.Status.values)
+    version = serializers.IntegerField()
+    created_at = serializers.DateTimeField()
+    allowed_statuses = serializers.ListField(child=serializers.CharField())
+    history = ApplicationEventSerializer(many=True)
+    cover_letter = serializers.CharField(allow_blank=True)
+    profile_snapshot = serializers.DictField()
+    evidence_snapshot = serializers.ListField(child=serializers.DictField())
+
+
+def application_response(application: Application, *, candidate: bool) -> dict[str, Any]:
+    status = Application.Status(application.status)
+    allowed = []
+    if status not in TERMINAL:
+        allowed = (
+            [Application.Status.WITHDRAWN]
+            if candidate
+            else [NEXT[status], Application.Status.REJECTED]
+        )
+    hidden = status == Application.Status.WITHDRAWN and not candidate
+    return {
+        "id": application.id,
+        "job_id": application.job_id,
+        "job_title": application.job_title,
+        "job_revision": application.job_revision,
+        "status": status,
+        "version": application.version,
+        "created_at": application.created_at,
+        "allowed_statuses": allowed,
+        "history": sorted(application.events.all(), key=lambda event: event.version),
+        "cover_letter": "" if hidden else application.cover_letter,
+        "profile_snapshot": {} if hidden else application.profile_snapshot,
+        "evidence_snapshot": [] if hidden else application.evidence_snapshot,
+    }
+
+
+class ApplyView(AuthenticatedView):
+    @extend_schema(
+        request=ApplicationInput,
+        responses={201: ApplicationReceipt},
+        parameters=[
+            OpenApiParameter("Idempotency-Key", uuid.UUID, OpenApiParameter.HEADER, required=True)
+        ],
+    )
+    def post(self, request: Request, job_id: uuid.UUID) -> Response:
+        serializer = ApplicationInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            key = uuid.UUID(request.headers.get("Idempotency-Key", ""))
+        except ValueError:
+            raise ValidationError({"Idempotency-Key": "A UUID is required."}) from None
+        application = apply(
+            authenticated_user(request).id, job_id, key, serializer.validated_data["cover_letter"]
+        )
+        return privacy_headers(
+            Response({"id": application.id, "status": Application.Status.SUBMITTED}, status=201)
+        )
+
+
+class CandidateApplicationsView(AuthenticatedView):
+    @extend_schema(responses=ApplicationSerializer(many=True))
+    def get(self, request: Request) -> Response:
+        queryset = (
+            Application.objects.filter(candidate_id=authenticated_user(request).id)
+            .prefetch_related("events")
+            .order_by("-created_at", "-id")
+        )
+        data = [application_response(application, candidate=True) for application in queryset]
+        return privacy_headers(Response(ApplicationSerializer(data, many=True).data))
+
+
+class EmployerApplicationsView(AuthenticatedView):
+    @extend_schema(responses=ApplicationSerializer(many=True))
+    def get(self, request: Request) -> Response:
+        queryset = employer_applications(authenticated_user(request).id)
+        items = queryset.prefetch_related("events").order_by("-created_at", "-id")
+        data = [application_response(application, candidate=False) for application in items]
+        return privacy_headers(Response(ApplicationSerializer(data, many=True).data))
+
+
+class ApplicationStatusView(AuthenticatedView):
+    @extend_schema(request=StatusInput, responses={204: None})
+    def put(self, request: Request, application_id: uuid.UUID) -> Response:
+        serializer = StatusInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        change_status(
+            authenticated_user(request).id, application_id, data["version"], data["status"]
+        )
+        return privacy_headers(Response(status=204))

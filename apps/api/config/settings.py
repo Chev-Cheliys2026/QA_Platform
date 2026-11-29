@@ -78,6 +78,18 @@ REST_FRAMEWORK = {
 SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
         "JobLevelEnum": ["intern", "junior", "middle", "senior", "lead"],
+        "ApplicationStatusEnum": [
+            "submitted",
+            "screening",
+            "shortlisted",
+            "assessment",
+            "interview",
+            "offer",
+            "hired",
+            "rejected",
+            "withdrawn",
+        ],
+        "StatusEnum": ["active", "expired", "revoked", "invalid"],
         "LevelEnum": "contexts.skills.models.SkillClaim.Level",
     },
     "TITLE": "QA Uz API",
