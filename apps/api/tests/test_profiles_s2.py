@@ -196,6 +196,11 @@ def test_tc_priv_005_employers_mode_requires_verified_organization() -> None:
     data = {"verified": True, "reason": "documents_checked"}
     assert _put(employer_client, decision, data).status_code == 403
     assert not OrgVerificationDecision.objects.exists()
+    assert employer_client.get("/api/v1/admin/orgs").status_code == 403
+    assert employer_client.get(decision).status_code == 403
+    assert staff_client.get("/api/v1/admin/orgs?limit=1").json()["count"] == 2
+    assert len(staff_client.get("/api/v1/admin/orgs?limit=1").json()["results"]) == 1
+    assert staff_client.get(decision).json()["decisions"] == []
     assert _put(staff_client, decision, data).status_code == 204
     assert _put(staff_client, decision, data).status_code == 204
     assert OrgVerificationDecision.objects.get().actor_user_id == staff.id
@@ -215,6 +220,9 @@ def test_tc_priv_005_employers_mode_requires_verified_organization() -> None:
     assert employer_client.get(f"{path}/passport").status_code == 404
     assert owner_client.get(path).status_code == 200
     assert OrgVerificationDecision.objects.count() == 2
+    history = staff_client.get(decision).json()
+    assert not history["is_verified"]
+    assert [entry["reason"] for entry in history["decisions"]] == ["revoked", "documents_checked"]
 
 
 def test_tc_priv_006_grant_controls_contacts_and_revocation_is_immediate() -> None:

@@ -33,7 +33,54 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/admin/orgs:
+    get:
+      operationId: admin_orgs_list
+      parameters:
+      - name: limit
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: offset
+        required: false
+        in: query
+        description: The initial index from which to return the results.
+        schema:
+          type: integer
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOrganizationSummaryList'
+          description: ''
   /api/v1/admin/orgs/{organization_id}/verification:
+    get:
+      operationId: admin_orgs_verification_retrieve
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationVerification'
+          description: ''
     put:
       operationId: admin_orgs_verification_update
       parameters:
@@ -1824,6 +1871,62 @@ components:
         * `link` - Link
         * `employers` - Employers
         * `public` - Public
+    OrganizationSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        is_verified:
+          type: boolean
+      required:
+      - id
+      - is_verified
+      - name
+    OrganizationVerification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        is_verified:
+          type: boolean
+        decisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/VerificationHistory'
+      required:
+      - decisions
+      - id
+      - is_verified
+      - name
+    PaginatedOrganizationSummaryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=400&limit=100
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=200&limit=100
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrganizationSummary'
     Passport:
       type: object
       properties:
@@ -2454,6 +2557,27 @@ components:
           maxLength: 80
           pattern: ^[-a-zA-Z0-9_]+$
       required:
+      - reason
+      - verified
+    VerificationHistory:
+      type: object
+      properties:
+        id:
+          type: integer
+        actor_user_id:
+          type: string
+          format: uuid
+        verified:
+          type: boolean
+        reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - actor_user_id
+      - created_at
+      - id
       - reason
       - verified
     Verify:
