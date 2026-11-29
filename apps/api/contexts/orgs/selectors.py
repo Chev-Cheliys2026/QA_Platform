@@ -41,3 +41,23 @@ def job_organizations(user_id: uuid.UUID) -> QuerySet[Organization]:
     return Organization.objects.filter(id__in=owned_organization_ids(user_id)).order_by(
         "name", "id"
     )
+
+
+def member_organization_ids(user_id: uuid.UUID) -> QuerySet[OrgMembership, uuid.UUID]:
+    return OrgMembership.objects.filter(
+        user_id=user_id,
+        active=True,
+        role=OrgMembership.Role.MEMBER,
+    ).values_list("organization_id", flat=True)
+
+
+def active_job_team_ids(organization_id: uuid.UUID) -> QuerySet[OrgMembership, uuid.UUID]:
+    return (
+        OrgMembership.objects.filter(
+            organization_id=organization_id,
+            active=True,
+            role=OrgMembership.Role.MEMBER,
+        )
+        .order_by("user_id")
+        .values_list("user_id", flat=True)
+    )

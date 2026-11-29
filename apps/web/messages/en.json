@@ -380,5 +380,13 @@
   "applications.contact_approved": "Contact access granted",
   "applications.contact_declined": "Contact request declined",
   "applications.contact_revoked": "Contact access revoked",
-  "applications.contact_inactive": "Contact access expired or revoked"
+  "applications.contact_inactive": "Contact access expired or revoked",
+  "jobs.teamAccess": "Vacancy access",
+  "jobs.noTeamMembers": "No verified team members to assign.",
+  "jobs.noJobAccess": "No vacancy access",
+  "jobs.recruiter": "Recruiter",
+  "jobs.qa_lead": "QA Lead",
+  "jobs.observer": "Observer",
+  "jobs.saveAccess": "Save access",
+  "jobs.accessSaved": "Access saved."
 }

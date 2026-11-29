@@ -5,7 +5,8 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
-from contexts.jobs.applications import ApplicationConflict, employer_applications
+from contexts.jobs.access import company_applications, lock_application_management
+from contexts.jobs.applications import ApplicationConflict
 from contexts.jobs.models import Application, ContactRequest
 from contexts.orgs.services import locked_organization_status
 from contexts.profiles.policies import APPLICATION_CONTACT_PURPOSE
@@ -18,7 +19,7 @@ Decision = ContactRequest.Decision
 @transaction.atomic
 def request_contact(actor: uuid.UUID, application_id: uuid.UUID) -> None:
     application = (
-        employer_applications(actor)
+        company_applications(actor, manage=True)
         .select_related("job")
         .select_for_update(of=("self",))
         .filter(pk=application_id)
@@ -28,8 +29,10 @@ def request_contact(actor: uuid.UUID, application_id: uuid.UUID) -> None:
         application is None
         or application.candidate_id == actor
         or application.status == Application.Status.WITHDRAWN
-        or not locked_organization_status(application.job.organization_id)
     ):
+        raise NotFound()
+    lock_application_management(actor, application)
+    if not locked_organization_status(application.job.organization_id):
         raise NotFound()
     ContactRequest.objects.get_or_create(application=application, defaults={"requested_by": actor})
 

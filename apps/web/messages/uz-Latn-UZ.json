@@ -380,5 +380,13 @@
   "applications.contact_approved": "Kontaktga kirish berildi",
   "applications.contact_declined": "Kontakt so‘rovi rad etildi",
   "applications.contact_revoked": "Kontaktga kirish bekor qilindi",
-  "applications.contact_inactive": "Kontaktga kirish muddati tugagan yoki bekor qilingan"
+  "applications.contact_inactive": "Kontaktga kirish muddati tugagan yoki bekor qilingan",
+  "jobs.teamAccess": "Vakansiyaga kirish",
+  "jobs.noTeamMembers": "Tayinlash uchun tasdiqlangan jamoa a’zolari yo‘q.",
+  "jobs.noJobAccess": "Vakansiyaga kirish yo‘q",
+  "jobs.recruiter": "Rekruter",
+  "jobs.qa_lead": "QA Lead",
+  "jobs.observer": "Kuzatuvchi",
+  "jobs.saveAccess": "Huquqni saqlash",
+  "jobs.accessSaved": "Huquq saqlandi."
 }

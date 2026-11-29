@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
+import { JobAccessPanel } from "@/components/job-access-panel";
 import { ApplyForm } from "@/components/applications-panel";
 import { apiRequest } from "@/lib/api";
 import { translate, type Locale, type MessageKey } from "@/lib/i18n";
@@ -157,6 +158,7 @@ function JobCard({ job, mode, t, locale, edit, opportunity }: {
 }) {
   const client = useQueryClient();
   const [history, showHistory] = useState(false);
+  const [access, showAccess] = useState(false);
   const [reason, setReason] = useState("");
   const changes = useQuery({
     queryKey: ["job-history", job.id, job.revision],
@@ -203,12 +205,14 @@ function JobCard({ job, mode, t, locale, edit, opportunity }: {
           <label>{t("reason")}<input value={reason} onChange={(event) => setReason(event.target.value)} maxLength={80} /></label>
         )}
         <div className="account-actions">
+          {mode === "manage" && <button type="button" aria-expanded={access} onClick={() => showAccess(!access)}>{t("teamAccess")}</button>}
           {mode === "manage" && job.state !== "closed" && <button type="button" onClick={edit}>{t("edit")}</button>}
           {available.map((action) => <button type="button" key={action}
             disabled={mutation.isPending || (mode === "moderate" && !/^[-a-zA-Z0-9_]+$/.test(reason.trim()))}
             onClick={() => mutation.mutate(action)}>{t(action)}</button>)}
           <button type="button" aria-expanded={history} onClick={() => showHistory(!history)}>{t("history")}</button>
         </div>
+        {access && <JobAccessPanel jobId={job.id} locale={locale} />}
         {mutation.isError && <p role="alert">{errorLabel(t, mutation.error)}</p>}
         {history && changes.isPending && <p role="status">{t("loading")}</p>}
         {history && changes.isError && <p role="alert">{t("error")}</p>}

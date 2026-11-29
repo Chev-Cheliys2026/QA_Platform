@@ -49,3 +49,11 @@ def is_verified_user(user_id: uuid.UUID) -> bool:
     return Identity.objects.filter(
         user_id=user_id, user__is_active=True, verified_at__isnull=False
     ).exists()
+
+
+def verified_team_emails(user_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
+    return dict(
+        Identity.objects.filter(
+            user_id__in=user_ids, verified_at__isnull=False, user__is_active=True
+        ).values_list("user_id", "email_normalized")
+    )

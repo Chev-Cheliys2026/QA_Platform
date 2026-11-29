@@ -110,3 +110,23 @@ class ContactRequest(models.Model):
     grant_id = models.UUIDField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)
     decided_at = models.DateTimeField(null=True)
+
+
+class JobAccess(models.Model):
+    class Role(models.TextChoices):
+        RECRUITER = "recruiter", "Recruiter"
+        QA_LEAD = "qa_lead", "QA Lead"
+        OBSERVER = "observer", "Observer"
+
+    job = models.ForeignKey(Job, on_delete=models.PROTECT, related_name="access_assignments")
+    user_id = models.UUIDField()
+    role = models.CharField(max_length=16, choices=Role.choices)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["job", "user_id"], name="jobs_unique_job_access"),
+            models.CheckConstraint(
+                condition=models.Q(role__in=["recruiter", "qa_lead", "observer"]),
+                name="jobs_valid_job_access_role",
+            ),
+        ]

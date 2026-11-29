@@ -19,6 +19,7 @@ type Application = {
   relevance: { confirmed: string[]; missing: string[] } | null;
   contact_status: string | null;
   contact_email: string | null;
+  can_request_contact: boolean;
   history: { version: number; status: string; created_at: string }[];
 };
 
@@ -118,7 +119,7 @@ function ApplicationCard({ item, candidate, locale, queryKey }: {
       {mutation.isError && <p role="alert">{requestError(mutation.error, t)}</p>}
       {item.contact_status && <p>{t(`contact_${item.contact_status}`)}</p>}
       {item.contact_email && <p><a href={`mailto:${item.contact_email}`}>{item.contact_email}</a></p>}
-      {!candidate && !item.contact_status && item.status !== "withdrawn" &&
+      {item.can_request_contact &&
         <button type="button" disabled={contact.isPending} onClick={() => contact.mutate(undefined)}>{t("requestContact")}</button>}
       {candidate && item.contact_status === "pending" && <div className="account-actions">
         <button type="button" disabled={contact.isPending} onClick={() => contact.mutate("approved")}>{t("approveContact")}</button>

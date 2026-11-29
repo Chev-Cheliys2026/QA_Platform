@@ -380,5 +380,13 @@
   "applications.contact_approved": "Доступ к контакту открыт",
   "applications.contact_declined": "Запрос контакта отклонён",
   "applications.contact_revoked": "Доступ к контакту отозван",
-  "applications.contact_inactive": "Срок доступа истёк или доступ отозван"
+  "applications.contact_inactive": "Срок доступа истёк или доступ отозван",
+  "jobs.teamAccess": "Доступ к вакансии",
+  "jobs.noTeamMembers": "Нет подтверждённых участников для назначения.",
+  "jobs.noJobAccess": "Без доступа к вакансии",
+  "jobs.recruiter": "Рекрутер",
+  "jobs.qa_lead": "QA Lead",
+  "jobs.observer": "Наблюдатель",
+  "jobs.saveAccess": "Сохранить доступ",
+  "jobs.accessSaved": "Доступ сохранён."
 }

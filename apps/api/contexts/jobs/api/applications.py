@@ -11,8 +11,9 @@ from rest_framework.response import Response
 from contexts.identity.api.views import AuthenticatedView
 from contexts.identity.authentication import authenticated_user
 from contexts.identity.selectors import get_user_email_and_locale
-from contexts.jobs.applications import NEXT, TERMINAL, apply, change_status, employer_applications
-from contexts.jobs.models import Application, ContactRequest, JobChange
+from contexts.jobs.access import MANAGE_ROLES, company_applications
+from contexts.jobs.applications import NEXT, TERMINAL, apply, change_status
+from contexts.jobs.models import Application, ContactRequest, JobAccess, JobChange
 from contexts.matching.services import coverage
 from contexts.profiles.selectors import contact_grant_is_active
 from platform_api.responses import privacy_headers
@@ -60,20 +61,28 @@ class ApplicationSerializer(serializers.Serializer[Any]):
     relevance = serializers.DictField(allow_null=True)
     contact_status = serializers.CharField(allow_null=True)
     contact_email = serializers.EmailField(allow_null=True)
+    can_request_contact = serializers.BooleanField()
 
 
 def application_response(
-    application: Application, *, candidate: bool, required: list[str] | None = None
+    application: Application,
+    *,
+    candidate: bool,
+    required: list[str] | None = None,
+    company_role: str = "",
 ) -> dict[str, Any]:
     status = Application.Status(application.status)
     allowed = []
-    if status not in TERMINAL:
+    can_manage = company_role in MANAGE_ROLES
+    if status not in TERMINAL and (candidate or can_manage):
         allowed = (
             [Application.Status.WITHDRAWN]
             if candidate
             else [NEXT[status], Application.Status.REJECTED]
         )
-    hidden = status == Application.Status.WITHDRAWN and not candidate
+    hidden = not candidate and (
+        status == Application.Status.WITHDRAWN or company_role == JobAccess.Role.OBSERVER
+    )
     try:
         contact = application.contact_request
     except ObjectDoesNotExist:
@@ -83,7 +92,7 @@ def application_response(
     if contact and contact.decision == ContactRequest.Decision.APPROVED:
         if contact.grant_id is None or not contact_grant_is_active(contact.grant_id):
             contact_status = "inactive"
-        elif not candidate and not hidden:
+        elif can_manage and not hidden:
             email, _ = get_user_email_and_locale(application.candidate_id)
     return {
         "id": application.id,
@@ -101,8 +110,9 @@ def application_response(
         "relevance": None
         if hidden or required is None
         else coverage(required, application.evidence_snapshot),
-        "contact_status": contact_status,
+        "contact_status": None if company_role == JobAccess.Role.OBSERVER else contact_status,
         "contact_email": email,
+        "can_request_contact": can_manage and not hidden and contact is None,
     }
 
 
@@ -145,7 +155,7 @@ class CandidateApplicationsView(AuthenticatedView):
 class EmployerApplicationsView(AuthenticatedView):
     @extend_schema(responses=ApplicationSerializer(many=True))
     def get(self, request: Request) -> Response:
-        queryset = employer_applications(authenticated_user(request).id)
+        queryset = company_applications(authenticated_user(request).id)
         items = list(
             queryset.select_related("contact_request")
             .prefetch_related("events")
@@ -158,7 +168,10 @@ class EmployerApplicationsView(AuthenticatedView):
         requirements = {(job_id, rev): entry["required_skills"] for job_id, rev, entry in revisions}
         data = [
             application_response(
-                item, candidate=False, required=requirements.get((item.job_id, item.job_revision))
+                item,
+                candidate=False,
+                required=requirements.get((item.job_id, item.job_revision)),
+                company_role=getattr(item, "company_role", ""),
             )
             for item in items
         ]

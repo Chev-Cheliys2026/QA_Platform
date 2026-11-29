@@ -3,15 +3,14 @@ import json
 import uuid
 
 from django.db import transaction
-from django.db.models import QuerySet
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied
 
 from contexts.evidence.selectors import application_evidence_snapshot
 from contexts.identity.selectors import is_verified_user, lock_active_user
+from contexts.jobs.access import company_applications, lock_application_management
 from contexts.jobs.models import Application, ApplicationEvent, Job
 from contexts.jobs.services import JobConflict
-from contexts.orgs.selectors import owned_organization_ids, verified_organizations
 from contexts.orgs.services import locked_organization_status
 from contexts.profiles.selectors import application_profile_snapshot
 
@@ -29,12 +28,6 @@ NEXT = {
 
 class ApplicationConflict(JobConflict):
     default_detail = "The application already exists or its status has changed."
-
-
-def employer_applications(actor: uuid.UUID) -> QuerySet[Application]:
-    return Application.objects.filter(
-        job__organization_id__in=owned_organization_ids(actor),
-    ).filter(job__organization_id__in=verified_organizations())
 
 
 def _event(application: Application, actor: uuid.UUID) -> None:
@@ -104,7 +97,7 @@ def change_status(
     allowed = (
         Application.objects.filter(candidate_id=actor)
         if owner_action
-        else employer_applications(actor)
+        else company_applications(actor, manage=True)
     )
     application = (
         allowed.select_related("job")
@@ -117,6 +110,7 @@ def change_status(
     if application.version != version or application.status in TERMINAL:
         raise ApplicationConflict()
     if not owner_action:
+        lock_application_management(actor, application)
         if not locked_organization_status(application.job.organization_id):
             raise NotFound()
         if target not in (NEXT.get(Status(application.status)), Status.REJECTED):
