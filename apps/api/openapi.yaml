@@ -174,6 +174,51 @@ paths:
               schema:
                 $ref: '#/components/schemas/Assignment'
           description: ''
+  /api/v1/applications/{application_id}/contact:
+    post:
+      operationId: applications_contact_create
+      parameters:
+      - in: path
+        name: application_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - applications
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+    put:
+      operationId: applications_contact_update
+      parameters:
+      - in: path
+        name: application_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - applications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactDecisionInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContactDecisionInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContactDecisionInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/applications/{application_id}/status:
     put:
       operationId: applications_status_update
@@ -1104,6 +1149,36 @@ paths:
               schema:
                 $ref: '#/components/schemas/Job'
           description: ''
+  /api/v1/me/opportunities:
+    get:
+      operationId: me_opportunities_list
+      parameters:
+      - in: query
+        name: languages
+        schema:
+          type: string
+        description: Comma-separated languages.
+      - in: query
+        name: level
+        schema:
+          type: string
+      - in: query
+        name: work_format
+        schema:
+          type: string
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Opportunity'
+          description: ''
   /api/v1/me/passport:
     get:
       operationId: me_passport_retrieve
@@ -1688,8 +1763,24 @@ components:
           items:
             type: object
             additionalProperties: {}
+        relevance:
+          type:
+          - object
+          - 'null'
+          additionalProperties: {}
+        contact_status:
+          type:
+          - string
+          - 'null'
+        contact_email:
+          type:
+          - string
+          - 'null'
+          format: email
       required:
       - allowed_statuses
+      - contact_email
+      - contact_status
       - cover_letter
       - created_at
       - evidence_snapshot
@@ -1699,6 +1790,7 @@ components:
       - job_revision
       - job_title
       - profile_snapshot
+      - relevance
       - status
       - version
     ApplicationEvent:
@@ -1880,6 +1972,13 @@ components:
           format: uuid
       required:
       - receipt_id
+    ContactDecisionInput:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/DecisionEnum'
+      required:
+      - decision
     CreatedSubmission:
       type: object
       properties:
@@ -1900,6 +1999,16 @@ components:
       - rubric
       - state
       - version
+    DecisionEnum:
+      enum:
+      - approved
+      - declined
+      - revoked
+      type: string
+      description: |-
+        * `approved` - approved
+        * `declined` - declined
+        * `revoked` - revoked
     EmploymentEnum:
       enum:
       - full_time
@@ -2563,6 +2672,38 @@ components:
         * `link` - Link
         * `employers` - Employers
         * `public` - Public
+    Opportunity:
+      type: object
+      properties:
+        job:
+          $ref: '#/components/schemas/Job'
+        confirmed:
+          type: array
+          items:
+            type: string
+        missing:
+          type: array
+          items:
+            type: string
+        level_matches:
+          type:
+          - boolean
+          - 'null'
+        format_matches:
+          type:
+          - boolean
+          - 'null'
+        language_matches:
+          type:
+          - boolean
+          - 'null'
+      required:
+      - confirmed
+      - format_matches
+      - job
+      - language_matches
+      - level_matches
+      - missing
     OrganizationSummary:
       type: object
       properties:

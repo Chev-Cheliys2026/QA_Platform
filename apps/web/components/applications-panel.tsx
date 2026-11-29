@@ -15,7 +15,10 @@ type Application = {
   allowed_statuses: string[];
   cover_letter: string;
   profile_snapshot: { display_name?: string; city?: string };
-  evidence_snapshot: { id: string; skill_slug: string; issuer: string }[];
+  evidence_snapshot: { id: string; skill_slug: string; issuer: string; issued_at: string; valid_until: string }[];
+  relevance: { confirmed: string[]; missing: string[] } | null;
+  contact_status: string | null;
+  contact_email: string | null;
   history: { version: number; status: string; created_at: string }[];
 };
 
@@ -83,6 +86,12 @@ function ApplicationCard({ item, candidate, locale, queryKey }: {
     }),
     onSettled: () => client.invalidateQueries({ queryKey }),
   });
+  const contact = useMutation({
+    mutationFn: (decision?: string) => apiRequest(`/applications/${item.id}/contact`, decision ? {
+      method: "PUT", body: JSON.stringify({ decision }),
+    } : { method: "POST" }),
+    onSettled: () => client.invalidateQueries({ queryKey }),
+  });
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   return (
     <article className="passport-section s4-hash">
@@ -92,9 +101,13 @@ function ApplicationCard({ item, candidate, locale, queryKey }: {
       {item.profile_snapshot.display_name && <p>{item.profile_snapshot.display_name}</p>}
       {item.profile_snapshot.city && <p>{item.profile_snapshot.city}</p>}
       {item.cover_letter && <p>{t("cover")} — {item.cover_letter}</p>}
+      {item.relevance && <>
+        <p>{t("snapshotCoverage")} {item.relevance.confirmed.length}/{item.relevance.confirmed.length + item.relevance.missing.length}</p>
+        {item.relevance.missing.length > 0 && <p>{t("missing")} — {item.relevance.missing.join(", ")}</p>}
+      </>}
       {item.evidence_snapshot.length > 0 && <>
         <h3>{t("evidence")}</h3>
-        <ul>{item.evidence_snapshot.map((entry) => <li key={entry.id}>{entry.skill_slug} · {entry.issuer}</li>)}</ul>
+        <ul>{item.evidence_snapshot.map((entry) => <li key={entry.id}>{entry.skill_slug} · {entry.issuer} · {entry.id} · {date.format(new Date(entry.issued_at))}–{date.format(new Date(entry.valid_until))}</li>)}</ul>
       </>}
       <div className="account-actions">
         {item.allowed_statuses.map((target) => <button key={target} type="button"
@@ -103,6 +116,17 @@ function ApplicationCard({ item, candidate, locale, queryKey }: {
         </button>)}
       </div>
       {mutation.isError && <p role="alert">{requestError(mutation.error, t)}</p>}
+      {item.contact_status && <p>{t(`contact_${item.contact_status}`)}</p>}
+      {item.contact_email && <p><a href={`mailto:${item.contact_email}`}>{item.contact_email}</a></p>}
+      {!candidate && !item.contact_status && item.status !== "withdrawn" &&
+        <button type="button" disabled={contact.isPending} onClick={() => contact.mutate(undefined)}>{t("requestContact")}</button>}
+      {candidate && item.contact_status === "pending" && <div className="account-actions">
+        <button type="button" disabled={contact.isPending} onClick={() => contact.mutate("approved")}>{t("approveContact")}</button>
+        <button type="button" disabled={contact.isPending} onClick={() => contact.mutate("declined")}>{t("declineContact")}</button>
+      </div>}
+      {candidate && item.contact_status === "approved" &&
+        <button type="button" disabled={contact.isPending} onClick={() => contact.mutate("revoked")}>{t("revokeContact")}</button>}
+      {contact.isError && <p role="alert">{requestError(contact.error, t)}</p>}
       <h3>{t("history")}</h3>
       <ol>{item.history.map((entry) => <li key={entry.version}>
         <time dateTime={entry.created_at}>{date.format(new Date(entry.created_at))}</time> · {status(entry.status)}

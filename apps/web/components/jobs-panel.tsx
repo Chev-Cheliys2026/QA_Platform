@@ -8,7 +8,15 @@ import { ApplyForm } from "@/components/applications-panel";
 import { apiRequest } from "@/lib/api";
 import { translate, type Locale, type MessageKey } from "@/lib/i18n";
 
-type Mode = "public" | "manage" | "moderate";
+type Mode = "public" | "manage" | "moderate" | "opportunities";
+type Opportunity = {
+  job: Job;
+  confirmed: string[];
+  missing: string[];
+  level_matches: boolean | null;
+  format_matches: boolean | null;
+  language_matches: boolean | null;
+};
 type Content = {
   title: string;
   level: string;
@@ -144,8 +152,8 @@ function JobForm({ organizations, job, t, locale, done }: {
   );
 }
 
-function JobCard({ job, mode, t, locale, edit }: {
-  job: Job; mode: Mode; t: Labels; locale: Locale; edit: () => void;
+function JobCard({ job, mode, t, locale, edit, opportunity }: {
+  job: Job; mode: Mode; t: Labels; locale: Locale; edit: () => void; opportunity?: Opportunity;
 }) {
   const client = useQueryClient();
   const [history, showHistory] = useState(false);
@@ -164,6 +172,7 @@ function JobCard({ job, mode, t, locale, edit }: {
   });
   const available = mode === "moderate" ? ["publish", "reject"] : (actions[job.state] ?? []);
   const content = job.content;
+  const isCandidate = mode === "public" || mode === "opportunities";
   const list = (values: string[]) => values.join(", ");
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   return (
@@ -178,8 +187,17 @@ function JobCard({ job, mode, t, locale, edit }: {
       {content.stages.length > 0 && <p>{t("stagesLabel")} — {list(content.stages)}</p>}
       {content.closes_at && <p>{t("closes_at")} — <time dateTime={content.closes_at}>{date.format(new Date(content.closes_at))}</time></p>}
       <p>{t(content.application_policy)}</p>
-      {mode === "public" && <ApplyForm jobId={job.id} locale={locale} />}
-      {mode !== "public" && <>
+      {opportunity && <section>
+        <p>{t("coverage")} {opportunity.confirmed.length}/{opportunity.confirmed.length + opportunity.missing.length}</p>
+        {opportunity.missing.length > 0 && <p>{t("missing")} — {list(opportunity.missing)}</p>}
+        {opportunity.missing.includes("bug-reporting") && <p><Link href="/lab">{t("bugReportingLab")}</Link></p>}
+        {(["level", "format", "language"] as const).map((factor) => {
+          const matched = opportunity[`${factor}_matches`];
+          return matched !== null && <p key={factor}>{t(`${factor}Factor`)} — {t(matched ? "match" : "mismatch")}</p>;
+        })}
+      </section>}
+      {isCandidate && <ApplyForm jobId={job.id} locale={locale} />}
+      {!isCandidate && <>
         <p role="status">{t(job.state)}</p>
         {mode === "moderate" && (
           <label>{t("reason")}<input value={reason} onChange={(event) => setReason(event.target.value)} maxLength={80} /></label>
@@ -206,31 +224,63 @@ function JobCard({ job, mode, t, locale, edit }: {
 export function JobsPanel({ locale, mode }: { locale: Locale; mode: Mode }) {
   const t = (key: string) => translate(locale, `jobs.${key}` as MessageKey);
   const [editing, setEditing] = useState<Job | "new" | null>(null);
-  const path = { public: "/jobs", manage: "/me/jobs", moderate: "/admin/jobs" }[mode];
-  const jobs = useQuery({ queryKey: [...jobLists, mode], queryFn: () => apiRequest<Job[]>(path), retry: false });
+  const [preferences, setPreferences] = useState("");
+  const path = { public: "/jobs", manage: "/me/jobs", moderate: "/admin/jobs", opportunities: "" }[mode];
+  const jobs = useQuery({ queryKey: [...jobLists, mode], queryFn: () => apiRequest<Job[]>(path), enabled: mode !== "opportunities", retry: false });
+  const opportunities = useQuery({
+    queryKey: [...jobLists, "opportunities", preferences],
+    queryFn: () => apiRequest<Opportunity[]>(`/me/opportunities?${preferences}`),
+    enabled: mode === "opportunities", retry: false,
+  });
+  function updatePreferences(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = new URLSearchParams();
+    for (const [key, value] of new FormData(event.currentTarget)) {
+      if (String(value).trim()) values.set(key, String(value).trim());
+    }
+    setPreferences(values.toString());
+  }
   const organizations = useQuery({
     queryKey: ["job-organizations"],
     queryFn: () => apiRequest<Organization[]>("/me/job-organizations"),
     enabled: mode === "manage", retry: false,
   });
-  const failure = jobs.error ?? organizations.error;
+  const results = mode === "opportunities" ? opportunities : jobs;
+  const failure = results.error ?? organizations.error;
   return (
     <main className="page">
       <h1 className="title">{t(mode)}</h1>
       {mode === "public" && <p>
         <Link href="/jobs/manage">{t("manage")}</Link>{" · "}
-        <Link href="/jobs/applications">{translate(locale, "applications.mine")}</Link>
+        <Link href="/jobs/applications">{translate(locale, "applications.mine")}</Link>{" · "}
+        <Link href="/jobs/opportunities">{t("opportunities")}</Link>
       </p>}
       {mode === "manage" && <p><Link href="/jobs/inbox">{translate(locale, "applications.inbox")}</Link></p>}
       {failure && <p role="alert">{errorLabel(t, failure)}</p>}
-      {(jobs.isPending || (mode === "manage" && organizations.isPending)) && <p role="status">{t("loading")}</p>}
+      {(results.isPending || (mode === "manage" && organizations.isPending)) && <p role="status">{t("loading")}</p>}
       {mode === "manage" && !editing && !!organizations.data?.length &&
         <button type="button" onClick={() => setEditing("new")}>{t("new")}</button>}
       {mode === "manage" && organizations.data?.length === 0 && <p>{t("noOrganizations")}</p>}
       {editing && <JobForm key={editing === "new" ? "new" : editing.id}
         organizations={organizations.data ?? []} job={editing === "new" ? undefined : editing}
         t={t} locale={locale} done={() => setEditing(null)} />}
-      {jobs.data?.length === 0 && <p>{t("empty")}</p>}
+      {mode === "opportunities" && <form className="claim-form s4-form" onSubmit={updatePreferences}>
+        {(["level", "work_format"] as const).map((name) => (
+          <label key={name}>{t(name)}
+            <select name={name} defaultValue="">
+              <option value="">{t("noPreference")}</option>
+              {choices[name].map((option) => <option key={option} value={option}>{t(option)}</option>)}
+            </select>
+          </label>
+        ))}
+        <label>{t("preferredLanguages")}<input name="languages" maxLength={200} /></label>
+        <button type="submit">{t("updateMap")}</button>
+      </form>}
+      {results.data?.length === 0 && <p>{t("empty")}</p>}
+      {mode === "opportunities" && opportunities.isSuccess && opportunities.data.map((entry) => (
+        <JobCard key={entry.job.id} job={entry.job} opportunity={entry} mode={mode} t={t}
+          locale={locale} edit={() => undefined} />
+      ))}
       {jobs.data?.map((job) => <JobCard key={job.id} job={job} mode={mode} t={t}
         locale={locale} edit={() => setEditing(job)} />)}
     </main>

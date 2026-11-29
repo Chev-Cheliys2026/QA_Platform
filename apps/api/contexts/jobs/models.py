@@ -93,3 +93,20 @@ class ApplicationEvent(models.Model):
                 fields=["application", "version"], name="jobs_unique_application_event_version"
             ),
         ]
+
+
+class ContactRequest(models.Model):
+    class Decision(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        DECLINED = "declined", "Declined"
+        REVOKED = "revoked", "Revoked"
+
+    application = models.OneToOneField(
+        Application, on_delete=models.PROTECT, related_name="contact_request"
+    )
+    requested_by = models.UUIDField()
+    decision = models.CharField(max_length=12, choices=Decision.choices, default=Decision.PENDING)
+    grant_id = models.UUIDField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True)

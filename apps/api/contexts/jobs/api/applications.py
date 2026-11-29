@@ -1,6 +1,7 @@
 import uuid
 from typing import Any
 
+from django.core.exceptions import ObjectDoesNotExist
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
@@ -9,8 +10,11 @@ from rest_framework.response import Response
 
 from contexts.identity.api.views import AuthenticatedView
 from contexts.identity.authentication import authenticated_user
+from contexts.identity.selectors import get_user_email_and_locale
 from contexts.jobs.applications import NEXT, TERMINAL, apply, change_status, employer_applications
-from contexts.jobs.models import Application
+from contexts.jobs.models import Application, ContactRequest, JobChange
+from contexts.matching.services import coverage
+from contexts.profiles.selectors import contact_grant_is_active
 from platform_api.responses import privacy_headers
 
 
@@ -53,9 +57,14 @@ class ApplicationSerializer(serializers.Serializer[Any]):
     cover_letter = serializers.CharField(allow_blank=True)
     profile_snapshot = serializers.DictField()
     evidence_snapshot = serializers.ListField(child=serializers.DictField())
+    relevance = serializers.DictField(allow_null=True)
+    contact_status = serializers.CharField(allow_null=True)
+    contact_email = serializers.EmailField(allow_null=True)
 
 
-def application_response(application: Application, *, candidate: bool) -> dict[str, Any]:
+def application_response(
+    application: Application, *, candidate: bool, required: list[str] | None = None
+) -> dict[str, Any]:
     status = Application.Status(application.status)
     allowed = []
     if status not in TERMINAL:
@@ -65,6 +74,17 @@ def application_response(application: Application, *, candidate: bool) -> dict[s
             else [NEXT[status], Application.Status.REJECTED]
         )
     hidden = status == Application.Status.WITHDRAWN and not candidate
+    try:
+        contact = application.contact_request
+    except ObjectDoesNotExist:
+        contact = None
+    contact_status = contact.decision if contact else None
+    email = None
+    if contact and contact.decision == ContactRequest.Decision.APPROVED:
+        if contact.grant_id is None or not contact_grant_is_active(contact.grant_id):
+            contact_status = "inactive"
+        elif not candidate and not hidden:
+            email, _ = get_user_email_and_locale(application.candidate_id)
     return {
         "id": application.id,
         "job_id": application.job_id,
@@ -78,6 +98,11 @@ def application_response(application: Application, *, candidate: bool) -> dict[s
         "cover_letter": "" if hidden else application.cover_letter,
         "profile_snapshot": {} if hidden else application.profile_snapshot,
         "evidence_snapshot": [] if hidden else application.evidence_snapshot,
+        "relevance": None
+        if hidden or required is None
+        else coverage(required, application.evidence_snapshot),
+        "contact_status": contact_status,
+        "contact_email": email,
     }
 
 
@@ -109,6 +134,7 @@ class CandidateApplicationsView(AuthenticatedView):
     def get(self, request: Request) -> Response:
         queryset = (
             Application.objects.filter(candidate_id=authenticated_user(request).id)
+            .select_related("contact_request")
             .prefetch_related("events")
             .order_by("-created_at", "-id")
         )
@@ -120,8 +146,22 @@ class EmployerApplicationsView(AuthenticatedView):
     @extend_schema(responses=ApplicationSerializer(many=True))
     def get(self, request: Request) -> Response:
         queryset = employer_applications(authenticated_user(request).id)
-        items = queryset.prefetch_related("events").order_by("-created_at", "-id")
-        data = [application_response(application, candidate=False) for application in items]
+        items = list(
+            queryset.select_related("contact_request")
+            .prefetch_related("events")
+            .order_by("-created_at", "-id")
+        )
+        revisions = JobChange.objects.filter(
+            job_id__in={item.job_id for item in items},
+            revision__in={item.job_revision for item in items},
+        ).values_list("job_id", "revision", "content")
+        requirements = {(job_id, rev): entry["required_skills"] for job_id, rev, entry in revisions}
+        data = [
+            application_response(
+                item, candidate=False, required=requirements.get((item.job_id, item.job_revision))
+            )
+            for item in items
+        ]
         return privacy_headers(Response(ApplicationSerializer(data, many=True).data))
 
 

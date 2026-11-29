@@ -125,4 +125,8 @@ def change_status(
     application.version += 1
     application.save(update_fields=["status", "version"])
     _event(application, actor)
+    if owner_action:
+        from contexts.jobs.contacts import revoke_application_contact
+
+        revoke_application_contact(application)
     return application
