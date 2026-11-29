@@ -13,6 +13,7 @@ let locale = "uz-Latn-UZ";
 let t = messages[locale];
 let session;
 let currentView;
+let renderRevision = 0;
 let couponApplied = false;
 const content = document.querySelector("#content");
 const status = document.querySelector("#status");
@@ -61,14 +62,15 @@ async function catalog() {
   await show("");
 }
 
-async function cart(restored) {
+async function cart(restored, revision) {
   if (enhanced() && restored && couponApplied) await post("/api/coupon", {restored: true});
   const data = await api("/api/cart");
+  if (revision !== renderRevision) return;
   content.innerHTML = `<form id="cart"><label>${t.quantity}<input name="quantity" type="number" value="${data.quantity}"></label><button>${t.update}</button></form>
     <p>${t.total}: <strong>${money(data.total)}</strong></p>`;
   content.querySelector("#cart").onsubmit = action(async (event) => {
     await post("/api/cart", {quantity: Number(new FormData(event.currentTarget).get("quantity"))});
-    await render("cart");
+    if (revision === renderRevision) await render("cart");
   });
   if (!enhanced()) return;
   content.insertAdjacentHTML("beforeend", `<button id="coupon">${t.coupon}</button><p id="cart-count"></p>
@@ -78,7 +80,7 @@ async function cart(restored) {
   content.querySelector("#coupon").onclick = action(async () => {
     await post("/api/coupon", {});
     couponApplied = true;
-    await render("cart");
+    if (revision === renderRevision) await render("cart");
   });
   if (data.expired) status.textContent = t.expired;
 }
@@ -142,14 +144,17 @@ function orders() {
 }
 
 async function render(view, restored = false) {
+  const revision = ++renderRevision;
   currentView = view;
   status.textContent = "";
   try {
     if (view === "catalog") await catalog();
-    if (view === "cart") await cart(restored);
+    if (view === "cart") await cart(restored, revision);
     if (view === "checkout") checkout();
     if (view === "orders") orders();
-  } catch { status.textContent = t.error; }
+  } catch {
+    if (revision === renderRevision) status.textContent = t.error;
+  }
 }
 
 async function boot() {
