@@ -60,7 +60,7 @@ class ShopCatalogTests(unittest.TestCase):
 
     def setUp(self) -> None:
         self.runtime = {
-            "build": "shop-lab@1.0.0-s6",
+            "build": "shop-lab@1.0.0-s6-1234",
             "locale": "uz-Latn-UZ",
             "behaviors": {},
             **server.fresh_state(),
@@ -160,7 +160,7 @@ class ShopCatalogTests(unittest.TestCase):
         self.trace.assert_called_once_with(self.runtime, server.CART_IDLE)
 
     def test_legacy_cart_and_catalog_are_preserved(self):
-        self.runtime["build"] = "shop-lab@1.0.0-s3"
+        self.runtime["build"] = "shop-lab@1.0.0-s3-1234"
         self.assertEqual(self.request("cart"), {"quantity": 1, "total": 1.25})
         self.assertEqual(len(self.request("catalog")["items"]), 2)
         self.request("demo-order", {}, status=404)

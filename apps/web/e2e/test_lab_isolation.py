@@ -96,7 +96,7 @@ def run() -> None:
 
         # LAB-004: a fresh session exposes the S6 controls without exposing its seed selection.
         state = lab.evaluate("async () => (await fetch('/api/session')).json()")
-        assert state["build"] == "shop-lab@1.0.0-s6"
+        assert re.fullmatch(r"shop-lab@1\.0\.0-s6-\d+", state["build"])
         assert set(state) == {"build", "expires_at", "locale"}
         lab.locator('input[name="sort"]').check()
         with lab.expect_response(lambda response: "sort=price" in response.url):

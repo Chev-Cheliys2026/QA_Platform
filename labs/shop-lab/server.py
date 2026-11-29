@@ -27,6 +27,7 @@ NEGATIVE_QUANTITY = "c37a0d8f15e2"
 PRICE_BOUNDARY = "e48b3a90c761"
 EMAIL_CLASS = "f52c8d14a903"
 ORDER_ACCESS = "b64e2f09d835"
+S6_BUILD = "shop-lab@1.0.0-s6"
 COUPON_REPLAY = "793ce204716b"
 LEXICAL_PRICE = "d61c87fa035e"
 ADDRESS_NAME = "5ea4761c803f"
@@ -138,6 +139,11 @@ def demo_cart(runtime: dict[str, Any], total_minor: int) -> dict[str, object]:
         "invoice": cart_format(invoice_minor, locale, faulty_tax),
         "tax": cart_format(tax_minor, locale, faulty_tax),
     }
+
+
+def is_s6(runtime: dict[str, Any]) -> bool:
+    version, _, seed = runtime["build"].rpartition("-")
+    return version == S6_BUILD and seed.isdecimal()
 
 
 def behavior(runtime: dict[str, Any], key: str) -> dict[str, object] | None:
@@ -277,7 +283,7 @@ class ShopLabHandler(BaseHTTPRequestHandler):
                 boundary_minor = int(boundary["boundary_price_minor"]) if boundary else 5000
                 items = [{"id": "demo-1", "name_key": "notebook", "price_minor": 125}, {"id": "demo-2", "name_key": "headset", "price_minor": boundary_minor}]
                 query = parse_qs(parsed.query)
-                if runtime["build"] == "shop-lab@1.0.0-s6":
+                if is_s6(runtime):
                     items.extend([
                         {"id": "demo-3", "name_key": "case", "price_minor": 2000},
                         {"id": "demo-4", "name_key": "bag", "price_minor": 10000},
@@ -302,7 +308,7 @@ class ShopLabHandler(BaseHTTPRequestHandler):
                 if rounding and (quantity * unit_minor) % 10:
                     emit_trace(runtime, ROUNDING)
                 extra = {}
-                if runtime["build"] == "shop-lab@1.0.0-s6":
+                if is_s6(runtime):
                     extra = demo_cart(runtime, quantity * unit_minor)
                     quantity = runtime["quantity"]
                 self._json(200, {"quantity": quantity, "total": cart_total(quantity, unit_minor, bool(rounding)), **extra})
@@ -371,7 +377,7 @@ class ShopLabHandler(BaseHTTPRequestHandler):
                     emit_trace(runtime, NEGATIVE_QUANTITY)
                 self._json(200, {"status": "updated"})
                 return
-            if runtime["build"] == "shop-lab@1.0.0-s6":
+            if is_s6(runtime):
                 if self.path == "/api/coupon":
                     with LOCK:
                         restored = payload.get("restored") is True
@@ -409,7 +415,7 @@ class ShopLabHandler(BaseHTTPRequestHandler):
                 normal = email_is_allowed(email, None)
                 if email_behavior and allowed != normal:
                     emit_trace(runtime, EMAIL_CLASS)
-                if runtime["build"] == "shop-lab@1.0.0-s6" and allowed:
+                if is_s6(runtime) and allowed:
                     name = str(payload.get("name", "")).strip()
                     apostrophe = any(character in name for character in "'ʻ’ʼ")
                     allowed = bool(name) and not display_variant(runtime, ADDRESS_NAME, apostrophe)

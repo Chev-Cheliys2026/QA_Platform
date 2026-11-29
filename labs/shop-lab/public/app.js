@@ -36,7 +36,7 @@ function money(value) {
 }
 
 function enhanced() {
-  return session.build === "shop-lab@1.0.0-s6";
+  return /^shop-lab@1\.0\.0-s6-\d+$/.test(session.build);
 }
 
 function action(callback) {
