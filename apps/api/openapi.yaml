@@ -33,6 +33,35 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/admin/orgs/{organization_id}/verification:
+    put:
+      operationId: admin_orgs_verification_update
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationDecision'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VerificationDecision'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VerificationDecision'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/admin/review/queue:
     get:
       operationId: admin_review_queue_list
@@ -2415,6 +2444,18 @@ components:
       required:
       - challenge_token
       - code
+    VerificationDecision:
+      type: object
+      properties:
+        verified:
+          type: boolean
+        reason:
+          type: string
+          maxLength: 80
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - reason
+      - verified
     Verify:
       type: object
       properties:

@@ -1,8 +1,17 @@
 from django.urls import path
 
-from contexts.orgs.api.views import InvitationAcceptView, InvitationCreateView
+from contexts.orgs.api.views import (
+    InvitationAcceptView,
+    InvitationCreateView,
+    OrganizationVerificationView,
+)
 
 urlpatterns = [
+    path(
+        "admin/orgs/<uuid:organization_id>/verification",
+        OrganizationVerificationView.as_view(),
+        name="organization-verification",
+    ),
     path(
         "orgs/<uuid:organization_id>/invitations",
         InvitationCreateView.as_view(),

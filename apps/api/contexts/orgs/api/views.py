@@ -11,15 +11,37 @@ from contexts.orgs.api.serializers import (
     InvitationAcceptSerializer,
     InvitationCreateSerializer,
     InvitationResponseSerializer,
+    VerificationDecisionSerializer,
 )
+from contexts.orgs.models import Organization
 from contexts.orgs.services import (
     IdempotencyMismatchError,
     InvalidInvitationError,
     InvitationForbiddenError,
     accept_invitation,
     create_invitation,
+    set_organization_verification,
 )
 from platform_api.problems import problem
+
+
+class OrganizationVerificationView(AuthenticatedView):
+    @extend_schema(request=VerificationDecisionSerializer, responses={204: None})
+    def put(self, request: Request, organization_id: uuid.UUID) -> Response:
+        serializer = VerificationDecisionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            set_organization_verification(
+                actor=authenticated_user(request).id,
+                organization_id=organization_id,
+                verified=serializer.validated_data["verified"],
+                reason=serializer.validated_data["reason"],
+            )
+        except PermissionError:
+            return problem(request, code="forbidden", status_code=403, detail="Forbidden.")
+        except Organization.DoesNotExist:
+            return problem(request, code="not_found", status_code=404, detail="Not found.")
+        return Response(status=204)
 
 
 class InvitationCreateView(AuthenticatedView):

@@ -8,9 +8,9 @@ from django.core.management import call_command
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from contexts.identity.models import Identity, User
+from contexts.identity.models import Identity, StaffAssignment, User
 from contexts.identity.services import create_session
-from contexts.orgs.models import Organization, OrgMembership
+from contexts.orgs.models import Organization, OrgMembership, OrgVerificationDecision
 from contexts.profiles.models import (
     CandidateProfile,
     ProfileVisibility,
@@ -170,22 +170,51 @@ def test_tc_priv_004_link_visibility_rotates_and_revokes_old_link() -> None:
     assert APIClient().get(f"/api/v1/candidates/{second}").status_code == 200
 
 
-def test_tc_priv_005_employers_mode_requires_active_org_membership() -> None:
-    """TC-PRIV-005 [PRIV-003, PRIV-004]: employer access never implies contact access."""
+@pytest.mark.usefixtures("taxonomy")
+def test_tc_priv_005_employers_mode_requires_verified_organization() -> None:
+    """TC-PRIV-005 [ORG-002, PRIV-003, PRIV-004]: verification controls employer access."""
     owner_client, _, visibility = _profile(_user("owner@example.invalid"))
     _put(owner_client, "/api/v1/me/visibility", {"mode": "employers"})
     employer = _user("employer@example.invalid")
-    outsider = _user("outsider@example.invalid")
+    foreign = _user("foreign@example.invalid")
+    staff = _user("staff@example.invalid")
+    StaffAssignment.objects.create(user=staff)
+    staff_client = _client(staff)
     organization = Organization.objects.create(name="Demo employer", is_demo=True)
+    foreign_org = Organization.objects.create(name="Demo unrelated employer", is_demo=True)
+    membership = OrgMembership.objects.create(
+        organization=organization, user_id=employer.id, role=OrgMembership.Role.OWNER
+    )
     OrgMembership.objects.create(
-        organization=organization, user_id=employer.id, role=OrgMembership.Role.MEMBER
+        organization=foreign_org, user_id=foreign.id, role=OrgMembership.Role.MEMBER
     )
     path = f"/api/v1/candidates/{visibility.public_id}"
-    employer_response = cast(_Response, _client(employer).get(path))
+    decision = f"/api/v1/admin/orgs/{organization.id}/verification"
+    employer_client = _client(employer)
+    assert employer_client.get(path).status_code == 404
+    assert employer_client.get(f"{path}/passport").status_code == 404
+    data = {"verified": True, "reason": "documents_checked"}
+    assert _put(employer_client, decision, data).status_code == 403
+    assert not OrgVerificationDecision.objects.exists()
+    assert _put(staff_client, decision, data).status_code == 204
+    assert _put(staff_client, decision, data).status_code == 204
+    assert OrgVerificationDecision.objects.get().actor_user_id == staff.id
+    employer_response = cast(_Response, employer_client.get(path))
     assert employer_response.status_code == 200
+    assert employer_client.get(f"{path}/passport").status_code == 200
     assert "contact_email" not in employer_response.json()
-    assert _client(outsider).get(path).status_code == 404
+    assert _client(foreign).get(path).status_code == 404
     assert APIClient().get(path).status_code == 404
+    membership.active = False
+    membership.save(update_fields=["active"])
+    assert employer_client.get(path).status_code == 404
+    membership.active = True
+    membership.save(update_fields=["active"])
+    assert _put(staff_client, decision, {"verified": False, "reason": "revoked"}).status_code == 204
+    assert employer_client.get(path).status_code == 404
+    assert employer_client.get(f"{path}/passport").status_code == 404
+    assert owner_client.get(path).status_code == 200
+    assert OrgVerificationDecision.objects.count() == 2
 
 
 def test_tc_priv_006_grant_controls_contacts_and_revocation_is_immediate() -> None:

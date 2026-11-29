@@ -2,7 +2,7 @@ import uuid
 
 from django.utils import timezone
 
-from contexts.orgs.selectors import active_organization_ids
+from contexts.orgs.selectors import active_organization_ids, verified_organization_ids
 from contexts.profiles.models import CandidateProfile, ProfileVisibility, VisibilityGrant
 
 
@@ -11,7 +11,11 @@ def _active_grants(
 ) -> list[VisibilityGrant]:
     if viewer_user_id is None:
         return []
-    organization_ids = active_organization_ids(viewer_user_id)
+    organization_ids = (
+        verified_organization_ids(viewer_user_id)
+        if profile.visibility.mode == ProfileVisibility.Mode.EMPLOYERS
+        else active_organization_ids(viewer_user_id)
+    )
     if not organization_ids:
         return []
     grants = profile.visibility_grants.filter(
@@ -24,14 +28,12 @@ def _active_grants(
 def can_view_profile(profile: CandidateProfile, viewer_user_id: uuid.UUID | None) -> bool:
     if viewer_user_id == profile.user_id:
         return True
+    mode = profile.visibility.mode
+    if mode == ProfileVisibility.Mode.EMPLOYERS:
+        return viewer_user_id is not None and bool(verified_organization_ids(viewer_user_id))
     if _active_grants(profile, viewer_user_id):
         return True
-    mode = profile.visibility.mode
-    if mode in (ProfileVisibility.Mode.LINK, ProfileVisibility.Mode.PUBLIC):
-        return True
-    if mode == ProfileVisibility.Mode.EMPLOYERS and viewer_user_id is not None:
-        return bool(active_organization_ids(viewer_user_id))
-    return False
+    return mode in (ProfileVisibility.Mode.LINK, ProfileVisibility.Mode.PUBLIC)
 
 
 def can_view_contacts(profile: CandidateProfile, viewer_user_id: uuid.UUID | None) -> bool:

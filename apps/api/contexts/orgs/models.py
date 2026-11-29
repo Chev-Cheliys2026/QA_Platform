@@ -6,7 +6,16 @@ from django.db import models
 class Organization(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
     name = models.CharField(max_length=160)
+    is_verified = models.BooleanField(default=False)
     is_demo = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class OrgVerificationDecision(models.Model):
+    organization = models.ForeignKey(Organization, on_delete=models.PROTECT)
+    actor_user_id = models.UUIDField()
+    verified = models.BooleanField()
+    reason = models.SlugField(max_length=80)
     created_at = models.DateTimeField(auto_now_add=True)
 
 

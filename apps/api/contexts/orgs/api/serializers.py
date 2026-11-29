@@ -7,6 +7,11 @@ class ApiSerializer(serializers.Serializer[Any]):
     pass
 
 
+class VerificationDecisionSerializer(ApiSerializer):
+    verified = serializers.BooleanField()
+    reason = serializers.SlugField(max_length=80)
+
+
 class InvitationCreateSerializer(ApiSerializer):
     email = serializers.EmailField(max_length=254)
 
