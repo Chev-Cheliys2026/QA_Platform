@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 
 import { apiRequest } from "@/lib/api";
@@ -54,6 +55,7 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
   if (labs.isPending) return <p role="status">{labels.loading}</p>;
   if (labs.isError) return <p role="alert">{labels.error}</p>;
   if (!labs.data?.length) return <p className="empty-state">{labels.empty}</p>;
+  const signInRequired = start.error?.message === "unauthenticated";
   return (
     <section className="lab-control">
       {labs.data.map((lab) => (
@@ -87,7 +89,12 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
         </div>
       )}
       <ReportPanel locale={locale} session={session} />
-      {(start.isError || reset.isError || finish.isError) && <p role="alert">{labels.error}</p>}
+      {signInRequired && <div className="lab-actions">
+        <p role="alert">{labels.signInRequired}</p>
+        <Link href="/login">{labels.signIn}</Link>
+        <Link href="/register">{labels.register}</Link>
+      </div>}
+      {((start.isError && !signInRequired) || reset.isError || finish.isError) && <p role="alert">{labels.error}</p>}
     </section>
   );
 }

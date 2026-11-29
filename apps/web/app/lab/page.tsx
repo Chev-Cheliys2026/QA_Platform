@@ -2,7 +2,7 @@ import { LabPanel } from "@/components/lab-panel";
 import { currentLocale } from "@/components/site-shell";
 import { type MessageKey, translate } from "@/lib/i18n";
 
-const keys = ["loading", "error", "empty", "training", "shopTitle", "version", "start", "starting", "session", "state", "expires", "resets", "open", "reset", "finish", "provisioning", "running", "paused", "finished", "expired", "destroyed", "failed"] as const;
+const keys = ["loading", "error", "empty", "training", "shopTitle", "version", "start", "starting", "session", "state", "expires", "resets", "open", "reset", "finish", "provisioning", "running", "paused", "finished", "expired", "destroyed", "failed", "signInRequired", "signIn", "register"] as const;
 
 export default async function LabPage() {
   const locale = await currentLocale();

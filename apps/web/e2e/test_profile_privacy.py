@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-from playwright.sync_api import BrowserContext, Page, sync_playwright
+from playwright.sync_api import Browser, BrowserContext, Page, sync_playwright
 
 BASE_URL = os.getenv("E2E_BASE_URL", "http://localhost:3000")
 MAILPIT_API_URL = os.getenv("MAILPIT_API_URL", "http://localhost:8025")
@@ -93,6 +93,62 @@ def assert_concealed(context: BrowserContext, profile_id: str, display_name: str
     page.close()
 
 
+def check_home_fallbacks(browser: Browser) -> None:
+    mark("home without WebGL")
+    unavailable = browser.new_context(viewport={"width": 1280, "height": 800})
+    unavailable.add_init_script("""
+        const original = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+            if (type.startsWith("webgl")) return null;
+            return original.call(this, type, ...args);
+        };
+    """)
+    page = unavailable.new_page()
+    assert goto_ready(page, "/") == 200
+    assert page.locator(".home-scene").get_attribute("data-scene") == "static"
+    assert page.locator("main h1").is_visible()
+    assert page.locator(".home-chapter h2").count() == 3
+    page.locator('.home-entry a[href="#defect"]').click()
+    page.locator('input[value="include"]').focus()
+    page.keyboard.press("Space")
+    page.keyboard.press("Tab")
+    assert page.locator(".home-demo button:focus").count() == 1
+    page.keyboard.press("Enter")
+    page.locator('.home-demo-result[data-correct="true"]').wait_for()
+    assert page.locator(".home-demo-result").inner_text()
+    page.locator(".home-intro a.home-primary").click()
+    page.wait_for_url("**/lab")
+    page.get_by_test_id("lab-start").click()
+    page.locator('.lab-actions a[href="/register"]').wait_for()
+    unavailable.close()
+
+    mark("home with reduced motion")
+    reduced = browser.new_context(
+        reduced_motion="reduce", viewport={"width": 1280, "height": 800}
+    )
+    page = reduced.new_page()
+    assert goto_ready(page, "/") == 200
+    assert page.locator(".home-scene").get_attribute("data-scene") == "static"
+    assert page.locator(".home-scene").evaluate("node => getComputedStyle(node).position") == "absolute"
+    assert page.locator(".home-intro a.home-primary").is_visible()
+    page.set_viewport_size({"width": 320, "height": 720})
+    assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+    reduced.close()
+
+
+def check_animated_home(browser: Browser) -> None:
+    mark("home with WebGL")
+    context = browser.new_context(
+        reduced_motion="no-preference", viewport={"width": 1280, "height": 800}
+    )
+    page = context.new_page()
+    assert goto_ready(page, "/") == 200
+    page.locator('.home-scene[data-scene="webgl"]').wait_for()
+    page.locator('.home-act-links a[href="#proof"]').click()
+    page.locator('.home-scene[data-phase="2"]').wait_for()
+    context.close()
+
+
 def run() -> None:
     mark("service readiness")
     wait_for_http(BASE_URL)
@@ -101,7 +157,11 @@ def run() -> None:
     email = f"privacy-{uuid.uuid4().hex[:12]}@example.invalid"
     display_name = "Privacy Demo Candidate"
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
+        browser = playwright.chromium.launch(
+            headless=True, args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
+        )
+        check_animated_home(browser)
+        check_home_fallbacks(browser)
         owner = browser.new_context()
         page = owner.new_page()
         console_errors: list[str] = []
