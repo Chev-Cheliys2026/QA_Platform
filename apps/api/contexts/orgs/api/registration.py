@@ -16,6 +16,7 @@ from rest_framework.response import Response
 from contexts.audit.services import record
 from contexts.identity.api.views import AuthenticatedView
 from contexts.identity.authentication import authenticated_user
+from contexts.orgs.document_scan import scan_document
 from contexts.orgs.models import Organization, OrganizationDocument, OrgVerificationDecision
 from contexts.orgs.registration import (
     MAX_DOCUMENT_BYTES,
@@ -49,6 +50,7 @@ class OrganizationDocumentSerializer(serializers.Serializer[Any]):
     name = serializers.CharField()
     size = serializers.IntegerField()
     uploaded_at = serializers.DateTimeField()
+    scan_status = serializers.ChoiceField(choices=OrganizationDocument.ScanStatus.values)
 
 
 class OrganizationRegistrationSerializer(RegistrationInput):
@@ -148,7 +150,8 @@ class OrganizationDocumentUploadView(AuthenticatedView):
         document = add_document(
             actor, organization_id, name or "document", file.read(MAX_DOCUMENT_BYTES + 1)
         )
-        return privacy_headers(Response(OrganizationDocumentSerializer(document).data, status=201))
+        scanned = scan_document(document.pk)
+        return privacy_headers(Response(OrganizationDocumentSerializer(scanned).data, status=201))
 
 
 class OrganizationDocumentView(AuthenticatedView):
@@ -159,7 +162,10 @@ class OrganizationDocumentView(AuthenticatedView):
         actor = authenticated_user(request).id
         organizations = registrations(actor) | reviewed_registrations(actor)
         document = get_object_or_404(
-            OrganizationDocument.objects.filter(organization_id__in=organizations.values("id")),
+            OrganizationDocument.objects.filter(
+                organization_id__in=organizations.values("id"),
+                scan_status=OrganizationDocument.ScanStatus.CLEAN,
+            ),
             pk=document_id,
             organization_id=organization_id,
         )

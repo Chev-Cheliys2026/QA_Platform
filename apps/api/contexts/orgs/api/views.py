@@ -16,7 +16,7 @@ from contexts.orgs.api.serializers import (
     OrganizationVerificationSerializer,
     VerificationDecisionSerializer,
 )
-from contexts.orgs.models import Organization, OrgVerificationDecision
+from contexts.orgs.models import Organization, OrganizationDocument, OrgVerificationDecision
 from contexts.orgs.services import (
     IdempotencyMismatchError,
     InvalidInvitationError,
@@ -73,7 +73,11 @@ class OrganizationVerificationView(AuthenticatedView):
                     "industry": organization.industry,
                     "size": organization.size,
                     "documents": (
-                        organization.documents.defer("content").order_by("uploaded_at", "id")
+                        organization.documents.filter(
+                            scan_status=OrganizationDocument.ScanStatus.CLEAN
+                        )
+                        .defer("content")
+                        .order_by("uploaded_at", "id")
                         if organization.registration != Organization.Registration.DRAFT
                         else []
                     ),

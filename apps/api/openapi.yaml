@@ -3372,9 +3372,12 @@ components:
         uploaded_at:
           type: string
           format: date-time
+        scan_status:
+          $ref: '#/components/schemas/ScanStatusEnum'
       required:
       - id
       - name
+      - scan_status
       - size
       - uploaded_at
     OrganizationRegistration:
@@ -4054,6 +4057,16 @@ components:
       - code
       - is_published
       - weights
+    ScanStatusEnum:
+      enum:
+      - pending
+      - clean
+      - rejected
+      type: string
+      description: |-
+        * `pending` - pending
+        * `clean` - clean
+        * `rejected` - rejected
     Score:
       type: object
       properties:

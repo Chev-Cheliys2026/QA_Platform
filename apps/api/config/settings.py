@@ -171,3 +171,6 @@ LOGGING = {
     "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "json"}},
     "root": {"handlers": ["console"], "level": "INFO"},
 }
+
+ORG_DOCUMENT_CLAMD_HOST = os.getenv("ORG_DOCUMENT_CLAMD_HOST", "")
+ORG_DOCUMENT_CLAMD_PORT = int(os.getenv("ORG_DOCUMENT_CLAMD_PORT", "3310"))

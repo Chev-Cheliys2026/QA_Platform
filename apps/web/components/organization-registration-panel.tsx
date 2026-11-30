@@ -7,7 +7,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { apiRequest } from "@/lib/api";
 import { translate, type Locale, type MessageKey } from "@/lib/i18n";
 
-type Document = { id: string; name: string; size: number };
+type Document = { id: string; name: string; size: number; scan_status: "pending" | "clean" | "rejected" };
 type Registration = {
   id: string; registration: string; is_verified: boolean; documents: Document[]; last_decision_reason: string | null;
   name: string; brand: string; website: string; city: string; industry: string; size: string;
@@ -94,7 +94,9 @@ function CompanyCard({ company, t }: { company: Registration; t: Labels }) {
       {company.documents.length === 0 && <p>{t("noDocuments")}</p>}
       <ul>{company.documents.map((item) => (
         <li key={item.id}>
-          <a href={`/api/v1${documents}/${item.id}`} download>{item.name}</a>{" "}
+          {item.scan_status === "clean"
+            ? <a href={`/api/v1${documents}/${item.id}`} download>{item.name}</a>
+            : <span>{item.name} · {t(item.scan_status === "rejected" ? "scanRejected" : "scanPending")}</span>}{" "}
           {editable && <button type="button" disabled={mutation.isPending} onClick={() => mutation.mutate({
             path: `${documents}/${item.id}`, init: { method: "DELETE" },
           })}>{t("remove")}</button>}
@@ -106,7 +108,7 @@ function CompanyCard({ company, t }: { company: Registration; t: Labels }) {
           <button type="submit" disabled={mutation.isPending}>{t("upload")}</button>
         </form>
         <p>{t("fileHint")}</p>
-        <button type="button" disabled={mutation.isPending || !company.documents.length} onClick={() => mutation.mutate({
+        <button type="button" disabled={mutation.isPending || !company.documents.length || company.documents.some((item) => item.scan_status !== "clean")} onClick={() => mutation.mutate({
           path: `/me/organizations/${company.id}/submit`, init: { method: "POST" },
         })}>{t("submit")}</button>
       </>}

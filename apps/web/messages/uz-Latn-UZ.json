@@ -400,6 +400,8 @@
   "registration.cancel": "Bekor qilish",
   "registration.edit": "Kompaniyani tahrirlash",
   "registration.documents": "Ro‘yxatdan o‘tish hujjatlari",
+  "registration.scanPending": "Tekshiruv kutilmoqda. Qayta urinish uchun faylni yana yuklang.",
+  "registration.scanRejected": "Fayl antivirus tomonidan rad etildi.",
   "registration.noDocuments": "Hali hujjatlar yo‘q.",
   "registration.file": "Hujjatni tanlang",
   "registration.upload": "Hujjatni yuklash",

@@ -3,6 +3,8 @@ from typing import Any
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.test import override_settings
 from rest_framework.test import APIClient
 
 from contexts.identity.models import StaffAssignment
@@ -13,7 +15,12 @@ from tests.test_profiles_s2 import _profile, _put
 pytestmark = pytest.mark.django_db(transaction=True)
 
 
-def test_company_registration_documents_and_publication_gate() -> None:
+def test_company_registration_documents_and_publication_gate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    status = OrganizationDocument.ScanStatus
+    verdict = status.PENDING
+    monkeypatch.setattr("contexts.orgs.document_scan.scan_content", lambda _: verdict)
     actor, foreign_actor, staff = map(
         _user,
         ("reg-owner@example.invalid", "reg-foreign@example.invalid", "reg-staff@example.invalid"),
@@ -64,9 +71,24 @@ def test_company_registration_documents_and_publication_gate() -> None:
     response = upload(contents)
     assert response.status_code == 201
     document_id = response.json()["id"]
-    assert upload(contents).json()["id"] == document_id
-    assert OrganizationDocument.objects.count() == 1
     document = f"{files}/{document_id}"
+    assert response.json()["scan_status"] == "pending"
+    assert owner.get(document).status_code == 404
+    assert moderator.get(document).status_code == 404
+    assert _post(owner, submit).status_code == 400
+    verdict = status.REJECTED
+    rejected_file = upload(b"%PDF-1.7\nblocked document").json()
+    assert rejected_file["scan_status"] == "rejected"
+    rejected_url = f"{files}/{rejected_file['id']}"
+    assert owner.get(rejected_url).status_code == 404
+    verdict = status.CLEAN
+    assert upload(contents).json()["id"] == document_id
+    assert _post(owner, submit).status_code == 400
+    assert (
+        owner.delete(rejected_url, HTTP_X_CSRFTOKEN=owner.cookies["csrftoken"].value).status_code
+        == 204
+    )
+    assert OrganizationDocument.objects.count() == 1
     assert foreign.get(document).status_code == 404
     assert moderator.get(document).status_code == 404
     assert moderator.get(decision).json()["documents"] == []
@@ -77,6 +99,12 @@ def test_company_registration_documents_and_publication_gate() -> None:
     assert downloaded["X-Content-Type-Options"] == "nosniff"
     assert _post(foreign, submit).status_code == 404
     assert _post(owner, submit).status_code == 204
+    OrganizationDocument.objects.filter(pk=document_id).update(scan_status=status.PENDING)
+    assert moderator.get(document).status_code == 404
+    assert moderator.get(decision).json()["documents"] == []
+    assert _put(moderator, decision, payload_verified).status_code == 409
+    with override_settings(ORG_DOCUMENT_CLAMD_HOST="scanner.invalid"):
+        call_command("scan_org_documents")
     assert moderator.get(document).status_code == 200
     assert moderator.get(decision).json()["documents"][0]["id"] == document_id
     assert foreign.get(document).status_code == 404
