@@ -7,6 +7,7 @@ import urllib.error
 import urllib.request
 import uuid
 
+from accessibility import assert_accessible, assert_expanded_copy_fits
 from playwright.sync_api import Browser, BrowserContext, Page, sync_playwright
 
 BASE_URL = os.getenv("E2E_BASE_URL", "http://localhost:3000")
@@ -133,8 +134,14 @@ def check_home_fallbacks(browser: Browser) -> None:
     assert page.locator(".home-scene").get_attribute("data-scene") == "static"
     assert page.locator(".home-scene").evaluate("node => getComputedStyle(node).position") == "absolute"
     assert page.locator(".home-intro a.home-primary").is_visible()
-    page.set_viewport_size({"width": 320, "height": 720})
-    assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+    assert_accessible(page)
+    assert_expanded_copy_fits(page)
+    for locale in ("ru-UZ", "en"):
+        mark(f"home long copy in {locale}")
+        reduced.add_cookies([{"name": "qa_uz_locale", "value": locale, "url": BASE_URL}])
+        assert goto_ready(page, "/") == 200
+        assert page.locator("html").get_attribute("lang") == locale
+        assert_expanded_copy_fits(page)
     reduced.close()
 
 
@@ -190,13 +197,31 @@ def run() -> None:
         page.locator('form.auth-form button[type="submit"]').click()
         page.locator('form.auth-form [role="status"]').wait_for()
 
+        mark("notification preferences retry")
+        endpoint = "**/api/v1/me/notification-preferences"
+        page.route(
+            endpoint,
+            lambda route: route.fulfill(status=429, json={"code": "rate_limited"}),
+            times=1,
+        )
+        goto_ready(page, "/account/notifications")
+        preferences_error = page.locator("main [role=alert]")
+        preferences_error.wait_for()
+        assert preferences_error.inner_text()
+        page.locator("main .notification-preferences button").press("Enter")
+        page.locator('input[name="contact_requests"]').wait_for()
+
         mark("notification preferences")
         goto_ready(page, "/account/notifications")
         preference = page.locator('input[name="contact_requests"]')
         preference.wait_for()
         assert preference.is_checked()
-        preference.uncheck()
-        page.locator('form.auth-form button[type="submit"]').click()
+        assert_accessible(page)
+        assert_expanded_copy_fits(page)
+        preference.press("Space")
+        assert not preference.is_checked()
+        page.keyboard.press("Tab")
+        page.keyboard.press("Enter")
         page.locator('form.auth-form [role="status"]').wait_for()
         goto_ready(page, "/account/notifications")
         preference.wait_for()

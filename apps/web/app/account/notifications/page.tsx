@@ -17,6 +17,11 @@ export default async function NotificationPreferencesPage() {
           error: translate(locale, "account.error"),
           success: translate(locale, "account.success"),
           save: translate(locale, "profile.save"),
+          retry: translate(locale, "assessment.retry"),
+          signIn: translate(locale, "nav.login"),
+          signInRequired: translate(locale, "notifications.signInRequired"),
+          denied: translate(locale, "jobs.denied"),
+          rateLimited: translate(locale, "notifications.rateLimited"),
         }}
       />
     </main>
