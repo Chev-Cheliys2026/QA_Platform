@@ -146,10 +146,11 @@ def process_outbox_event(event_id: uuid.UUID, sender: EmailSender | None = None)
         deliver_notices(event, transport)
     else:
         action = get_action_email(event.aggregate_id)
-        route = "verify-email" if action.purpose == "verify_email" else "reset-password"
-        link = f"{settings.AUTH_BASE_URL}/{route}#token={action.raw_token}"
-        email = render_auth_email(kind=event.kind, locale=action.locale, link=link)
-        transport.send(recipient=action.recipient, email=email)
+        if action is not None:
+            route = "verify-email" if action.purpose == "verify_email" else "reset-password"
+            link = f"{settings.AUTH_BASE_URL}/{route}#token={action.raw_token}"
+            email = render_auth_email(kind=event.kind, locale=action.locale, link=link)
+            transport.send(recipient=action.recipient, email=email)
     event.processed_at = timezone.now()
     event.attempts += 1
     event.save(update_fields=["processed_at", "attempts"])

@@ -42,6 +42,7 @@ from contexts.identity.security import (
     verify_password,
     verify_totp,
 )
+from contexts.identity.selectors import lock_active_user
 from contexts.notifications.services import enqueue_auth_email
 
 GENERIC_AUTH_FAILURE = "Authentication failed"
@@ -246,7 +247,7 @@ def request_password_reset(*, email: str, client_ip: str) -> None:
         .filter(email_normalized=normalized, verified_at__isnull=False)
         .first()
     )
-    if identity is None:
+    if identity is None or not lock_active_user(identity.user_id):
         return
     token, _ = _create_action_token(
         user=identity.user,
@@ -323,3 +324,18 @@ def request_data_deletion(user: User) -> tuple[DataDeletionRequest, bool]:
     if created:
         AccountEvent.objects.create(user=user, kind="data_deletion_requested")
     return request, created
+
+
+@transaction.atomic
+def close_requested_account(request_id: uuid.UUID) -> tuple[User, bool]:
+    deletion = DataDeletionRequest.objects.select_for_update().get(pk=request_id)
+    user = User.objects.select_for_update().get(pk=deletion.user_id)
+    if deletion.access_closed_at is not None:
+        return user, False
+    user.is_active = False
+    user.save(update_fields=["is_active", "updated_at"])
+    revoke_all_sessions(user)
+    ActionToken.objects.filter(user=user, revoked_at__isnull=True).update(revoked_at=_now())
+    deletion.access_closed_at = _now()
+    deletion.save(update_fields=["access_closed_at"])
+    return user, True

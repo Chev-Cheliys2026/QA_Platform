@@ -5,6 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
+from contexts.identity.selectors import is_verified_user, lock_active_user
 from contexts.jobs.access import company_applications, lock_application_management
 from contexts.jobs.applications import ApplicationConflict
 from contexts.jobs.models import Application, ContactRequest
@@ -28,6 +29,7 @@ def request_contact(actor: uuid.UUID, application_id: uuid.UUID) -> None:
     )
     if (
         application is None
+        or not is_verified_user(application.candidate_id)
         or application.candidate_id == actor
         or application.status == Application.Status.WITHDRAWN
     ):
@@ -68,6 +70,8 @@ def revoke_application_contact(application: Application) -> None:
 
 @transaction.atomic
 def decide_contact(actor: uuid.UUID, application_id: uuid.UUID, decision: str) -> None:
+    if not lock_active_user(actor):
+        raise NotFound()
     application = (
         Application.objects.filter(pk=application_id, candidate_id=actor)
         .select_related("job")
@@ -102,3 +106,13 @@ def decide_contact(actor: uuid.UUID, application_id: uuid.UUID, decision: str) -
     request.decision = decision
     request.decided_at = timezone.now()
     request.save(update_fields=["decision", "decided_at", "grant_id"])
+
+
+@transaction.atomic
+def clear_closed_candidate_projections(user_id: uuid.UUID) -> None:
+    applications = (
+        Application.objects.select_for_update().filter(candidate_id=user_id).order_by("pk")
+    )
+    for application in applications:
+        revoke_application_contact(application)
+    applications.update(profile_snapshot={}, evidence_snapshot=[], cover_letter="")
