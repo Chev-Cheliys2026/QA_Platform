@@ -112,9 +112,15 @@ def _deliver_latest() -> str:
     message_id = messages[0]["ID"]
     message = _mailpit("GET", f"/api/v1/message/{message_id}")
     text = message["Text"]
+    html = message["HTML"]
     assert isinstance(text, str)
+    assert isinstance(html, str) and '<html lang="uz-Latn-UZ">' in html
     match = re.search(r"#token=([^\s]+)", text)
     assert match is not None
+    link = next(line for line in text.splitlines() if "#token=" in line)
+    assert f'href="{link}"' in html
+    domain_path = "verify-email" if event.kind == "auth.verify_email" else "reset-password"
+    assert f"/{domain_path}#token=" in link
     return match.group(1)
 
 
