@@ -98,3 +98,9 @@ class AccountEvent(models.Model):
     user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="account_events")
     kind = models.CharField(max_length=64)
     occurred_at = models.DateTimeField(auto_now_add=True)
+
+
+class DataDeletionRequest(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
+    user = models.OneToOneField(User, on_delete=models.PROTECT)
+    requested_at = models.DateTimeField(auto_now_add=True)

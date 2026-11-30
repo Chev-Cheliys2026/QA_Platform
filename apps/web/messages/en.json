@@ -487,5 +487,9 @@
   "notifications.contact": "Contact details requests",
   "dataExport.download": "Download my data",
   "dataExport.pending": "Preparing the file…",
-  "dataExport.error": "The file couldn’t be downloaded. Try again."
+  "dataExport.error": "The file couldn’t be downloaded. Try again.",
+  "dataDeletion.title": "Data deletion",
+  "dataDeletion.request": "Send request",
+  "dataDeletion.confirm": "I want to request deletion of my data.",
+  "dataDeletion.received": "Request received. Your data is still available in your account."
 }

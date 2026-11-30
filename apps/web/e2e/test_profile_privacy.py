@@ -272,6 +272,24 @@ def run() -> None:
         assert unavailable.evaluate("document.documentElement.scrollWidth === innerWidth")
         unavailable.close()
 
+        mark("data deletion request")
+        goto_ready(page, "/account/profile")
+        deletion = page.locator("section[aria-labelledby=data-deletion-title]")
+        send = deletion.locator('button[type="submit"]')
+        send.wait_for()
+        assert send.is_disabled()
+        deletion.locator('input[name="confirm-data-deletion"]').press("Space")
+        with page.expect_response(
+            lambda response: response.request.method == "POST"
+            and response.url.endswith("/api/v1/me/data-deletion")
+        ) as deletion_response:
+            send.press("Enter")
+        assert deletion_response.value.status == 201
+        send.wait_for(state="detached")
+        goto_ready(page, "/account/profile")
+        deletion.locator('[role="status"]').wait_for()
+        assert send.count() == 0
+
         mark("passport categories")
         goto_ready(page, "/passport")
         page.locator('.claim-form button[type="submit"]').click()

@@ -19,6 +19,7 @@ from contexts.identity.models import (
     ActionToken,
     AuthThrottleBucket,
     Credential,
+    DataDeletionRequest,
     Identity,
     Session,
     StaffAssignment,
@@ -314,3 +315,11 @@ def confirm_totp_enrollment(user: User, code: str) -> None:
     credential.confirmed_at = _now()
     credential.save(update_fields=["confirmed_at"])
     AccountEvent.objects.create(user=user, kind="two_factor.enabled")
+
+
+@transaction.atomic
+def request_data_deletion(user: User) -> tuple[DataDeletionRequest, bool]:
+    request, created = DataDeletionRequest.objects.get_or_create(user=user)
+    if created:
+        AccountEvent.objects.create(user=user, kind="data_deletion_requested")
+    return request, created

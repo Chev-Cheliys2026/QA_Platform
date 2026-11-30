@@ -71,9 +71,12 @@ def verified_email_and_locale(user_id: uuid.UUID) -> tuple[str, str] | None:
 
 
 def export_data(user_id: uuid.UUID) -> dict[str, object]:
-    from contexts.identity.models import User
+    from contexts.identity.models import DataDeletionRequest
 
     return {
+        "deletion_request": DataDeletionRequest.objects.filter(user_id=user_id)
+        .values("requested_at")
+        .first(),
         "account": list(
             User.objects.filter(id=user_id)
             .order_by("pk")

@@ -1213,6 +1213,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConsentReceipt'
           description: ''
+  /api/v1/me/data-deletion:
+    get:
+      operationId: me_data_deletion_retrieve
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataDeletionStatus'
+          description: ''
+    post:
+      operationId: me_data_deletion_create
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataDeletionStatus'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataDeletionStatus'
+          description: ''
   /api/v1/me/data-export:
     get:
       operationId: me_data_export_retrieve
@@ -2539,6 +2572,27 @@ components:
       - rubric
       - state
       - version
+    DataDeletionStatus:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/DataDeletionStatusStatusEnum'
+        requested_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - requested_at
+      - status
+    DataDeletionStatusStatusEnum:
+      enum:
+      - none
+      - pending
+      type: string
+      description: |-
+        * `none` - none
+        * `pending` - pending
     DecisionEnum:
       enum:
       - approved
