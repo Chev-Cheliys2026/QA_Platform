@@ -67,6 +67,8 @@ jobs:
       - run: mypy .
       - run: lint-imports
       - run: python manage.py migrate --noinput
+      - name: Verify PostgreSQL audit role permissions
+        run: psql "$DATABASE_URL" -f ../../infra/postgres/test_audit_permissions.sql
       - run: python manage.py makemigrations --check --dry-run
       - run: pytest
       - name: Verify OpenAPI contract
