@@ -1,0 +1,24 @@
+[Unit]
+Description=QA Uz encrypted PostgreSQL backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=qa-uz-backup
+Group=qa-uz-backup
+UMask=0077
+StateDirectory=qa-uz-backup
+StateDirectoryMode=0700
+Environment=BACKUP_DIRECTORY=/var/lib/qa-uz-backup/archives
+Environment=GNUPGHOME=/var/lib/qa-uz-backup/gnupg
+Environment=PGPASSFILE=%d/pgpass
+Environment=PGCONNECT_TIMEOUT=10
+EnvironmentFile=/etc/qa-uz/backup.env
+LoadCredential=pgpass:/etc/qa-uz/backup.pgpass
+ExecStart=/usr/bin/bash /opt/qa-uz/infra/postgres/backup_daily.sh
+TimeoutStartSec=1h
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
