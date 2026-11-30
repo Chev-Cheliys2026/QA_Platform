@@ -1,0 +1,9 @@
+[Unit]
+Description=Retry QA Uz offsite backup publication and check freshness hourly
+
+[Timer]
+OnCalendar=*-*-* *:15:00 Asia/Tashkent
+Persistent=true
+
+[Install]
+WantedBy=timers.target

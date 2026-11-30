@@ -1,0 +1,20 @@
+[Unit]
+Description=Publish encrypted QA Uz backups and check their age
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=qa-uz-backup
+Group=qa-uz-backup
+UMask=0077
+Environment=BACKUP_DIRECTORY=/var/lib/qa-uz-backup/archives
+Environment=RCLONE_CONFIG=%d/rclone.conf
+EnvironmentFile=/etc/qa-uz/backup-offsite.env
+LoadCredential=rclone.conf:/etc/qa-uz/backup-rclone.conf
+ExecStart=/usr/bin/bash /opt/qa-uz/infra/postgres/backup_offsite.sh sync
+TimeoutStartSec=45min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
