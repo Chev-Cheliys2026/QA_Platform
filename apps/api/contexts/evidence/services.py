@@ -11,7 +11,7 @@ from django.utils import timezone
 from contexts.audit.services import record
 from contexts.evidence.models import Evidence, EvidenceRevocation, EvidenceVisibility
 from contexts.evidence.policies import owns_evidence
-from contexts.identity.selectors import is_active_staff
+from contexts.identity.selectors import is_active_staff, lock_active_user
 from contexts.notifications.services import enqueue_event
 
 
@@ -111,9 +111,19 @@ def revoke(actor: uuid.UUID, evidence_id: uuid.UUID, reason: str) -> None:
 
 @transaction.atomic
 def set_visibility(actor: uuid.UUID, evidence_id: uuid.UUID, published: bool) -> None:
+    if not lock_active_user(actor):
+        raise Evidence.DoesNotExist
     evidence = Evidence.objects.select_for_update().get(pk=evidence_id, subject_id=actor)
     if not owns_evidence(evidence, actor):
         raise Evidence.DoesNotExist
     latest = evidence.visibility_events.order_by("-pk").first()
     if (latest.published if latest else False) != published:
         EvidenceVisibility.objects.create(evidence=evidence, published=published)
+
+
+@transaction.atomic
+def unpublish_closed_account_evidence(user_id: uuid.UUID) -> None:
+    for evidence in Evidence.objects.select_for_update().filter(subject_id=user_id).order_by("pk"):
+        latest = evidence.visibility_events.order_by("-pk").first()
+        if latest and latest.published:
+            EvidenceVisibility.objects.create(evidence=evidence, published=False)

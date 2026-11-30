@@ -12,7 +12,9 @@ from typing import Protocol
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from rest_framework.exceptions import PermissionDenied
 
+from contexts.identity.selectors import lock_active_user
 from contexts.labs.models import (
     LabCleanupRequest,
     LabDefect,
@@ -118,6 +120,8 @@ def _params_for(defect: LabDefect, rng: random.Random) -> dict[str, object]:
 def create_session(
     *, user_id: uuid.UUID, template_id: uuid.UUID, idempotency_key: uuid.UUID
 ) -> tuple[LabSession, str]:
+    if not lock_active_user(user_id):
+        raise PermissionDenied()
     request_hash = hashlib.sha256(f"{user_id}:{template_id}".encode()).hexdigest()
     existing = LabSession.objects.filter(idempotency_key=idempotency_key).first()
     if existing is not None:
@@ -406,3 +410,15 @@ def get_owned_report_build(session_id: uuid.UUID, actor: uuid.UUID) -> str | Non
         .first()
     )
     return f"{session.template_version.build}-{session.seed}" if session else None
+
+
+@transaction.atomic
+def close_account_lab_sessions(user_id: uuid.UUID) -> None:
+    active = (LabSession.State.PROVISIONING, LabSession.State.RUNNING, LabSession.State.PAUSED)
+    sessions = LabSession.objects.select_for_update().filter(user_id=user_id, state__in=active)
+    now = timezone.now()
+    for session in sessions.order_by("pk"):
+        session.state = LabSession.State.FINISHED
+        session.finished_at = now
+        session.save(update_fields=["state", "finished_at", "updated_at"])
+        _request_cleanup(session, now)

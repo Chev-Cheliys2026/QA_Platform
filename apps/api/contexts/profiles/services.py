@@ -5,7 +5,9 @@ from datetime import datetime
 
 from django.db import transaction
 from django.utils import timezone
+from rest_framework.exceptions import PermissionDenied
 
+from contexts.identity.selectors import lock_active_user
 from contexts.orgs.selectors import organization_exists
 from contexts.profiles.models import (
     CandidateProfile,
@@ -40,6 +42,8 @@ def update_profile(
     hours_per_week: int | None,
     open_to_offers: bool,
 ) -> CandidateProfile:
+    if not lock_active_user(user_id):
+        raise PermissionDenied()
     if goal and goal not in CandidateProfile.Goal.values:
         raise ValueError("Unsupported goal")
     if len(work_formats) != len(set(work_formats)) or any(
@@ -64,6 +68,8 @@ def update_profile(
 
 @transaction.atomic
 def set_visibility(*, user_id: uuid.UUID, mode: str) -> ProfileVisibility:
+    if not lock_active_user(user_id):
+        raise PermissionDenied()
     if mode not in ProfileVisibility.Mode.values:
         raise ValueError("Unsupported visibility")
     profile = ensure_profile(user_id)
@@ -84,6 +90,8 @@ def create_grant(
     contact_access: bool,
     expires_at: datetime,
 ) -> VisibilityGrant:
+    if not lock_active_user(user_id):
+        raise PermissionDenied()
     if not organization_exists(organization_id):
         raise ValueError("Unknown organization")
     if expires_at <= timezone.now():
@@ -111,4 +119,29 @@ def revoke_grant(
         grant=grant,
         revoked_by_user_id=user_id,
         reason=clean_profile_text(reason),
+    )
+
+
+@transaction.atomic
+def clear_closed_profile(user_id: uuid.UUID) -> None:
+    profile = CandidateProfile.objects.select_for_update().filter(user_id=user_id).first()
+    if profile is None:
+        return
+    ProfileVisibility.objects.filter(profile=profile).update(
+        mode=ProfileVisibility.Mode.PRIVATE, public_id=uuid.uuid7(), updated_at=timezone.now()
+    )
+    grants = VisibilityGrant.objects.select_for_update().filter(profile=profile).order_by("pk")
+    for grant in grants:
+        VisibilityGrantRevocation.objects.get_or_create(
+            grant=grant, defaults={"revoked_by_user_id": user_id, "reason": "account_closed"}
+        )
+    CandidateProfile.objects.filter(pk=profile.pk).update(
+        display_name="",
+        city="",
+        goal="",
+        experience_years=None,
+        work_formats=[],
+        hours_per_week=None,
+        open_to_offers=False,
+        updated_at=timezone.now(),
     )

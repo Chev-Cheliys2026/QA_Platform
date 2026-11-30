@@ -22,8 +22,10 @@ def get_user_email_and_locale(user_id: uuid.UUID) -> tuple[str, str]:
     return identity.email_normalized, identity.user.locale
 
 
-def get_action_email(token_id: uuid.UUID) -> ActionEmail:
+def get_action_email(token_id: uuid.UUID) -> ActionEmail | None:
     token = ActionToken.objects.select_related("user__identity").get(id=token_id)
+    if not token.user.is_active:
+        return None
     raw, digest = create_link_token(token.id, token.purpose)
     if digest != token.token_digest:
         raise ValueError("Token digest mismatch")
@@ -90,3 +92,11 @@ def export_data(user_id: uuid.UUID) -> dict[str, object]:
             )
         ),
     }
+
+
+def deletion_request_owner(request_id: uuid.UUID) -> uuid.UUID | None:
+    from contexts.identity.models import DataDeletionRequest
+
+    return (
+        DataDeletionRequest.objects.filter(pk=request_id).values_list("user_id", flat=True).first()
+    )

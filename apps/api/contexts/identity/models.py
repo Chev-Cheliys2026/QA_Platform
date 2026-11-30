@@ -104,3 +104,4 @@ class DataDeletionRequest(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
     user = models.OneToOneField(User, on_delete=models.PROTECT)
     requested_at = models.DateTimeField(auto_now_add=True)
+    access_closed_at = models.DateTimeField(null=True)
