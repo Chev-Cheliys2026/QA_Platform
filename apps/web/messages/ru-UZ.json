@@ -400,6 +400,8 @@
   "registration.cancel": "Отмена",
   "registration.edit": "Редактировать компанию",
   "registration.documents": "Регистрационные документы",
+  "registration.scanPending": "Ожидает проверки. Чтобы повторить, загрузите файл ещё раз.",
+  "registration.scanRejected": "Файл отклонён антивирусом.",
   "registration.noDocuments": "Документов пока нет.",
   "registration.file": "Выберите документ",
   "registration.upload": "Загрузить документ",

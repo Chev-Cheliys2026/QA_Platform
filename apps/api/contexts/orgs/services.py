@@ -12,7 +12,7 @@ from contexts.identity.security import create_link_token, normalize_email
 from contexts.identity.selectors import is_active_staff
 from contexts.orgs.models import Organization, OrgInvitation, OrgMembership, OrgVerificationDecision
 from contexts.orgs.policies import can_invite
-from contexts.orgs.registration import RegistrationConflict
+from contexts.orgs.registration import RegistrationConflict, has_reviewable_documents
 
 
 @transaction.atomic
@@ -33,6 +33,8 @@ def set_organization_verification(
         if organization.registration != registration.PENDING and not (
             not verified and organization.registration == registration.APPROVED
         ):
+            raise RegistrationConflict()
+        if verified and not has_reviewable_documents(organization):
             raise RegistrationConflict()
         organization.registration = target
     organization.is_verified = verified

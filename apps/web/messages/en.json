@@ -400,6 +400,8 @@
   "registration.cancel": "Cancel",
   "registration.edit": "Edit company",
   "registration.documents": "Registration documents",
+  "registration.scanPending": "Scan pending. Re-upload to retry.",
+  "registration.scanRejected": "Rejected by the file scanner.",
   "registration.noDocuments": "No documents yet.",
   "registration.file": "Select document",
   "registration.upload": "Upload document",

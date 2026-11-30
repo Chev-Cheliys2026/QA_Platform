@@ -90,6 +90,14 @@ def add_document(
     )
 
 
+def has_reviewable_documents(organization: Organization) -> bool:
+    documents = organization.documents.all()
+    return (
+        documents.exists()
+        and not documents.exclude(scan_status=OrganizationDocument.ScanStatus.CLEAN).exists()
+    )
+
+
 @transaction.atomic
 def submit_registration(actor: uuid.UUID, organization_id: uuid.UUID) -> None:
     organization = _owner_registration(actor, organization_id)
@@ -97,8 +105,8 @@ def submit_registration(actor: uuid.UUID, organization_id: uuid.UUID) -> None:
         return
     if organization.registration not in (Registration.DRAFT, Registration.REJECTED):
         raise RegistrationConflict()
-    if not organization.documents.exists():
-        raise ValidationError({"file": "Upload a registration document first."})
+    if not has_reviewable_documents(organization):
+        raise ValidationError({"file": "All registration documents must pass scanning."})
     organization.registration = Registration.PENDING
     organization.save(update_fields=["registration"])
 

@@ -37,6 +37,14 @@ class Organization(models.Model):
 
 
 class OrganizationDocument(models.Model):
+    class ScanStatus(models.TextChoices):
+        PENDING = "pending", "Pending"
+        CLEAN = "clean", "Clean"
+        REJECTED = "rejected", "Rejected"
+
+    scan_status = models.CharField(
+        max_length=8, choices=ScanStatus.choices, default=ScanStatus.PENDING
+    )
     id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
     organization = models.ForeignKey(
         Organization, on_delete=models.PROTECT, related_name="documents"

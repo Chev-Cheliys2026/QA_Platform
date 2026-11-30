@@ -86,6 +86,8 @@ services:
     environment:
       <<: *api-environment
       DATABASE_CONN_MAX_AGE: 0
+      ORG_DOCUMENT_CLAMD_HOST: ${ORG_DOCUMENT_CLAMD_HOST:-}
+      ORG_DOCUMENT_CLAMD_PORT: ${ORG_DOCUMENT_CLAMD_PORT:-3310}
     command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py loaddata fixtures/demo/legal_documents.json fixtures/demo/taxonomy_s2.json && python manage.py seed_shop_lab && python manage.py runserver 0.0.0.0:8000"]
     ports:
       - "8000:8000"
