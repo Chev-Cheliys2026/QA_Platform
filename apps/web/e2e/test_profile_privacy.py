@@ -198,18 +198,20 @@ def run() -> None:
         page.locator('form.auth-form [role="status"]').wait_for()
 
         mark("notification preferences retry")
+        retry_page = owner.new_page()
         endpoint = "**/api/v1/me/notification-preferences"
-        page.route(
+        retry_page.route(
             endpoint,
             lambda route: route.fulfill(status=429, json={"code": "rate_limited"}),
             times=1,
         )
-        goto_ready(page, "/account/notifications")
-        preferences_error = page.locator("main [role=alert]")
+        goto_ready(retry_page, "/account/notifications")
+        preferences_error = retry_page.locator("main [role=alert]")
         preferences_error.wait_for()
         assert preferences_error.inner_text()
-        page.locator("main .notification-preferences button").press("Enter")
-        page.locator('input[name="contact_requests"]').wait_for()
+        retry_page.locator("main .notification-preferences button").press("Enter")
+        retry_page.locator('input[name="contact_requests"]').wait_for()
+        retry_page.close()
 
         mark("notification preferences")
         goto_ready(page, "/account/notifications")
