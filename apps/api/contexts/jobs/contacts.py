@@ -8,6 +8,7 @@ from rest_framework.exceptions import NotFound
 from contexts.jobs.access import company_applications, lock_application_management
 from contexts.jobs.applications import ApplicationConflict
 from contexts.jobs.models import Application, ContactRequest
+from contexts.notifications.services import enqueue_notice
 from contexts.orgs.services import locked_organization_status
 from contexts.profiles.policies import APPLICATION_CONTACT_PURPOSE
 from contexts.profiles.selectors import contact_grant_is_active
@@ -34,7 +35,16 @@ def request_contact(actor: uuid.UUID, application_id: uuid.UUID) -> None:
     lock_application_management(actor, application)
     if not locked_organization_status(application.job.organization_id):
         raise NotFound()
-    ContactRequest.objects.get_or_create(application=application, defaults={"requested_by": actor})
+    _, created = ContactRequest.objects.get_or_create(
+        application=application, defaults={"requested_by": actor}
+    )
+    if created:
+        enqueue_notice(
+            kind="application.contact_requested",
+            aggregate_type="jobs.application",
+            aggregate_id=application.id,
+            recipient_id=application.candidate_id,
+        )
 
 
 def revoke_application_contact(application: Application) -> None:

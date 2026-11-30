@@ -57,3 +57,14 @@ def verified_team_emails(user_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
             user_id__in=user_ids, verified_at__isnull=False, user__is_active=True
         ).values_list("user_id", "email_normalized")
     )
+
+
+def verified_email_and_locale(user_id: uuid.UUID) -> tuple[str, str] | None:
+    identity = (
+        Identity.objects.select_related("user")
+        .filter(user_id=user_id, user__is_active=True, verified_at__isnull=False)
+        .first()
+    )
+    if identity is None:
+        return None
+    return identity.email_normalized, identity.user.locale

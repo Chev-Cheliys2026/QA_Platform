@@ -18,7 +18,7 @@ from contexts.evidence.services import integrity_valid
 from contexts.identity.models import StaffAssignment, User
 from contexts.labs.models import LabSession, LabTemplate, LabTraceEvent
 from contexts.labs.services import create_session
-from contexts.notifications.models import OutboxEvent
+from contexts.notifications.models import NotificationDelivery, OutboxEvent
 from contexts.orgs.models import Organization, OrgMembership
 from tests.test_labs_s3 import _client, _post, _user
 
@@ -255,6 +255,10 @@ def test_tc_evd_005_issue_verify_revoke_and_appeal(scenario: Scenario) -> None:
             "invalid_transition",
         ]
     assert _post(reviewer, path, {"confirmed": True}).status_code == 409
+    assert (
+        NotificationDelivery.objects.get(event__kind="assessment.finalized").recipient_id
+        == scenario.owner.id
+    )
     evidence = Evidence.objects.get()
     assert integrity_valid(evidence)
     assert evidence.score == 85

@@ -1,6 +1,7 @@
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView
 
+from contexts.notifications.api.views import NotificationPreferencesView
 from platform_api.views import HealthView, ReadinessView
 
 urlpatterns = [
@@ -14,6 +15,11 @@ urlpatterns = [
     path("api/v1/", include("contexts.assessments.api.urls")),
     path("api/v1/", include("contexts.evidence.api.urls")),
     path("api/v1/", include("contexts.audit.api.urls")),
+    path(
+        "api/v1/me/notification-preferences",
+        NotificationPreferencesView.as_view(),
+        name="my-notification-preferences",
+    ),
     path("api/v1/health", HealthView.as_view(), name="health"),
     path("api/v1/readiness", ReadinessView.as_view(), name="readiness"),
     path("api/v1/schema", SpectacularAPIView.as_view(), name="schema"),

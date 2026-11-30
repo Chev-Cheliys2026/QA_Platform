@@ -1,4 +1,5 @@
 import smtplib
+import ssl
 import uuid
 from email.message import EmailMessage
 from typing import Protocol
@@ -7,8 +8,12 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from contexts.notifications.email_content import RenderedEmail, render_auth_email
-from contexts.notifications.models import OutboxEvent
+from contexts.notifications.email_content import (
+    RenderedEmail,
+    render_auth_email,
+    render_notice_email,
+)
+from contexts.notifications.models import NotificationDelivery, NotificationPreference, OutboxEvent
 
 SENSITIVE_PAYLOAD_KEYS = frozenset({"email", "password", "token", "raw_token", "ip"})
 
@@ -27,7 +32,7 @@ class SmtpEmailSender:
         message.add_alternative(email.html, subtype="html")
         with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as client:
             if settings.SMTP_USE_TLS:
-                client.starttls()
+                client.starttls(context=ssl.create_default_context())
             client.send_message(message)
 
 
@@ -49,6 +54,52 @@ def enqueue_event(*, kind: str, aggregate_type: str, aggregate_id: uuid.UUID) ->
         payload={},
         available_at=timezone.now(),
     )
+
+
+NOTICE_PREFERENCES = {
+    "assessment.finalized": "assessment_results",
+    "application.status_changed": "application_updates",
+    "application.contact_requested": "contact_requests",
+}
+
+
+@transaction.atomic
+def enqueue_notice(
+    *, kind: str, aggregate_type: str, aggregate_id: uuid.UUID, recipient_id: uuid.UUID
+) -> OutboxEvent:
+    event = enqueue_event(kind=kind, aggregate_type=aggregate_type, aggregate_id=aggregate_id)
+    NotificationDelivery.objects.create(event=event, recipient_id=recipient_id)
+    return event
+
+
+def notification_preferences(user_id: uuid.UUID) -> dict[str, bool]:
+    preference = NotificationPreference.objects.filter(user_id=user_id).first()
+    return {field: bool(getattr(preference, field, True)) for field in NOTICE_PREFERENCES.values()}
+
+
+@transaction.atomic
+def set_notification_preferences(user_id: uuid.UUID, values: dict[str, bool]) -> dict[str, bool]:
+    NotificationPreference.objects.update_or_create(user_id=user_id, defaults=values)
+    return values
+
+
+def deliver_notices(event: OutboxEvent, sender: EmailSender) -> None:
+    from contexts.identity.selectors import verified_email_and_locale
+
+    preference_key = NOTICE_PREFERENCES[event.kind]
+    pending = NotificationDelivery.objects.filter(
+        event=event, channel="email", sent_at__isnull=True, skipped_at__isnull=True
+    )
+    for delivery in pending:
+        address = verified_email_and_locale(delivery.recipient_id)
+        if address is None or not notification_preferences(delivery.recipient_id)[preference_key]:
+            delivery.skipped_at = timezone.now()
+            delivery.save(update_fields=["skipped_at"])
+            continue
+        recipient, locale = address
+        sender.send(recipient=recipient, email=render_notice_email(kind=event.kind, locale=locale))
+        delivery.sent_at = timezone.now()
+        delivery.save(update_fields=["sent_at"])
 
 
 def validate_outbox_payload(payload: dict[str, object]) -> None:
@@ -74,7 +125,6 @@ def process_outbox_event(event_id: uuid.UUID, sender: EmailSender | None = None)
         return
     if event.kind in {
         "submission.submitted",
-        "assessment.finalized",
         "evidence.issued",
         "evidence.revoked",
     }:
@@ -82,11 +132,15 @@ def process_outbox_event(event_id: uuid.UUID, sender: EmailSender | None = None)
         event.attempts += 1
         event.save(update_fields=["processed_at", "attempts"])
         return
-    action = get_action_email(event.aggregate_id)
-    route = "verify-email" if action.purpose == "verify_email" else "reset-password"
-    link = f"{settings.AUTH_BASE_URL}/{route}#token={action.raw_token}"
-    email = render_auth_email(kind=event.kind, locale=action.locale, link=link)
-    (sender or SmtpEmailSender()).send(recipient=action.recipient, email=email)
+    transport = sender or SmtpEmailSender()
+    if event.kind in NOTICE_PREFERENCES:
+        deliver_notices(event, transport)
+    else:
+        action = get_action_email(event.aggregate_id)
+        route = "verify-email" if action.purpose == "verify_email" else "reset-password"
+        link = f"{settings.AUTH_BASE_URL}/{route}#token={action.raw_token}"
+        email = render_auth_email(kind=event.kind, locale=action.locale, link=link)
+        transport.send(recipient=action.recipient, email=email)
     event.processed_at = timezone.now()
     event.attempts += 1
     event.save(update_fields=["processed_at", "attempts"])

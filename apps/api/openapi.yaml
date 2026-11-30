@@ -1365,6 +1365,45 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/me/notification-preferences:
+    get:
+      operationId: me_notification_preferences_retrieve
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPreference'
+          description: ''
+    put:
+      operationId: me_notification_preferences_update
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationPreference'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NotificationPreference'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NotificationPreference'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPreference'
+          description: ''
   /api/v1/me/opportunities:
     get:
       operationId: me_opportunities_list
@@ -3204,6 +3243,19 @@ components:
         * `link` - Link
         * `employers` - Employers
         * `public` - Public
+    NotificationPreference:
+      type: object
+      properties:
+        assessment_results:
+          type: boolean
+        application_updates:
+          type: boolean
+        contact_requests:
+          type: boolean
+      required:
+      - application_updates
+      - assessment_results
+      - contact_requests
     NullEnum:
       type: 'null'
     Opportunity:

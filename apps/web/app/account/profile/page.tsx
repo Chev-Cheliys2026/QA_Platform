@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { ProfilePanel } from "@/components/profile-panel";
 import { currentLocale } from "@/components/site-shell";
 import { type MessageKey, translate } from "@/lib/i18n";
@@ -13,5 +15,5 @@ const keys = [
 export default async function ProfilePage() {
   const locale = await currentLocale();
   const labels = Object.fromEntries(keys.map((key) => [key, translate(locale, `profile.${key}` as MessageKey)]));
-  return <main className="page candidate-page"><p className="eyebrow">{translate(locale, "profile.eyebrow")}</p><h1 className="auth-title">{translate(locale, "profile.title")}</h1><p className="lede">{translate(locale, "profile.body")}</p><ProfilePanel labels={labels} /></main>;
+  return <main className="page candidate-page"><p className="eyebrow">{translate(locale, "profile.eyebrow")}</p><h1 className="auth-title">{translate(locale, "profile.title")}</h1><p className="lede">{translate(locale, "profile.body")}</p><p><Link href="/account/notifications">{translate(locale, "notifications.title")}</Link></p><ProfilePanel labels={labels} /></main>;
 }

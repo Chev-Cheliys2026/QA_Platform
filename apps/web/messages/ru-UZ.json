@@ -479,5 +479,10 @@
   "home.trustAccess": "Первая проверка бесплатная. Для регистрации нужны email и пароль.",
   "lab.signInRequired": "Войди или создай аккаунт, чтобы запустить лабораторию.",
   "lab.signIn": "Войти",
-  "lab.register": "Создать аккаунт"
+  "lab.register": "Создать аккаунт",
+  "notifications.title": "Уведомления по email",
+  "notifications.description": "Выберите, какие уведомления получать по почте.",
+  "notifications.assessment": "Результаты проверок",
+  "notifications.application": "Изменения статуса отклика",
+  "notifications.contact": "Запросы контактных данных"
 }
