@@ -487,5 +487,9 @@
   "notifications.contact": "Aloqa ma’lumotlari so‘rovlari",
   "dataExport.download": "Ma’lumotlarimni yuklab olish",
   "dataExport.pending": "Fayl tayyorlanmoqda…",
-  "dataExport.error": "Faylni yuklab bo‘lmadi. Qayta urinib ko‘ring."
+  "dataExport.error": "Faylni yuklab bo‘lmadi. Qayta urinib ko‘ring.",
+  "dataDeletion.title": "Ma’lumotlarni o‘chirish",
+  "dataDeletion.request": "So‘rov yuborish",
+  "dataDeletion.confirm": "Ma’lumotlarimni o‘chirish bo‘yicha so‘rov yubormoqchiman.",
+  "dataDeletion.received": "So‘rov qabul qilindi. Ma’lumotlaringiz hali o‘chirilmagan."
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { DataDeletionRequest } from "@/components/data-deletion-request";
 import { DataExportButton } from "@/components/data-export-button";
 import { ProfilePanel } from "@/components/profile-panel";
 import { currentLocale } from "@/components/site-shell";
@@ -20,5 +21,13 @@ export default async function ProfilePage() {
     download: translate(locale, "dataExport.download"),
     pending: translate(locale, "dataExport.pending"),
     error: translate(locale, "dataExport.error"),
-  }} /><ProfilePanel labels={labels} /></main>;
+  }} /><ProfilePanel labels={labels} /><DataDeletionRequest labels={{
+    title: translate(locale, "dataDeletion.title"),
+    request: translate(locale, "dataDeletion.request"),
+    confirm: translate(locale, "dataDeletion.confirm"),
+    received: translate(locale, "dataDeletion.received"),
+    loading: translate(locale, "account.loading"),
+    error: translate(locale, "account.error"),
+    retry: translate(locale, "assessment.retry"),
+  }} /></main>;
 }

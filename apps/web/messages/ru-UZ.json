@@ -487,5 +487,9 @@
   "notifications.contact": "Запросы контактных данных",
   "dataExport.download": "Скачать мои данные",
   "dataExport.pending": "Подготавливаем файл…",
-  "dataExport.error": "Не удалось скачать файл. Попробуйте ещё раз."
+  "dataExport.error": "Не удалось скачать файл. Попробуйте ещё раз.",
+  "dataDeletion.title": "Удаление данных",
+  "dataDeletion.request": "Отправить запрос",
+  "dataDeletion.confirm": "Я хочу запросить удаление моих данных.",
+  "dataDeletion.received": "Запрос принят. Данные пока доступны в аккаунте."
 }
