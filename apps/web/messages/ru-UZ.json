@@ -484,5 +484,7 @@
   "notifications.description": "Выберите, какие уведомления получать по почте.",
   "notifications.assessment": "Результаты проверок",
   "notifications.application": "Изменения статуса отклика",
-  "notifications.contact": "Запросы контактных данных"
+  "notifications.contact": "Запросы контактных данных",
+  "notifications.signInRequired": "Войдите, чтобы управлять уведомлениями по email.",
+  "notifications.rateLimited": "Слишком много запросов. Подождите немного и попробуйте снова."
 }

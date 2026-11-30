@@ -5,6 +5,7 @@ import time
 import urllib.request
 import uuid
 
+from accessibility import assert_accessible, assert_expanded_copy_fits
 from playwright.sync_api import sync_playwright
 
 APP_URL = os.getenv("E2E_BASE_URL", "http://app.localhost")
@@ -98,7 +99,10 @@ def run() -> None:
         state = lab.evaluate("async () => (await fetch('/api/session')).json()")
         assert re.fullmatch(r"shop-lab@1\.0\.0-s6-\d+", state["build"])
         assert set(state) == {"build", "expires_at", "locale"}
-        lab.locator('input[name="sort"]').check()
+        assert_accessible(lab)
+        assert_expanded_copy_fits(lab)
+        lab.locator('input[name="sort"]').press("Space")
+        assert lab.locator('input[name="sort"]').is_checked()
         with lab.expect_response(lambda response: "sort=price" in response.url):
             lab.locator("#filter button").click()
         assert lab.locator(".grid article").count() == 4

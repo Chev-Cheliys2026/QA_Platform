@@ -4,7 +4,7 @@ body { margin:0; font:16px/1.5 system-ui,sans-serif; color:var(--ink); backgroun
 .topbar { display:flex; justify-content:space-between; padding:1rem 5vw; background:var(--ink); color:white; }
 main { width:min(960px,90vw); margin:2rem auto; }
 .hero { border-bottom:1px solid var(--line); padding-bottom:1rem; }
-.eyebrow { color:var(--accent); text-transform:uppercase; letter-spacing:.08em; }
+.eyebrow { color:#a73315; text-transform:uppercase; letter-spacing:.08em; }
 .tabs { display:flex; gap:.5rem; flex-wrap:wrap; margin:1.5rem 0; }
 button,input { min-height:44px; font:inherit; }
 button { border:1px solid var(--ink); background:white; padding:.6rem 1rem; cursor:pointer; }

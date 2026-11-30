@@ -484,5 +484,7 @@
   "notifications.description": "Choose which notifications you want to receive by email.",
   "notifications.assessment": "Review results",
   "notifications.application": "Application status changes",
-  "notifications.contact": "Contact details requests"
+  "notifications.contact": "Contact details requests",
+  "notifications.signInRequired": "Sign in to manage email notifications.",
+  "notifications.rateLimited": "Too many requests. Wait a moment, then try again."
 }

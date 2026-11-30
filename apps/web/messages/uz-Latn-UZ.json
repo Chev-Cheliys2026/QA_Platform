@@ -484,5 +484,7 @@
   "notifications.description": "Qaysi xabarnomalarni email orqali olishni tanlang.",
   "notifications.assessment": "Tekshiruv natijalari",
   "notifications.application": "Ariza holatidagi o‘zgarishlar",
-  "notifications.contact": "Aloqa ma’lumotlari so‘rovlari"
+  "notifications.contact": "Aloqa ma’lumotlari so‘rovlari",
+  "notifications.signInRequired": "Email xabarnomalarini boshqarish uchun hisobga kiring.",
+  "notifications.rateLimited": "So‘rovlar juda ko‘p. Biroz kutib, yana urinib ko‘ring."
 }

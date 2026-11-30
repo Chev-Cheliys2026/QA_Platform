@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { FormEvent } from "react";
 
@@ -9,7 +10,7 @@ const queryKey = ["notification-preferences"];
 const endpoint = "/me/notification-preferences";
 const fields = ["assessment_results", "application_updates", "contact_requests"] as const;
 type Preferences = Record<(typeof fields)[number], boolean>;
-type Labels = Record<(typeof fields)[number] | "loading" | "error" | "success" | "save", string>;
+type Labels = Record<(typeof fields)[number] | "loading" | "error" | "success" | "save" | "retry" | "signIn" | "signInRequired" | "denied" | "rateLimited", string>;
 
 export function NotificationPreferencesPanel({ labels }: Readonly<{ labels: Labels }>) {
   const cache = useQueryClient();
@@ -17,14 +18,35 @@ export function NotificationPreferencesPanel({ labels }: Readonly<{ labels: Labe
     queryKey,
     queryFn: () => apiRequest<Preferences>(endpoint),
     refetchOnWindowFocus: false,
+    retry: false,
   });
   const save = useMutation({
     mutationFn: (values: Preferences) =>
       apiRequest<Preferences>(endpoint, { method: "PUT", body: JSON.stringify(values) }),
     onSuccess: (values) => { cache.setQueryData(queryKey, values); },
   });
-  if (preferences.isPending) return <p role="status">{labels.loading}</p>;
-  if (preferences.isError) return <p role="alert">{labels.error}</p>;
+  function errorLabel(error: Error) {
+    if (error.message === "unauthenticated") return labels.signInRequired;
+    if (error.message === "forbidden") return labels.denied;
+    if (error.message === "rate_limited") return labels.rateLimited;
+    return labels.error;
+  }
+
+  if (preferences.isPending) {
+    return <div className="auth-form notification-preferences" aria-busy="true"><p role="status">{labels.loading}</p></div>;
+  }
+  if (preferences.isError) {
+    return (
+      <div className="auth-form notification-preferences">
+        <p role="alert">{errorLabel(preferences.error)}</p>
+        {preferences.error.message === "unauthenticated" ? (
+          <Link href="/login">{labels.signIn}</Link>
+        ) : preferences.error.message !== "forbidden" && (
+          <button type="button" onClick={() => void preferences.refetch()}>{labels.retry}</button>
+        )}
+      </div>
+    );
+  }
   const values = preferences.data;
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -38,7 +60,7 @@ export function NotificationPreferencesPanel({ labels }: Readonly<{ labels: Labe
   }
 
   return (
-    <form className="auth-form" onSubmit={submit} onChange={() => save.reset()}>
+    <form className="auth-form notification-preferences" onSubmit={submit} onChange={() => save.reset()}>
       <fieldset disabled={save.isPending}>
         {fields.map((field) => (
           <label className="consent-check" key={field}>
@@ -48,7 +70,7 @@ export function NotificationPreferencesPanel({ labels }: Readonly<{ labels: Labe
         ))}
         <button type="submit">{labels.save}</button>
       </fieldset>
-      {save.isError && <p role="alert">{labels.error}</p>}
+      {save.isError && <p role="alert">{errorLabel(save.error)}</p>}
       {save.isSuccess && <p role="status">{labels.success}</p>}
     </form>
   );
