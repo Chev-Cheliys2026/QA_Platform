@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the QA Uz PostgreSQL backup daily
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 Asia/Tashkent
+Persistent=true
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
