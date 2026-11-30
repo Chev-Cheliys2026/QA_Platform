@@ -8,7 +8,7 @@ import urllib.request
 import uuid
 
 from accessibility import assert_accessible, assert_expanded_copy_fits
-from playwright.sync_api import Browser, BrowserContext, Page, sync_playwright
+from playwright.sync_api import Browser, BrowserContext, Page, expect, sync_playwright
 
 BASE_URL = os.getenv("E2E_BASE_URL", "http://localhost:3000")
 MAILPIT_API_URL = os.getenv("MAILPIT_API_URL", "http://localhost:8025")
@@ -117,7 +117,9 @@ def check_home_fallbacks(browser: Browser) -> None:
     assert page.locator(".home-demo button:focus").count() == 1
     page.keyboard.press("Enter")
     page.locator('.home-demo-result[data-correct="true"]').wait_for()
-    assert page.locator(".home-demo-result").inner_text()
+    result = page.locator(".home-demo-result")
+    expect(result).to_be_focused()
+    assert result.get_attribute("aria-label") == result.inner_text()
     mark("home to lab as guest")
     page.locator(".home-intro a.home-primary").click()
     page.wait_for_url("**/lab")
