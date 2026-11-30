@@ -136,6 +136,8 @@ AUTH_EMAIL_IP_LIMIT = int(os.getenv("AUTH_EMAIL_IP_LIMIT", "10"))
 AUTH_THROTTLE_WINDOW_SECONDS = int(os.getenv("AUTH_THROTTLE_WINDOW_SECONDS", "900"))
 BREACHED_PASSWORD_CHECKER = os.getenv("BREACHED_PASSWORD_CHECKER", "demo")
 
+SMTP_USERNAME = os.getenv("SMTP_USERNAME", "")
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 SMTP_HOST = os.getenv("SMTP_HOST", "mail")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "1025"))
 SMTP_FROM_EMAIL = os.getenv("SMTP_FROM_EMAIL", "no-reply@qa-uz.invalid")
