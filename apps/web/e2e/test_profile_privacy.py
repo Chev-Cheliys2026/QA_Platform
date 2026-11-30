@@ -212,6 +212,33 @@ def run() -> None:
         page.locator('form.auth-form button[type="submit"]').click()
         page.locator('[role="status"]').wait_for()
 
+        mark("data export download")
+        with page.expect_download() as download_info:
+            page.get_by_test_id("data-export").press("Enter")
+        download = download_info.value
+        assert download.suggested_filename == "qa-uz-data-export.json"
+        exported = json.loads(download.path().read_text(encoding="utf-8"))
+        assert exported["format_version"] == 1
+        assert exported["account"][0]["identity__email_normalized"] == email
+        assert exported["profile"][0]["display_name"] == display_name
+        download.delete()
+
+        mark("data export retry")
+        export_page = owner.new_page()
+        export_page.route(
+            "**/api/v1/me/data-export",
+            lambda route: route.fulfill(status=503, json={"code": "unavailable"}),
+            times=1,
+        )
+        goto_ready(export_page, "/account/profile")
+        export_page.get_by_test_id("data-export").press("Enter")
+        export_page.locator(".security-actions [role=alert]").wait_for()
+        with export_page.expect_download() as retry_info:
+            export_page.get_by_test_id("data-export").press("Enter")
+        assert retry_info.value.suggested_filename == "qa-uz-data-export.json"
+        retry_info.value.delete()
+        export_page.close()
+
         mark("private concealment")
         original_id = public_id(page)
         anonymous = browser.new_context()

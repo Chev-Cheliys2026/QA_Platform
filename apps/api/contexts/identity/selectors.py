@@ -68,3 +68,22 @@ def verified_email_and_locale(user_id: uuid.UUID) -> tuple[str, str] | None:
     if identity is None:
         return None
     return identity.email_normalized, identity.user.locale
+
+
+def export_data(user_id: uuid.UUID) -> dict[str, object]:
+    from contexts.identity.models import User
+
+    return {
+        "account": list(
+            User.objects.filter(id=user_id)
+            .order_by("pk")
+            .values(
+                "id",
+                "locale",
+                "created_at",
+                "updated_at",
+                "identity__email_normalized",
+                "identity__verified_at",
+            )
+        ),
+    }

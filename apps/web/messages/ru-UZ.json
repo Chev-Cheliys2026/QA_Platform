@@ -484,5 +484,8 @@
   "notifications.description": "Выберите, какие уведомления получать по почте.",
   "notifications.assessment": "Результаты проверок",
   "notifications.application": "Изменения статуса отклика",
-  "notifications.contact": "Запросы контактных данных"
+  "notifications.contact": "Запросы контактных данных",
+  "dataExport.download": "Скачать мои данные",
+  "dataExport.pending": "Подготавливаем файл…",
+  "dataExport.error": "Не удалось скачать файл. Попробуйте ещё раз."
 }

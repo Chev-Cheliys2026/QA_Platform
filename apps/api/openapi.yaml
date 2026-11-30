@@ -1213,6 +1213,21 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConsentReceipt'
           description: ''
+  /api/v1/me/data-export:
+    get:
+      operationId: me_data_export_retrieve
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
   /api/v1/me/evidence/{evidence_id}/visibility:
     put:
       operationId: me_evidence_visibility_update

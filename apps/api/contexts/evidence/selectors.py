@@ -60,3 +60,30 @@ def application_evidence_snapshot(subject_id: uuid.UUID) -> list[dict[str, str]]
         for record in records().filter(subject_id=subject_id).order_by("id")
         if status(record) == "active"
     ]
+
+
+def export_data(user_id: uuid.UUID) -> dict[str, object]:
+    from contexts.evidence.models import Evidence, EvidenceVisibility
+
+    return {
+        "evidence": list(
+            Evidence.objects.filter(subject_id=user_id)
+            .order_by("pk")
+            .values(
+                "id",
+                "assessment_id",
+                "skill_slug",
+                "rubric_version",
+                "score",
+                "issued_at",
+                "valid_until",
+                "source",
+                "revocation__created_at",
+            )
+        ),
+        "evidence_visibility": list(
+            EvidenceVisibility.objects.filter(evidence__subject_id=user_id)
+            .order_by("pk")
+            .values("evidence_id", "published", "created_at")
+        ),
+    }

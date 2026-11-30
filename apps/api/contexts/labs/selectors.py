@@ -43,3 +43,27 @@ def supports_report(session: LabSession, *, area: str, requirement: str, build: 
         payload__behavior_key__in=list(behaviors),
         seq__lte=session.last_trace_seq,
     ).exists()
+
+
+def export_data(user_id: uuid.UUID) -> dict[str, object]:
+    from contexts.labs.models import LabSession
+
+    return {
+        "lab_sessions": list(
+            LabSession.objects.filter(user_id=user_id)
+            .order_by("pk")
+            .values(
+                "id",
+                "template_version__build",
+                "seed",
+                "state",
+                "ttl_expires_at",
+                "started_at",
+                "finished_at",
+                "destroyed_at",
+                "reset_count",
+                "created_at",
+                "updated_at",
+            )
+        ),
+    }

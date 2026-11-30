@@ -484,5 +484,8 @@
   "notifications.description": "Choose which notifications you want to receive by email.",
   "notifications.assessment": "Review results",
   "notifications.application": "Application status changes",
-  "notifications.contact": "Contact details requests"
+  "notifications.contact": "Contact details requests",
+  "dataExport.download": "Download my data",
+  "dataExport.pending": "Preparing the file…",
+  "dataExport.error": "The file couldn’t be downloaded. Try again."
 }

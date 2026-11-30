@@ -264,6 +264,16 @@ def test_tc_evd_005_issue_verify_revoke_and_appeal(scenario: Scenario) -> None:
     assert evidence.score == 85
     assert evidence.issued_at + timedelta(days=365) <= evidence.valid_until
     assert OutboxEvent.objects.filter(kind="evidence.issued", aggregate_id=evidence.id).count() == 1
+    exported = _client(scenario.owner).get("/api/v1/me/data-export").json()
+    assert exported["lab_sessions"][0]["id"] == str(scenario.session.id)
+    assert exported["submissions"][0]["id"] == report_id
+    assert exported["submission_versions"][0]["report"]["title"] == scenario.report["title"]
+    assert exported["results"][0]["score__total"] == 85
+    assert exported["evidence"][0]["id"] == str(evidence.id)
+    untouched = _client(scenario.outsider).get("/api/v1/me/data-export").json()
+    assert not untouched["lab_sessions"] and not untouched["submissions"]
+    assert not untouched["submission_versions"] and not untouched["results"]
+    assert not untouched["evidence"]
     public = APIClient()
     url = f"/api/v1/verify/{evidence.id}"
     assert public.get(url).status_code == 404
