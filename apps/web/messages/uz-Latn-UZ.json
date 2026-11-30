@@ -479,5 +479,10 @@
   "home.trustAccess": "Birinchi tekshiruv bepul. Ro‘yxatdan o‘tish uchun email va parol kerak.",
   "lab.signInRequired": "Laboratoriyani boshlash uchun kiring yoki hisob yarating.",
   "lab.signIn": "Kirish",
-  "lab.register": "Hisob yaratish"
+  "lab.register": "Hisob yaratish",
+  "notifications.title": "Email xabarnomalari",
+  "notifications.description": "Qaysi xabarnomalarni email orqali olishni tanlang.",
+  "notifications.assessment": "Tekshiruv natijalari",
+  "notifications.application": "Ariza holatidagi o‘zgarishlar",
+  "notifications.contact": "Aloqa ma’lumotlari so‘rovlari"
 }

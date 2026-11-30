@@ -11,6 +11,7 @@ from contexts.identity.selectors import is_verified_user, lock_active_user
 from contexts.jobs.access import company_applications, lock_application_management
 from contexts.jobs.models import Application, ApplicationEvent, Job
 from contexts.jobs.services import JobConflict
+from contexts.notifications.services import enqueue_notice
 from contexts.orgs.services import locked_organization_status
 from contexts.profiles.selectors import application_profile_snapshot
 
@@ -30,8 +31,8 @@ class ApplicationConflict(JobConflict):
     default_detail = "The application already exists or its status has changed."
 
 
-def _event(application: Application, actor: uuid.UUID) -> None:
-    ApplicationEvent.objects.create(
+def _event(application: Application, actor: uuid.UUID) -> ApplicationEvent:
+    return ApplicationEvent.objects.create(
         application=application,
         actor_user_id=actor,
         status=application.status,
@@ -118,7 +119,14 @@ def change_status(
     application.status = target
     application.version += 1
     application.save(update_fields=["status", "version"])
-    _event(application, actor)
+    event = _event(application, actor)
+    if not owner_action:
+        enqueue_notice(
+            kind="application.status_changed",
+            aggregate_type="jobs.application_event",
+            aggregate_id=uuid.uuid5(application.id, str(event.version)),
+            recipient_id=application.candidate_id,
+        )
     if owner_action:
         from contexts.jobs.contacts import revoke_application_contact
 

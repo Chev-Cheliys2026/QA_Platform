@@ -20,10 +20,11 @@ from contexts.identity.models import (
     Identity,
     Session,
     StaffAssignment,
+    User,
 )
 from contexts.identity.security import totp_code
 from contexts.notifications.models import OutboxEvent
-from contexts.notifications.services import process_outbox_event
+from contexts.notifications.services import enqueue_notice, process_outbox_event
 from contexts.orgs.models import Organization, OrgInvitation, OrgMembership
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -454,3 +455,26 @@ def test_logout_and_revoke_all_invalidate_active_sessions() -> None:
     assert _login(client).status_code == 200
     assert _post(client, "/api/v1/auth/sessions/revoke-all", {}).status_code == 200
     assert not Session.objects.filter(revoked_at__isnull=True).exists()
+
+
+def test_ntf_001_contact_notice_delivered_to_mailpit_only_once() -> None:
+    user = User.objects.create(locale="en")
+    Identity.objects.create(
+        user=user, email_normalized="notice@example.invalid", verified_at=timezone.now()
+    )
+    event = enqueue_notice(
+        kind="application.contact_requested",
+        aggregate_type="jobs.application",
+        aggregate_id=uuid.uuid4(),
+        recipient_id=user.id,
+    )
+    process_outbox_event(event.id)
+    process_outbox_event(event.id)
+    messages = _mailpit("GET", "/api/v1/messages")["messages"]
+    assert isinstance(messages, list) and len(messages) == 1
+    message = _mailpit("GET", f"/api/v1/message/{messages[0]['ID']}")
+    assert message["Subject"] == "QA Uz: Contact details requested"
+    assert isinstance(message["Text"], str)
+    assert "/jobs/applications" in message["Text"]
+    assert isinstance(message["HTML"], str)
+    assert '<html lang="en">' in message["HTML"]

@@ -479,5 +479,10 @@
   "home.trustAccess": "The first check is free. Registration requires email and a password.",
   "lab.signInRequired": "Sign in or create an account to start the lab.",
   "lab.signIn": "Sign in",
-  "lab.register": "Create an account"
+  "lab.register": "Create an account",
+  "notifications.title": "Email notifications",
+  "notifications.description": "Choose which notifications you want to receive by email.",
+  "notifications.assessment": "Review results",
+  "notifications.application": "Application status changes",
+  "notifications.contact": "Contact details requests"
 }

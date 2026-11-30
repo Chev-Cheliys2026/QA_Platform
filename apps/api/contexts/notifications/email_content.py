@@ -1,5 +1,6 @@
 from typing import NamedTuple
 
+from django.conf import settings
 from django.utils.html import format_html
 
 
@@ -65,6 +66,10 @@ AUTH_EMAIL_COPY = {
 def render_auth_email(*, kind: str, locale: str, link: str) -> RenderedEmail:
     language = locale if locale in AUTH_EMAIL_COPY else "uz-Latn-UZ"
     copy = AUTH_EMAIL_COPY[language][kind]
+    return render_email(copy, language, link)
+
+
+def render_email(copy: EmailCopy, language: str, link: str) -> RenderedEmail:
     text = f"{copy.subject}\n\n{copy.explanation}\n\n{link}\n\n{copy.ignore}\n"
     html = format_html(
         '<!doctype html><html lang="{}"><head><meta charset="utf-8">'
@@ -84,3 +89,61 @@ def render_auth_email(*, kind: str, locale: str, link: str) -> RenderedEmail:
         copy.ignore,
     )
     return RenderedEmail(copy.subject, text, html)
+
+
+NOTICE_ROUTES = {
+    "assessment.finalized": "lab",
+    "application.status_changed": "jobs/applications",
+    "application.contact_requested": "jobs/applications",
+}
+NOTICE_COPY = {
+    "uz-Latn-UZ": {
+        "assessment.finalized": (
+            "Tekshiruv yakunlandi",
+            "Hisobingizda tekshiruv natijasini ko‘ring.",
+        ),
+        "application.status_changed": (
+            "Ariza holati yangilandi",
+            "Arizaning joriy holatini ko‘ring.",
+        ),
+        "application.contact_requested": (
+            "Aloqa ma’lumotlari so‘raldi",
+            "Arizangizda so‘rovni ko‘rib chiqing. Ma’lumot ulashish ixtiyoriy.",
+        ),
+    },
+    "ru-UZ": {
+        "assessment.finalized": ("Проверка завершена", "Посмотрите итог проверки в аккаунте."),
+        "application.status_changed": (
+            "Статус отклика обновлён",
+            "Посмотрите текущий статус отклика.",
+        ),
+        "application.contact_requested": (
+            "Запрошены контактные данные",
+            "Посмотрите запрос в отклике. Вы сами решаете, делиться ли контактами.",
+        ),
+    },
+    "en": {
+        "assessment.finalized": ("Review complete", "View your review result in your account."),
+        "application.status_changed": (
+            "Application status updated",
+            "View the current application status.",
+        ),
+        "application.contact_requested": (
+            "Contact details requested",
+            "Check the request in your application. Sharing your contact details is optional.",
+        ),
+    },
+}
+NOTICE_FOOTER = {
+    "uz-Latn-UZ": ("Hisobga o‘tish", "Xatlarni hisob sozlamalarida boshqarishingiz mumkin."),
+    "ru-UZ": ("Открыть аккаунт", "Управлять письмами можно в настройках аккаунта."),
+    "en": ("Open account", "Manage these emails in your account settings."),
+}
+
+
+def render_notice_email(*, kind: str, locale: str) -> RenderedEmail:
+    language = locale if locale in NOTICE_COPY else "uz-Latn-UZ"
+    title, explanation = NOTICE_COPY[language][kind]
+    button, footer = NOTICE_FOOTER[language]
+    link = f"{settings.AUTH_BASE_URL.rstrip('/')}/{NOTICE_ROUTES[kind]}"
+    return render_email(EmailCopy(f"QA Uz: {title}", explanation, button, footer), language, link)

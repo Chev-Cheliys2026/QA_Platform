@@ -2,6 +2,7 @@ import uuid
 
 import pytest
 
+from contexts.notifications.models import NotificationDelivery
 from contexts.orgs.models import Organization, OrgMembership
 from tests.test_labs_s3 import _client, _post, _user
 from tests.test_opportunities_s5 import published_job
@@ -73,6 +74,12 @@ def test_vacancy_assignment_limits_application_actions_and_contacts() -> None:
     assert _post(observer_client, contact).status_code == 404
     assert _put(recruiter_client, status, {"status": "screening", "version": 1}).status_code == 204
     assert _post(recruiter_client, contact).status_code == 204
+    assert _post(recruiter_client, contact).status_code == 204
+    assert list(
+        NotificationDelivery.objects.filter(recipient_id=candidate.id)
+        .order_by("event__kind")
+        .values_list("event__kind", flat=True)
+    ) == ["application.contact_requested", "application.status_changed"]
     assert _put(candidate_client, contact, {"decision": "approved"}).status_code == 204
     assert (
         recruiter_client.get(inbox).json()[0]["contact_email"]

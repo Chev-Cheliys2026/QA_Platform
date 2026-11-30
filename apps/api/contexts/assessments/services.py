@@ -24,7 +24,7 @@ from contexts.assessments.rubric import advisory, needs_second_review, score_ban
 from contexts.audit.services import record
 from contexts.identity.selectors import is_active_staff, is_verified_user, lock_active_user
 from contexts.labs.selectors import report_session, supports_report
-from contexts.notifications.services import enqueue_event
+from contexts.notifications.services import enqueue_event, enqueue_notice
 
 
 def owned_submission(actor: uuid.UUID, report_id: uuid.UUID, *, lock: bool = False) -> Submission:
@@ -282,10 +282,11 @@ def finalize_review(
         superseded_id=prior.id if prior else None,
         reviewer_id=actor,
     )
-    enqueue_event(
+    enqueue_notice(
         kind="assessment.finalized",
         aggregate_type="assessments.assessment",
         aggregate_id=assessment.id,
+        recipient_id=report.owner_id,
     )
     return report
 
