@@ -1,0 +1,16 @@
+[Unit]
+Description=Notify operations of failed QA Uz backup unit %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=qa-uz-backup
+Group=qa-uz-backup
+LoadCredential=webhook.conf:/etc/qa-uz/backup-webhook.curl
+ExecStart=/usr/bin/bash /opt/qa-uz/infra/postgres/backup_alert.sh %i
+TimeoutStartSec=20s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
