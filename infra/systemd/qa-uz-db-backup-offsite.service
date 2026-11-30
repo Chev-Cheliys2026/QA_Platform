@@ -2,6 +2,7 @@
 Description=Publish encrypted QA Uz backups and check their age
 After=network-online.target
 Wants=network-online.target
+OnFailure=qa-uz-backup-alert@%n.service
 
 [Service]
 Type=oneshot
