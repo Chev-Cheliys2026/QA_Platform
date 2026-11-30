@@ -5,6 +5,7 @@ from email.message import EmailMessage
 from typing import Protocol
 
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.utils import timezone
 
@@ -24,6 +25,12 @@ class EmailSender(Protocol):
 
 class SmtpEmailSender:
     def send(self, *, recipient: str, email: RenderedEmail) -> None:
+        username = settings.SMTP_USERNAME
+        password = settings.SMTP_PASSWORD
+        if bool(username) != bool(password) or (username and not settings.SMTP_USE_TLS):
+            raise ImproperlyConfigured(
+                "SMTP authentication requires both credentials and STARTTLS."
+            )
         message = EmailMessage()
         message["From"] = settings.SMTP_FROM_EMAIL
         message["To"] = recipient
@@ -33,6 +40,8 @@ class SmtpEmailSender:
         with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as client:
             if settings.SMTP_USE_TLS:
                 client.starttls(context=ssl.create_default_context())
+            if username:
+                client.login(username, password)
             client.send_message(message)
 
 

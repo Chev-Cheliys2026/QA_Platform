@@ -13,6 +13,8 @@ x-api-environment: &api-environment
   AUTH_BASE_URL: ${AUTH_BASE_URL:-http://localhost:3000}
   AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
   CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-http://localhost:3000,http://web:3000,http://app.localhost}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   SMTP_HOST: ${SMTP_HOST:-mail}
   SMTP_PORT: ${SMTP_PORT:-1025}
   SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-no-reply@qa-uz.invalid}
