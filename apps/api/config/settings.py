@@ -51,7 +51,7 @@ def database_config() -> dict[str, object]:
         "PASSWORD": parsed.password or "",
         "HOST": parsed.hostname or "",
         "PORT": parsed.port or 5432,
-        "CONN_MAX_AGE": 60,
+        "CONN_MAX_AGE": int(os.getenv("DATABASE_CONN_MAX_AGE", "60")),
     }
 
 
