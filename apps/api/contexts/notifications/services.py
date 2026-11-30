@@ -7,22 +7,24 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from contexts.notifications.email_content import RenderedEmail, render_auth_email
 from contexts.notifications.models import OutboxEvent
 
 SENSITIVE_PAYLOAD_KEYS = frozenset({"email", "password", "token", "raw_token", "ip"})
 
 
 class EmailSender(Protocol):
-    def send(self, *, recipient: str, subject: str, body: str) -> None: ...
+    def send(self, *, recipient: str, email: RenderedEmail) -> None: ...
 
 
 class SmtpEmailSender:
-    def send(self, *, recipient: str, subject: str, body: str) -> None:
+    def send(self, *, recipient: str, email: RenderedEmail) -> None:
         message = EmailMessage()
         message["From"] = settings.SMTP_FROM_EMAIL
         message["To"] = recipient
-        message["Subject"] = subject
-        message.set_content(body)
+        message["Subject"] = email.subject
+        message.set_content(email.text)
+        message.add_alternative(email.html, subtype="html")
         with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as client:
             if settings.SMTP_USE_TLS:
                 client.starttls()
@@ -54,22 +56,6 @@ def validate_outbox_payload(payload: dict[str, object]) -> None:
         raise ValueError("Sensitive values are forbidden in outbox payload")
 
 
-SUBJECTS = {
-    "uz-Latn-UZ": {
-        "auth.verify_email": "QA Uz: emailingizni tasdiqlang",
-        "auth.reset_password": "QA Uz: parolni tiklash",
-    },
-    "ru-UZ": {
-        "auth.verify_email": "QA Uz: подтвердите email",
-        "auth.reset_password": "QA Uz: сброс пароля",
-    },
-    "en": {
-        "auth.verify_email": "QA Uz: verify your email",
-        "auth.reset_password": "QA Uz: reset your password",
-    },
-}
-
-
 @transaction.atomic
 def process_outbox_event(event_id: uuid.UUID, sender: EmailSender | None = None) -> None:
     from contexts.identity.selectors import get_action_email
@@ -99,9 +85,8 @@ def process_outbox_event(event_id: uuid.UUID, sender: EmailSender | None = None)
     action = get_action_email(event.aggregate_id)
     route = "verify-email" if action.purpose == "verify_email" else "reset-password"
     link = f"{settings.AUTH_BASE_URL}/{route}#token={action.raw_token}"
-    subject = SUBJECTS.get(action.locale, SUBJECTS["uz-Latn-UZ"])[event.kind]
-    body = f"{subject}\n\n{link}\n"
-    (sender or SmtpEmailSender()).send(recipient=action.recipient, subject=subject, body=body)
+    email = render_auth_email(kind=event.kind, locale=action.locale, link=link)
+    (sender or SmtpEmailSender()).send(recipient=action.recipient, email=email)
     event.processed_at = timezone.now()
     event.attempts += 1
     event.save(update_fields=["processed_at", "attempts"])
