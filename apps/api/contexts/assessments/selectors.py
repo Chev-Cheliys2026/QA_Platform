@@ -49,3 +49,66 @@ def staff_queue() -> QuerySet[Submission]:
         .filter(~Exists(assigned))
         .order_by("submitted_at")
     )
+
+
+def export_data(user_id: uuid.UUID) -> dict[str, object]:
+    from contexts.assessments.models import Appeal, Assessment, Submission, SubmissionVersion
+
+    report_keys = (
+        "title",
+        "severity",
+        "preconditions",
+        "environment",
+        "build",
+        "steps",
+        "expected",
+        "actual",
+        "evidence_refs",
+        "impact",
+        "reproducibility",
+        "area",
+        "requirement",
+    )
+    versions = (
+        SubmissionVersion.objects.filter(submission__owner_id=user_id)
+        .order_by("submission_id", "number")
+        .values("submission_id", "number", "created_at", "payload")
+    )
+    return {
+        "submissions": list(
+            Submission.objects.filter(owner_id=user_id)
+            .order_by("pk")
+            .values("id", "session_id", "build", "rubric_id", "state", "submitted_at", "created_at")
+        ),
+        "results": list(
+            Assessment.objects.filter(version__submission__owner_id=user_id)
+            .order_by("pk")
+            .values(
+                "id",
+                "version__submission_id",
+                "version__number",
+                "verdict",
+                "score__total",
+                "score__criteria",
+                "gate_reproduced",
+                "finalized_at",
+                "supersedes_id",
+            )
+        ),
+        "appeals": list(
+            Appeal.objects.filter(submission__owner_id=user_id)
+            .order_by("pk")
+            .values("submission_id", "assessment_id", "reason", "created_at")
+        ),
+        "submission_versions": [
+            {
+                "submission_id": version["submission_id"],
+                "number": version["number"],
+                "created_at": version["created_at"],
+                "report": {
+                    key: version["payload"][key] for key in report_keys if key in version["payload"]
+                },
+            }
+            for version in versions
+        ],
+    }

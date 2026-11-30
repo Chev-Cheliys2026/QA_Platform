@@ -484,5 +484,8 @@
   "notifications.description": "Qaysi xabarnomalarni email orqali olishni tanlang.",
   "notifications.assessment": "Tekshiruv natijalari",
   "notifications.application": "Ariza holatidagi o‘zgarishlar",
-  "notifications.contact": "Aloqa ma’lumotlari so‘rovlari"
+  "notifications.contact": "Aloqa ma’lumotlari so‘rovlari",
+  "dataExport.download": "Ma’lumotlarimni yuklab olish",
+  "dataExport.pending": "Fayl tayyorlanmoqda…",
+  "dataExport.error": "Faylni yuklab bo‘lmadi. Qayta urinib ko‘ring."
 }

@@ -67,3 +67,15 @@ def list_active_claims(user_id: uuid.UUID) -> list[SkillClaim]:
 
 def known_skill_slugs(slugs: set[str]) -> set[str]:
     return set(Skill.objects.filter(slug__in=slugs).values_list("slug", flat=True))
+
+
+def export_data(user_id: uuid.UUID) -> dict[str, object]:
+    from contexts.skills.models import SkillClaim
+
+    return {
+        "skill_claims": list(
+            SkillClaim.objects.filter(user_id=user_id)
+            .order_by("pk")
+            .values("id", "skill__slug", "level", "source", "created_at", "revoked_at")
+        ),
+    }

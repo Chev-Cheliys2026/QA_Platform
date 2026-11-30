@@ -21,3 +21,35 @@ def public_jobs() -> QuerySet[Job]:
         .filter(Q(closes_at__isnull=True) | Q(closes_at__gt=timezone.now()))
         .order_by("-id")
     )
+
+
+def export_data(user_id: uuid.UUID) -> dict[str, object]:
+    from contexts.jobs.models import Application, ApplicationEvent, ContactRequest
+
+    return {
+        "applications": list(
+            Application.objects.filter(candidate_id=user_id)
+            .order_by("pk")
+            .values(
+                "id",
+                "job_id",
+                "status",
+                "version",
+                "job_revision",
+                "job_title",
+                "cover_letter",
+                "sharing_consent_at",
+                "created_at",
+            )
+        ),
+        "application_events": list(
+            ApplicationEvent.objects.filter(application__candidate_id=user_id)
+            .order_by("pk")
+            .values("application_id", "version", "status", "created_at")
+        ),
+        "contact_requests": list(
+            ContactRequest.objects.filter(application__candidate_id=user_id)
+            .order_by("pk")
+            .values("application_id", "decision", "created_at", "decided_at")
+        ),
+    }
