@@ -166,6 +166,24 @@ def run() -> None:
         page.wait_for_url("**/lab")
         page.locator('.lab-brief a[href="/learn/wiki/bug-reports"]').wait_for()
 
+        mark("interactive HTTP lesson")
+        goto_ready(page, "/learn")
+        page.locator('main a[href="/learn/http-request"]').click()
+        page.wait_for_url("**/learn/http-request")
+        main = page.locator("main")
+        for label, code in (("Kitob topildi", 200), ("Kitob topilmadi", 404),
+                            ("Baza vaqtincha ishlamayapti", 503)):
+            radio = main.get_by_role("radio", name=label)
+            radio.focus()
+            page.keyboard.press("Space")
+            for name in ("So‘rov yuborish", "Keyingi qadam", "Keyingi qadam"):
+                button = main.get_by_role("button", name=name)
+                button.focus()
+                page.keyboard.press("Enter")
+            assert main.locator('[role="status"] code').inner_text() == f"HTTP {code}"
+            assert main.locator('[aria-current="step"]').inner_text() == "Brauzerga javob"
+            main.get_by_role("button", name="Qaytadan boshlash").click()
+
         mark("notification preferences")
         goto_ready(page, "/account/notifications")
         preference = page.locator('input[name="contact_requests"]')
