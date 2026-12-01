@@ -12,7 +12,7 @@ CURRENT_VERSION = "019a8000-0000-7000-8000-000000000006"
 
 
 class Command(BaseCommand):
-    help = "Publish the S6 demo catalog while preserving S3 sessions."
+    help = "Publish the demo lab catalog while preserving existing sessions."
 
     @transaction.atomic
     def handle(self, *args: Any, **options: Any) -> None:
@@ -21,6 +21,8 @@ class Command(BaseCommand):
             defaults={"slug": "shop-lab", "title_key": "lab.shop.title", "is_training": True},
         )
         versions = LabTemplateVersion.objects
+        if not LabTemplate.objects.filter(slug="booking-lab").exists():
+            call_command("loaddata", "fixtures/demo/labs_practice.json")
         if versions.filter(pk=CURRENT_VERSION).exists():
             return
         if not versions.filter(pk=LEGACY_VERSION).exists():

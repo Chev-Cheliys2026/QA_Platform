@@ -1,4 +1,10 @@
 {
+  "practice.booking.title": "Booking Lab",
+  "practice.booking.brief": "A booking team is checking a new cancellation policy. A demo booking can be cancelled at least 24 hours before it starts. Test both sides of the boundary and the boundary itself, then submit one report with steps and expected and actual results.",
+  "practice.orders.title": "Orders Lab",
+  "practice.orders.brief": "A fulfilment team is checking status changes. A demo order must go from active to packed, then shipped. Check the normal sequence and a skipped step, then submit one report with steps and expected and actual results.",
+  "assessment.BOOKING-CANCEL-001": "Cancellation at the 24-hour boundary",
+  "assessment.ORDER-STATE-001": "Order status sequence",
   "learn.title": "QA practice for beginners",
   "learn.intro": "Read a requirement, design tests, then document a finding from Shop Lab.",
   "learn.wiki": "QA reference",

@@ -74,7 +74,7 @@ def run() -> None:
         brief.wait_for(state="visible")
         assert brief.locator("ul li").count() == 3
         assert brief.locator("ol li").count() == 3
-        page.locator('[data-testid="lab-start"]').click()
+        page.locator('[data-lab="shop-lab"] [data-testid="lab-start"]').click()
         page.locator('[data-testid="lab-open"]').wait_for()
         with page.expect_popup() as popup_info:
             page.locator('[data-testid="lab-open"]').click()

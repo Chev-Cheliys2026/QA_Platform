@@ -18,6 +18,7 @@ class LabTemplateVersion(models.Model):
     template = models.ForeignKey(LabTemplate, on_delete=models.PROTECT, related_name="versions")
     version = models.CharField(max_length=32)
     build = models.CharField(max_length=80)
+    skill_slug = models.SlugField(max_length=80, default="bug-reporting")
     defect_selection_count = models.PositiveSmallIntegerField(default=3)
     session_ttl_seconds = models.PositiveIntegerField()
     reset_limit = models.PositiveSmallIntegerField()

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { apiRequest } from "@/lib/api";
 import { ShopLabBrief } from "@/components/shop-lab-brief";
 import { ReportPanel } from "@/components/report-panel";
-import type { Locale } from "@/lib/i18n";
+import { type Locale, translate } from "@/lib/i18n";
 
 type Lab = {
   id: string;
@@ -64,18 +64,23 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
   if (labs.isPending) return <p role="status">{labels.loading}</p>;
   if (labs.isError) return <p role="alert">{labels.error}</p>;
   if (!labs.data?.length) return <p className="empty-state">{labels.empty}</p>;
+  const canStart = !session || ["finished", "expired", "destroyed", "failed"].includes(session.state);
   const signInRequired = start.error?.message === "unauthenticated";
   return (
     <section className="lab-control">
       {labs.data.map((lab) => (
-        <article className={lab.slug === "shop-lab" ? "lab-card lab-card-task" : "lab-card"} key={lab.id}>
+        <article className="lab-card lab-card-task" data-lab={lab.slug} key={lab.id}>
           <div>
             <p className="eyebrow">{labels.training}</p>
-            <h2>{labels.shopTitle}</h2>
+            <h2>{lab.slug === "booking-lab" ? translate(locale, "practice.booking.title")
+              : lab.slug === "orders-lab" ? translate(locale, "practice.orders.title")
+              : labels.shopTitle}</h2>
             <p>{labels.version}: {lab.version} · {lab.build}</p>
           </div>
           {lab.slug === "shop-lab" && <ShopLabBrief locale={locale} />}
-          <button data-testid="lab-start" disabled={start.isPending || Boolean(session)} onClick={() => start.mutate(lab.id)} type="button">
+          {lab.slug === "booking-lab" && <p>{translate(locale, "practice.booking.brief")}</p>}
+          {lab.slug === "orders-lab" && <p>{translate(locale, "practice.orders.brief")}</p>}
+          <button data-testid="lab-start" disabled={start.isPending || !canStart} onClick={() => start.mutate(lab.id)} type="button">
             {start.isPending ? labels.starting : labels.start}
           </button>
         </article>
@@ -93,8 +98,8 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
             </form>
           )}
           <div className="lab-actions">
-            <button disabled={reset.isPending} onClick={() => reset.mutate(session.id)} type="button">{labels.reset}</button>
-            <button disabled={finish.isPending} onClick={() => finish.mutate(session.id)} type="button">{labels.finish}</button>
+            <button disabled={reset.isPending || canStart} onClick={() => reset.mutate(session.id)} type="button">{labels.reset}</button>
+            <button disabled={finish.isPending || canStart} onClick={() => finish.mutate(session.id)} type="button">{labels.finish}</button>
           </div>
         </div>
       )}

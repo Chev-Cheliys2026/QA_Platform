@@ -2,7 +2,7 @@ import uuid
 
 from django.db.models import QuerySet
 
-from contexts.labs.models import LabSession, LabTemplate
+from contexts.labs.models import LabSession, LabTemplate, LabTemplateVersion
 
 
 def published_templates() -> QuerySet[LabTemplate]:
@@ -67,3 +67,7 @@ def export_data(user_id: uuid.UUID) -> dict[str, object]:
             )
         ),
     }
+
+
+def lab_skill_slug(version_id: uuid.UUID) -> str:
+    return LabTemplateVersion.objects.values_list("skill_slug", flat=True).get(pk=version_id)

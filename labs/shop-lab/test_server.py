@@ -167,5 +167,28 @@ class ShopCatalogTests(unittest.TestCase):
         self.trace.assert_not_called()
 
 
+class PracticeRulesTests(unittest.TestCase):
+    def test_booking_boundary_and_fault_trace(self) -> None:
+        runtime = {"build": "booking-lab@1.0.0-1", "behaviors": {}}
+        self.assertEqual(server.practice_action(runtime, 23), "blocked")
+        self.assertEqual(server.practice_action(runtime, 24), "cancelled")
+        self.assertEqual(server.practice_action(runtime, 25), "cancelled")
+        runtime["behaviors"][server.BOOKING_RULE] = {}
+        with patch.object(server, "emit_trace") as trace:
+            self.assertEqual(server.practice_action(runtime, 24), "blocked")
+            trace.assert_called_once_with(runtime, server.BOOKING_RULE)
+
+    def test_order_transitions_and_fault_trace(self) -> None:
+        runtime = {"build": "orders-lab@1.0.0-1", "behaviors": {}, "practice_result": "ready"}
+        self.assertEqual(server.practice_action(runtime, "packed"), "packed")
+        self.assertEqual(server.practice_action(runtime, "shipped"), "blocked")
+        runtime["behaviors"][server.ORDER_RULE] = {}
+        with patch.object(server, "emit_trace") as trace:
+            self.assertEqual(server.practice_action(runtime, "shipped"), "shipped")
+            trace.assert_called_once_with(runtime, server.ORDER_RULE)
+        runtime.update(practice_result="packed")
+        self.assertEqual(server.practice_action(runtime, "shipped"), "shipped")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -5,6 +5,8 @@ from rest_framework import serializers
 from contexts.assessments.rubric import WEIGHTS
 
 SCENARIO_REQUIREMENTS = {
+    "BOOKING-CANCEL-001": "booking",
+    "ORDER-STATE-001": "orders",
     "SHOP-CART-PRICE-001": "cart",
     "SHOP-CART-QTY-002": "cart",
     "SHOP-FILTER-PRICE-004": "catalog",
@@ -29,7 +31,7 @@ class ReportSerializer(serializers.Serializer[Any]):
     )
     impact = serializers.CharField(max_length=1500)
     reproducibility = serializers.ChoiceField(choices=["always", "sometimes", "once"])
-    area = serializers.ChoiceField(choices=["cart", "catalog", "checkout", "orders"])
+    area = serializers.ChoiceField(choices=["cart", "catalog", "checkout", "orders", "booking"])
     requirement = serializers.ChoiceField(choices=list(SCENARIO_REQUIREMENTS))
 
     def validate(self, attrs: dict[str, object]) -> dict[str, object]:
