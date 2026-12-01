@@ -105,7 +105,7 @@ def check_guest_entry(browser: Browser) -> None:
     ]
     page.locator('main a[href="/register"]').click()
     page.wait_for_url("**/register")
-    for path in ("/dashboard", "/lab", "/jobs", "/passport", "/account/profile", "/review"):
+    for path in ("/dashboard", "/learn", "/learn/wiki/requirements", "/lab", "/jobs", "/passport", "/account/profile", "/review"):
         assert goto_ready(page, path) == 200
         assert page.url == f"{BASE_URL}/login"
     context.close()
@@ -153,6 +153,18 @@ def run() -> None:
 
         console_errors: list[str] = []
         page.on("console", lambda message: console_errors.append(message.type) if message.type == "error" else None)
+
+        mark("Uzbek introduction and reference links")
+        goto_ready(page, "/dashboard")
+        page.locator('main a[href="/learn"]').click()
+        page.wait_for_url("**/learn")
+        assert page.locator("main h1").inner_text() == "Boshlovchilar uchun QA amaliyoti"
+        for topic in ("requirements", "test-cases", "bug-reports"):
+            page.locator(f'main a[href="/learn/wiki/{topic}"]').click()
+            page.wait_for_url(f"**/learn/wiki/{topic}")
+        page.locator('main a[href="/lab"]').click()
+        page.wait_for_url("**/lab")
+        page.locator('.lab-brief a[href="/learn/wiki/bug-reports"]').wait_for()
 
         mark("notification preferences")
         goto_ready(page, "/account/notifications")

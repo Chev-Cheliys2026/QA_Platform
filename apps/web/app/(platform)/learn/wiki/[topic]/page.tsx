@@ -1,0 +1,29 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { currentLocale } from "@/components/site-shell";
+import { translate } from "@/lib/i18n";
+import { learningTopics } from "@/lib/learning";
+
+export default async function ReferenceArticle({ params }: { params: Promise<{ topic: string }> }) {
+  const { topic } = await params;
+  const current = learningTopics.find((item) => item === topic);
+  if (!current) notFound();
+  const next = learningTopics[learningTopics.indexOf(current) + 1];
+  const locale = await currentLocale();
+  const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
+  return (
+    <main className="page">
+      <p className="eyebrow">{t("learn.wiki")}</p>
+      <h1 className="title">{t(`learn.${current}.title`)}</h1>
+      <p className="lede">{t(`learn.${current}.body`)}</p>
+      <p>{t(`learn.${current}.example`)}</p>
+      <p>{next ? (
+        <Link href={`/learn/wiki/${next}`}>{t(`learn.${next}.title`)}</Link>
+      ) : (
+        <Link href="/lab">{t("learn.practice")}</Link>
+      )}</p>
+      <p><Link href="/learn">{t("learn.return")}</Link></p>
+    </main>
+  );
+}
