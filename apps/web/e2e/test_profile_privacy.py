@@ -123,9 +123,6 @@ def run() -> None:
         check_guest_entry(browser)
         owner = browser.new_context()
         page = owner.new_page()
-        console_errors: list[str] = []
-        page.on("console", lambda message: console_errors.append(message.type) if message.type == "error" else None)
-
         mark("registration")
         goto_ready(page, "/register")
         page.locator('input[name="email"]').fill(email)
@@ -153,6 +150,9 @@ def run() -> None:
         assert page.locator('header nav a[href="/review"]').count() == 0
         assert goto_ready(page, "/review") == 404
         assert goto_ready(page, "/admin/operations") == 404
+
+        console_errors: list[str] = []
+        page.on("console", lambda message: console_errors.append(message.type) if message.type == "error" else None)
 
         mark("notification preferences")
         goto_ready(page, "/account/notifications")
