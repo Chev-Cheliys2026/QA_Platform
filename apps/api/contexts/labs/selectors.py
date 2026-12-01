@@ -71,3 +71,13 @@ def export_data(user_id: uuid.UUID) -> dict[str, object]:
 
 def lab_skill_slug(version_id: uuid.UUID) -> str:
     return LabTemplateVersion.objects.values_list("skill_slug", flat=True).get(pk=version_id)
+
+
+def count_lab_templates(version_ids: list[uuid.UUID]) -> int:
+    return (
+        LabTemplateVersion.objects.filter(id__in=version_ids)
+        .order_by()
+        .values("template_id")
+        .distinct()
+        .count()
+    )

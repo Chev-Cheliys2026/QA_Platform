@@ -9,6 +9,7 @@ from contexts.identity.services import close_requested_account
 from contexts.jobs.contacts import clear_closed_candidate_projections
 from contexts.labs.services import close_account_lab_sessions
 from contexts.orgs.selectors import active_organization_ids
+from contexts.platform.learning import clear_learning_progress
 from contexts.profiles.services import clear_closed_profile
 
 
@@ -29,6 +30,7 @@ def process_candidate_deletion(*, request_id: uuid.UUID, actor: uuid.UUID) -> bo
 
     clear_closed_candidate_projections(user.id)
     clear_closed_profile(user.id)
+    clear_learning_progress(user.id)
     unpublish_closed_account_evidence(user.id)
     close_account_lab_sessions(user.id)
     record(actor, "candidate_access_closed", "data_deletion_request", request_id, "account_closed")

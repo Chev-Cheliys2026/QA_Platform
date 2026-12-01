@@ -13,6 +13,7 @@ from contexts.identity.selectors import export_data as export_account
 from contexts.jobs.selectors import export_data as export_jobs
 from contexts.labs.selectors import export_data as export_labs
 from contexts.notifications.services import notification_preferences
+from contexts.platform.learning import export_learning_progress
 from contexts.profiles.selectors import export_data as export_profile
 from contexts.skills.selectors import export_data as export_skills
 
@@ -35,6 +36,7 @@ class MyDataExportView(AuthenticatedView):
             export_assessments,
             export_evidence,
             export_jobs,
+            export_learning_progress,
         ):
             data.update(export(owner))
         return JsonResponse(

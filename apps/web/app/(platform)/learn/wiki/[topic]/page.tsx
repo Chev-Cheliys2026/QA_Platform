@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { CompleteLesson } from "@/components/learning-progress";
 import { currentLocale } from "@/components/site-shell";
 import { translate } from "@/lib/i18n";
 import { learningTopics } from "@/lib/learning";
@@ -18,6 +19,7 @@ export default async function ReferenceArticle({ params }: { params: Promise<{ t
       <h1 className="title">{t(`learn.${current}.title`)}</h1>
       <p className="lede">{t(`learn.${current}.body`)}</p>
       <p>{t(`learn.${current}.example`)}</p>
+      <CompleteLesson locale={locale} lesson={current} />
       <p>{next ? (
         <Link href={`/learn/wiki/${next}`}>{t(`learn.${next}.title`)}</Link>
       ) : (
