@@ -50,7 +50,7 @@ def main() -> int:
     )
     parser.add_argument("--skip-runtime", action="store_true")
     args = parser.parse_args()
-    fixtures = args.fixture or sorted(Path("apps/api/fixtures/demo").glob("labs_s*.json"))
+    fixtures = args.fixture or sorted(Path("apps/api/fixtures/demo").glob("labs_*.json"))
     values = set().union(*(oracle_values(fixture) for fixture in fixtures))
     findings: list[str] = []
     for path in args.bundle.rglob("*"):

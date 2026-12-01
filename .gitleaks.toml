@@ -16,3 +16,11 @@ paths = [
   '''(^|/)apps/api/fixtures/demo/labs_s[36]\.json$''',
   '''(^|/)labs/shop-lab/server\.py$''',
 ]
+
+[[allowlists]]
+description = "Opaque, non-secret order practice behavior identifier in its demo fixture"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+regexes = ['''^47c38f591ea2$''']
+paths = ['''(^|/)apps/api/fixtures/demo/labs_practice\.json$''']
