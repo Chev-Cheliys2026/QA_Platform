@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { type Locale, translate } from "@/lib/i18n";
 
 export function ShopLabBrief({ locale }: Readonly<{ locale: Locale }>) {
@@ -20,6 +22,7 @@ export function ShopLabBrief({ locale }: Readonly<{ locale: Locale }>) {
         <li>{t("shopTask.evidence")}</li>
         <li>{t("shopTask.review")}</li>
       </ol>
+      <p><Link href="/learn/wiki/bug-reports">{t("learn.bug-reports.title")}</Link></p>
     </section>
   );
 }

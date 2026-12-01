@@ -9,6 +9,7 @@ export default async function DashboardPage() {
     <main className="page">
       <h1 className="title">{translate(locale, "nav.dashboard")}</h1>
       <p className="lede">{translate(locale, "dashboard.body")}</p>
+      <p><Link href="/learn">{translate(locale, "learn.title")}</Link></p>
       <Link href="/lab">{translate(locale, "nav.lab")}</Link>
     </main>
   );
