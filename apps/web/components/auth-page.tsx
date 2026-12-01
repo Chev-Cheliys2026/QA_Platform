@@ -29,6 +29,7 @@ export async function AuthPage({ mode }: Readonly<{ mode: Mode }>) {
           success: translate(locale, `auth.${mode}.success` as MessageKey),
           error: translate(locale, "auth.error"),
           consent: translate(locale, "auth.consent"),
+          dashboard: translate(locale, "nav.dashboard"),
           missingToken: translate(locale, "auth.missingToken"),
         }}
         locale={locale}

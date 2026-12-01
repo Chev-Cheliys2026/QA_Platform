@@ -58,6 +58,9 @@ class MeSerializer(ApiSerializer):
     email = serializers.EmailField()
     locale = serializers.CharField()
     email_verified = serializers.BooleanField()
+    is_employer = serializers.BooleanField()
+    is_reviewer = serializers.BooleanField()
+    is_staff = serializers.BooleanField()
 
 
 class TotpEnrollmentSerializer(ApiSerializer):

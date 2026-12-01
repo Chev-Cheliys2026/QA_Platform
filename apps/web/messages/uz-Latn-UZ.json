@@ -1,4 +1,7 @@
 {
+  "nav.dashboard": "Kabinet",
+  "dashboard.body": "Mashq laboratoriyasidan boshlang yoki ko‘nikmalar pasportini oching.",
+  "home.start": "Boshlash",
   "brand.name": "QA Uz",
   "nav.home": "Hikoya",
   "nav.lab": "Laboratoriya",
