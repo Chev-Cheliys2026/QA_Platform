@@ -10,6 +10,12 @@ import { ApplyForm } from "@/components/applications-panel";
 import { apiRequest } from "@/lib/api";
 import { translate, type Locale, type MessageKey } from "@/lib/i18n";
 
+const skillPractice = [
+  ["bug-reporting", "shop-lab", "jobs.bugReportingLab"],
+  ["requirements-analysis", "booking-lab", "practice.booking.title"],
+  ["test-design", "orders-lab", "practice.orders.title"],
+] as const;
+
 type Mode = "public" | "manage" | "moderate" | "opportunities";
 type Opportunity = {
   job: Job;
@@ -193,7 +199,9 @@ function JobCard({ job, mode, t, locale, edit, opportunity }: {
       {opportunity && <section>
         <p>{t("coverage")} {opportunity.confirmed.length}/{opportunity.confirmed.length + opportunity.missing.length}</p>
         {opportunity.missing.length > 0 && <p>{t("missing")} — {list(opportunity.missing)}</p>}
-        {opportunity.missing.includes("bug-reporting") && <p><Link href="/lab">{t("bugReportingLab")}</Link></p>}
+        {skillPractice.filter(([skill]) => opportunity.missing.includes(skill)).map(([skill, lab, label]) => (
+          <p key={skill}><Link href={`/lab#lab-${lab}`}>{translate(locale, label)}</Link></p>
+        ))}
         {(["level", "format", "language"] as const).map((factor) => {
           const matched = opportunity[`${factor}_matches`];
           return matched !== null && <p key={factor}>{t(`${factor}Factor`)} — {t(matched ? "match" : "mismatch")}</p>;
@@ -259,9 +267,13 @@ export function JobsPanel({ locale, mode }: { locale: Locale; mode: Mode }) {
     <main className="page">
       <h1 className="title">{t(mode)}</h1>
       {mode === "public" && <p>
-        <Link href="/jobs/manage">{t("manage")}</Link>{" · "}
         <Link href="/jobs/applications">{translate(locale, "applications.mine")}</Link>{" · "}
         <Link href="/jobs/opportunities">{t("opportunities")}</Link>
+      </p>}
+      {mode === "opportunities" && <p>
+        <Link href="/passport">{translate(locale, "nav.passport")}</Link>{" · "}
+        <Link href="/jobs">{t("public")}</Link>{" · "}
+        <Link href="/jobs/applications">{translate(locale, "applications.mine")}</Link>
       </p>}
       {mode === "manage" && <p>
         <Link href="/jobs/inbox">{translate(locale, "applications.inbox")}</Link>{" · "}

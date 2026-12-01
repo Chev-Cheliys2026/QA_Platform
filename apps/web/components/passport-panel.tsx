@@ -8,7 +8,7 @@ import { type FormEvent, useState } from "react";
 import { assessmentLabel } from "@/components/report-panel";
 import type { Verification } from "@/components/verify-panel";
 import { apiRequest } from "@/lib/api";
-import type { Locale } from "@/lib/i18n";
+import { type Locale, translate } from "@/lib/i18n";
 
 type Skill = { id: string; slug: string; name: string };
 type Claim = Skill & { skill_id: string; level: string; source: string };
@@ -55,6 +55,9 @@ export function PassportPanel({ locale, labels }: Readonly<{ locale: Locale; lab
       <section className="passport-section"><h2>{labels.course} · {data.course.length}</h2><p>{labels.courseEmpty}</p></section>
       <section className="passport-section verified">
         <h2>{labels.verified} · {count}</h2>
+        {tab === "candidate" && (
+          <p><Link href="/jobs/opportunities">{translate(locale, "jobs.opportunities")}</Link></p>
+        )}
         {evidence.length === 0 && <p>{labels.verifiedEmpty}</p>}
         {evidence.map((entry) => (
           <article className="skill-row" key={entry.id}>
