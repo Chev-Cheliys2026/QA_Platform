@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { apiRequest } from "@/lib/api";
 import { ShopLabBrief } from "@/components/shop-lab-brief";
@@ -42,6 +42,14 @@ function sessionRequestKey(): string {
 export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, string>; locale: Locale }>) {
   const [session, setSession] = useState<Session>();
   const labs = useQuery({ queryKey: ["labs"], queryFn: () => apiRequest<Lab[]>("/labs") });
+  const catalog = labs.data;
+  useEffect(() => {
+    const target = window.location.hash.slice(1);
+    if (catalog?.some(({ slug }) => target === `lab-${slug}`)) {
+      document.getElementById(target)?.scrollIntoView();
+    }
+  }, [catalog]);
+
   const start = useMutation({
     mutationFn: (id: string) =>
       apiRequest<Session>(`/labs/${id}/sessions`, {
@@ -69,7 +77,7 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
   return (
     <section className="lab-control">
       {labs.data.map((lab) => (
-        <article className="lab-card lab-card-task" data-lab={lab.slug} key={lab.id}>
+        <article className="lab-card lab-card-task" data-lab={lab.slug} id={`lab-${lab.slug}`} key={lab.id}>
           <div>
             <p className="eyebrow">{labels.training}</p>
             <h2>{lab.slug === "booking-lab" ? translate(locale, "practice.booking.title")

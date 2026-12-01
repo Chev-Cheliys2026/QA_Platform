@@ -148,6 +148,9 @@ export function ApplicationsPanel({ candidate, locale }: { candidate: boolean; l
   return (
     <main className="page">
       <h1 className="title">{t(candidate ? "mine" : "inbox")}</h1>
+      <p><Link href={candidate ? "/jobs/opportunities" : "/jobs/manage"}>
+        {translate(locale, candidate ? "jobs.opportunities" : "jobs.manage")}
+      </Link></p>
       {list.isPending && <p role="status">{t("loading")}</p>}
       {list.isError && <p role="alert">{requestError(list.error, t)}</p>}
       {list.isSuccess && list.data.length === 0 && <p>{t("empty")}</p>}
