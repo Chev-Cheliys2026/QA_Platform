@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { apiRequest } from "@/lib/api";
+import { ShopLabBrief } from "@/components/shop-lab-brief";
 import { ReportPanel } from "@/components/report-panel";
 import type { Locale } from "@/lib/i18n";
 
@@ -67,12 +68,13 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
   return (
     <section className="lab-control">
       {labs.data.map((lab) => (
-        <article className="lab-card" key={lab.id}>
+        <article className={lab.slug === "shop-lab" ? "lab-card lab-card-task" : "lab-card"} key={lab.id}>
           <div>
             <p className="eyebrow">{labels.training}</p>
             <h2>{labels.shopTitle}</h2>
             <p>{labels.version}: {lab.version} · {lab.build}</p>
           </div>
+          {lab.slug === "shop-lab" && <ShopLabBrief locale={locale} />}
           <button data-testid="lab-start" disabled={start.isPending || Boolean(session)} onClick={() => start.mutate(lab.id)} type="button">
             {start.isPending ? labels.starting : labels.start}
           </button>
