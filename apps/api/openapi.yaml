@@ -3295,10 +3295,19 @@ components:
           type: string
         email_verified:
           type: boolean
+        is_employer:
+          type: boolean
+        is_reviewer:
+          type: boolean
+        is_staff:
+          type: boolean
       required:
       - email
       - email_verified
       - id
+      - is_employer
+      - is_reviewer
+      - is_staff
       - locale
     ModeEnum:
       enum:

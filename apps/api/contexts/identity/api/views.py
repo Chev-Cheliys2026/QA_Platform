@@ -11,6 +11,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from contexts.assessments.selectors import reviewer_queue
 from contexts.identity.api.serializers import (
     AuthStatusSerializer,
     LoginResponseSerializer,
@@ -37,6 +38,7 @@ from contexts.identity.exceptions import (
     TwoFactorRequiredError,
 )
 from contexts.identity.models import Identity, Session
+from contexts.identity.selectors import is_active_staff
 from contexts.identity.services import (
     begin_totp_enrollment,
     complete_two_factor,
@@ -50,6 +52,7 @@ from contexts.identity.services import (
     rotate_session,
     verify_email_token,
 )
+from contexts.orgs.selectors import active_organization_ids
 from platform_api.problems import problem
 
 
@@ -291,6 +294,9 @@ class MeView(AuthenticatedView):
                 "email": identity.email_normalized,
                 "locale": user.locale,
                 "email_verified": identity.verified_at is not None,
+                "is_employer": bool(active_organization_ids(user.id)),
+                "is_reviewer": reviewer_queue(user.id).exists(),
+                "is_staff": is_active_staff(user.id),
             }
         )
 

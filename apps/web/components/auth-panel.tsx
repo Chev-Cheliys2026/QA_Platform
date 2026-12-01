@@ -1,6 +1,8 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { type FormEvent, useSyncExternalStore } from "react";
 
 import { apiRequest, fragmentToken } from "@/lib/api";
@@ -17,6 +19,7 @@ type Labels = {
   error: string;
   consent: string;
   missingToken: string;
+  dashboard: string;
 };
 type LegalDocument = { id: string; content_template: string };
 
@@ -30,6 +33,7 @@ export function AuthPanel({
   locale,
   labels,
 }: Readonly<{ mode: Mode; locale: Locale; labels: Labels }>) {
+  const router = useRouter();
   const token = useSyncExternalStore(
     subscribeToHashChange,
     () => fragmentToken(window.location.hash),
@@ -41,6 +45,9 @@ export function AuthPanel({
     enabled: mode === "register",
   });
   const mutation = useMutation({
+    onSuccess: (result) => {
+      if (mode === "login" && result?.status === "authenticated") router.refresh();
+    },
     mutationFn: (payload: Record<string, unknown>) => {
       const routes: Record<Mode, string> = {
         register: "/auth/register",
@@ -49,7 +56,7 @@ export function AuthPanel({
         reset: token ? "/auth/password/confirm" : "/auth/password/reset",
         invitation: "/org-invitations/accept",
       };
-      return apiRequest(routes[mode], { method: "POST", body: JSON.stringify(payload) });
+      return apiRequest<{ status?: string }>(routes[mode], { method: "POST", body: JSON.stringify(payload) });
     },
   });
 
@@ -115,6 +122,9 @@ export function AuthPanel({
         </button>
       )}
       {mutation.isSuccess && <p role="status">{labels.success}</p>}
+      {mode === "login" && mutation.data?.status === "authenticated" && (
+        <Link href="/dashboard" prefetch={false}>{labels.dashboard}</Link>
+      )}
       {mutation.isError && <p role="alert">{labels.error}</p>}
     </form>
   );
