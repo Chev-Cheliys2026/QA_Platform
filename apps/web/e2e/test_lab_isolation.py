@@ -70,6 +70,10 @@ def run() -> None:
             else None,
         )
         page.goto(f"{APP_URL}/lab")
+        brief = page.locator(".lab-brief")
+        assert brief.is_visible()
+        assert brief.locator("ul li").count() == 3
+        assert brief.locator("ol li").count() == 3
         page.locator('[data-testid="lab-start"]').click()
         page.locator('[data-testid="lab-open"]').wait_for()
         with page.expect_popup() as popup_info:

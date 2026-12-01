@@ -446,3 +446,9 @@ a {
   margin: 0 0 0.75rem;
   white-space: pre-wrap;
 }
+
+.lab-card-task { display: grid; gap: 1.25rem; justify-content: stretch; }
+.lab-card-task > button { justify-self: start; }
+.lab-brief { border-top: 1px solid var(--line); padding-top: 1rem; }
+.lab-brief p, .lab-brief li { max-width: 70ch; }
+.lab-brief li + li { margin-top: .35rem; }
