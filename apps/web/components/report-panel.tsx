@@ -37,13 +37,19 @@ type Submission = {
 type Session = { id: string; report_build: string };
 type Labels = (key: string) => string;
 
-const requirements = [
+const shopRequirements = [
   ["cart", "SHOP-CART-PRICE-001"],
   ["cart", "SHOP-CART-QTY-002"],
   ["catalog", "SHOP-FILTER-PRICE-004"],
   ["checkout", "SHOP-CHECKOUT-EMAIL-006"],
   ["orders", "SHOP-ORDER-AUTH-009"],
 ] as const;
+
+function requirementsFor(build: string): readonly (readonly [string, string])[] {
+  if (build.startsWith("booking-lab@")) return [["booking", "BOOKING-CANCEL-001"]];
+  if (build.startsWith("orders-lab@")) return [["orders", "ORDER-STATE-001"]];
+  return shopRequirements;
+}
 
 const longFields = ["preconditions", "steps", "expected", "actual", "evidence_refs", "impact"] as const;
 
@@ -55,6 +61,7 @@ function ReportForm({ initial, build, t, busy, onSave, onCancel }: {
   initial?: Report; build: string; t: Labels; busy: boolean;
   onSave: (report: Report) => void; onCancel: () => void;
 }) {
+  const requirements = requirementsFor(build);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);

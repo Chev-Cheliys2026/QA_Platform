@@ -460,3 +460,36 @@ def test_tc_s4_access_001_report_and_review_boundaries(scenario: Scenario) -> No
         for url, body in writes[:-1]:
             assert _post(foreign, url, body).status_code == 404
         assert _post(foreign, *writes[-1]).status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("slug", "skill"),
+    [("booking-lab", "requirements-analysis"), ("orders-lab", "test-design")],
+)
+def test_practice_lab_review_issues_the_configured_skill(
+    scenario: Scenario, slug: str, skill: str
+) -> None:
+    call_command("seed_shop_lab", verbosity=0)
+    template = LabTemplate.objects.get(slug=slug)
+    session, _ = create_session(
+        user_id=scenario.reviewer.id, template_id=template.id, idempotency_key=uuid.uuid4()
+    )
+    choice = session.defects.select_related("defect").get()
+    scenario.owner, scenario.reviewer = scenario.reviewer, scenario.outsider
+    scenario.session = session
+    scenario.report.update(
+        build=f"{session.template_version.build}-{session.seed}",
+        area=choice.defect.grading_policy["area"],
+        requirement=choice.defect.requirements_ref,
+    )
+    accept_demo_trace(scenario)
+    report_id = submit(scenario)
+    assignment = assign(scenario, report_id, scenario.reviewer)
+    reviewer = _client(scenario.reviewer)
+    score(reviewer, assignment, {**WEIGHTS, "reproduction": 10})
+    assert (
+        _post(reviewer, f"/api/v1/review/{assignment}/finalize", {"confirmed": True}).status_code
+        == 204
+    )
+    passport = _client(scenario.owner).get("/api/v1/me/passport").json()
+    assert [item["slug"] for item in passport["verified"]] == [skill]

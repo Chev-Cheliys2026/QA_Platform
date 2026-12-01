@@ -111,6 +111,8 @@ def _params_for(defect: LabDefect, rng: random.Random) -> dict[str, object]:
         "LD-13",
         "LD-14",
         "LD-15",
+        "PRACTICE-1",
+        "PRACTICE-2",
     }:
         return {}
     raise ValueError("Unsupported defect")

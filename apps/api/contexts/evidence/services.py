@@ -12,6 +12,7 @@ from contexts.audit.services import record
 from contexts.evidence.models import Evidence, EvidenceRevocation, EvidenceVisibility
 from contexts.evidence.policies import owns_evidence
 from contexts.identity.selectors import is_active_staff, lock_active_user
+from contexts.labs.selectors import lab_skill_slug
 from contexts.notifications.services import enqueue_event
 
 
@@ -86,7 +87,7 @@ def apply_final_assessment(
         template_version_id=template_version_id,
         rubric_version=rubric_version,
         issuer="QA Uz",
-        skill_slug="bug-reporting",
+        skill_slug=lab_skill_slug(template_version_id),
         score=score,
         issued_at=now,
         valid_until=valid_until(now),
