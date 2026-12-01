@@ -71,7 +71,7 @@ def run() -> None:
         )
         page.goto(f"{APP_URL}/lab")
         brief = page.locator(".lab-brief")
-        assert brief.is_visible()
+        brief.wait_for(state="visible")
         assert brief.locator("ul li").count() == 3
         assert brief.locator("ol li").count() == 3
         page.locator('[data-testid="lab-start"]').click()
