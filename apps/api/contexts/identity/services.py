@@ -236,6 +236,26 @@ def complete_two_factor(*, challenge_token: str, code: str) -> tuple[Session, st
 
 
 @transaction.atomic
+def request_email_verification(*, email: str, client_ip: str) -> None:
+    normalized = normalize_email(email)
+    check_throttle(
+        scope="email.account", subject=normalized, limit=settings.AUTH_EMAIL_ACCOUNT_LIMIT
+    )
+    check_throttle(scope="email.ip", subject=client_ip, limit=settings.AUTH_EMAIL_IP_LIMIT)
+    identity = Identity.objects.filter(
+        email_normalized=normalized, verified_at__isnull=True
+    ).first()
+    if identity is None or not lock_active_user(identity.user_id):
+        return
+    token, _ = _create_action_token(
+        user=identity.user,
+        purpose=ActionToken.Purpose.VERIFY_EMAIL,
+        ttl_seconds=settings.AUTH_ACTION_TOKEN_TTL_SECONDS,
+    )
+    enqueue_auth_email(kind="auth.verify_email", token_record_id=token.id)
+
+
+@transaction.atomic
 def request_password_reset(*, email: str, client_ip: str) -> None:
     normalized = normalize_email(email)
     check_throttle(

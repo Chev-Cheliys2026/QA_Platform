@@ -46,6 +46,7 @@ from contexts.identity.services import (
     confirm_totp_enrollment,
     login,
     register_user,
+    request_email_verification,
     request_password_reset,
     revoke_all_sessions,
     revoke_session,
@@ -205,6 +206,25 @@ class PasswordResetRequestView(CsrfProtectedAPIView):
         serializer.is_valid(raise_exception=True)
         try:
             request_password_reset(client_ip=client_ip(request), **serializer.validated_data)
+        except RateLimitedError:
+            response = problem(
+                request, code="rate_limited", status_code=429, detail="Try again later."
+            )
+            response["Retry-After"] = str(settings.AUTH_THROTTLE_WINDOW_SECONDS)
+            return response
+        return Response({"status": "accepted"}, status=status.HTTP_202_ACCEPTED)
+
+
+class EmailVerificationRequestView(CsrfProtectedAPIView):
+    authentication_classes: list[type[Any]] = []
+    permission_classes: list[type[Any]] = []
+
+    @extend_schema(request=PasswordResetRequestSerializer, responses={202: AuthStatusSerializer})
+    def post(self, request: Request) -> Response:
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            request_email_verification(client_ip=client_ip(request), **serializer.validated_data)
         except RateLimitedError:
             response = problem(
                 request, code="rate_limited", status_code=429, detail="Try again later."

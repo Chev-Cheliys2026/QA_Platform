@@ -8,7 +8,7 @@ import { type FormEvent, useSyncExternalStore } from "react";
 import { apiRequest, fragmentToken } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 
-type Mode = "register" | "login" | "verify" | "reset" | "invitation";
+type Mode = "register" | "resend" | "login" | "verify" | "reset" | "invitation";
 type Labels = {
   email: string;
   password: string;
@@ -20,6 +20,11 @@ type Labels = {
   consent: string;
   missingToken: string;
   dashboard: string;
+  login: string;
+  reset: string;
+  resend: string;
+  invalidToken: string;
+  passwordChanged: string;
 };
 type LegalDocument = { id: string; content_template: string };
 
@@ -51,6 +56,7 @@ export function AuthPanel({
     mutationFn: (payload: Record<string, unknown>) => {
       const routes: Record<Mode, string> = {
         register: "/auth/register",
+        resend: "/auth/verify-email/resend",
         login: "/auth/login",
         verify: "/auth/verify-email",
         reset: token ? "/auth/password/confirm" : "/auth/password/reset",
@@ -72,7 +78,7 @@ export function AuthPanel({
       });
     } else if (mode === "login") {
       mutation.mutate({ email: data.get("email"), password: data.get("password") });
-    } else if (mode === "reset" && !token) {
+    } else if ((mode === "reset" && !token) || mode === "resend") {
       mutation.mutate({ email: data.get("email") });
     } else if (mode === "reset") {
       mutation.mutate({ token, new_password: data.get("newPassword") });
@@ -84,7 +90,7 @@ export function AuthPanel({
   const needsToken = mode === "verify" || mode === "invitation";
   return (
     <form className="auth-form" onSubmit={submit}>
-      {(mode === "register" || mode === "login" || (mode === "reset" && !token)) && (
+      {(mode === "register" || mode === "login" || ((mode === "reset" && !token) || mode === "resend")) && (
         <label>
           <span>{labels.email}</span>
           <input autoComplete="email" name="email" required type="email" />
@@ -121,11 +127,22 @@ export function AuthPanel({
           {mutation.isPending ? labels.pending : labels.submit}
         </button>
       )}
-      {mutation.isSuccess && <p role="status">{labels.success}</p>}
+      {mutation.isSuccess && <p role="status">
+        {mutation.data?.status === "password_changed" ? labels.passwordChanged : labels.success}
+      </p>}
       {mode === "login" && mutation.data?.status === "authenticated" && (
         <Link href="/dashboard" prefetch={false}>{labels.dashboard}</Link>
       )}
-      {mutation.isError && <p role="alert">{labels.error}</p>}
+      {mutation.isError && <p role="alert">
+        {mutation.error.message === "invalid_token" ? labels.invalidToken : labels.error}
+      </p>}
+      {mode === "login" && !mutation.isSuccess && <Link href="/reset-password">{labels.reset}</Link>}
+      {(mode === "register" || mode === "verify" || mode === "login") &&
+        mutation.data?.status !== "authenticated" && <Link href="/resend-verification">{labels.resend}</Link>}
+      {(mode === "resend" || (mode === "verify" && mutation.isSuccess) ||
+        mutation.data?.status === "password_changed") && <Link href="/login">{labels.login}</Link>}
+      {mode === "reset" && token && mutation.error?.message === "invalid_token" &&
+        <Link href="/reset-password">{labels.reset}</Link>}
     </form>
   );
 }
