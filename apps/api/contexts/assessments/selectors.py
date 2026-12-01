@@ -112,3 +112,12 @@ def export_data(user_id: uuid.UUID) -> dict[str, object]:
             for version in versions
         ],
     }
+
+
+def submitted_lab_versions(user_id: uuid.UUID) -> list[uuid.UUID]:
+    return list(
+        Submission.objects.filter(owner_id=user_id, submitted_at__isnull=False)
+        .order_by()
+        .values_list("template_version_id", flat=True)
+        .distinct()
+    )

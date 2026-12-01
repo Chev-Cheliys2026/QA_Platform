@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { CompleteLesson } from "@/components/learning-progress";
 import { type Locale, translate } from "@/lib/i18n";
 
 import styles from "./http-request-lesson.module.css";
@@ -52,6 +53,7 @@ export function HttpRequestLesson({ locale }: Readonly<{ locale: Locale }>) {
         {last && <code>HTTP {codes[scenario]}</code>}
       </div>
 
+      {last && <CompleteLesson locale={locale} lesson="http-request" />}
       <div className={styles.actions}>
         <button type="button" aria-disabled={index === 0} onClick={() => setIndex(Math.max(0, index - 1))}>
           {t("httpLesson.previous")}

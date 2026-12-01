@@ -1437,6 +1437,45 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/me/learning-progress:
+    get:
+      operationId: me_learning_progress_retrieve
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningProgress'
+          description: ''
+    post:
+      operationId: me_learning_progress_create
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LessonCompletion'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LessonCompletion'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LessonCompletion'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningProgress'
+          description: ''
   /api/v1/me/notification-preferences:
     get:
       operationId: me_notification_preferences_retrieve
@@ -3247,6 +3286,26 @@ components:
       - session_id
       - timestamp
       - version
+    LearningProgress:
+      type: object
+      properties:
+        lessons:
+          type: array
+          items:
+            $ref: '#/components/schemas/LessonEnum'
+        labs:
+          type: integer
+        level:
+          type: integer
+        achievements:
+          type: array
+          items:
+            type: string
+      required:
+      - achievements
+      - labs
+      - lessons
+      - level
     LegalDocument:
       type: object
       properties:
@@ -3273,6 +3332,25 @@ components:
       - purpose
       - slug
       - version
+    LessonCompletion:
+      type: object
+      properties:
+        lesson:
+          $ref: '#/components/schemas/LessonEnum'
+      required:
+      - lesson
+    LessonEnum:
+      enum:
+      - requirements
+      - test-cases
+      - bug-reports
+      - http-request
+      type: string
+      description: |-
+        * `requirements` - requirements
+        * `test-cases` - test-cases
+        * `bug-reports` - bug-reports
+        * `http-request` - http-request
     LevelEnum:
       enum:
       - beginner

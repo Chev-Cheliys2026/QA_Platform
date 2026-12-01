@@ -91,6 +91,7 @@ SPECTACULAR_SETTINGS = {
             "withdrawn",
         ],
         "StatusEnum": ["active", "expired", "revoked", "invalid"],
+        "LessonEnum": ["requirements", "test-cases", "bug-reports", "http-request"],
         "LevelEnum": "contexts.skills.models.SkillClaim.Level",
     },
     "TITLE": "QA Uz API",
