@@ -18,6 +18,7 @@ export default async function LearningPage() {
           </li>
         ))}
       </ol>
+      <p><Link href="/learn/http-request">{t("httpLesson.title")}</Link></p>
       <p><Link href="/lab">{t("learn.practice")}</Link></p>
     </main>
   );
