@@ -1,5 +1,9 @@
-import { AuthPage } from "@/components/auth-page";
+import { redirect } from "next/navigation";
 
-export default function LoginPage() {
+import { AuthPage } from "@/components/auth-page";
+import { currentSession } from "@/lib/server-session";
+
+export default async function LoginPage() {
+  if (await currentSession()) redirect("/dashboard");
   return <AuthPage mode="login" />;
 }

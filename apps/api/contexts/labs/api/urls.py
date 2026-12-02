@@ -1,6 +1,7 @@
 from django.urls import path
 
 from contexts.labs.api.views import (
+    ActiveLabSessionsView,
     InternalLabLaunchView,
     InternalLabStateView,
     InternalLabTraceView,
@@ -12,6 +13,7 @@ from contexts.labs.api.views import (
 )
 
 urlpatterns = [
+    path("me/lab-sessions/active", ActiveLabSessionsView.as_view(), name="lab-active"),
     path("labs", LabListView.as_view(), name="labs-list"),
     path("labs/<uuid:template_id>/sessions", LabSessionCreateView.as_view(), name="lab-start"),
     path("lab-sessions/<uuid:session_id>", LabSessionDetailView.as_view(), name="lab-session"),

@@ -9,8 +9,8 @@ export default async function LabPage() {
   return (
     <main className="page">
       <p className="eyebrow">{translate(locale, "lab.eyebrow")}</p>
-      <h1 className="title">{translate(locale, "lab.title")}</h1>
-      <p className="lede">{translate(locale, "lab.body")}</p>
+      <h1 className="title">{translate(locale, "journey.catalogTitle")}</h1>
+      <p className="lede">{translate(locale, "journey.catalogIntro")}</p>
       <LabPanel locale={locale} labels={Object.fromEntries(keys.map((key) => [key, translate(locale, `lab.${key}` as MessageKey)]))} />
     </main>
   );
