@@ -12,11 +12,17 @@ export type EvidenceIssuerDetails = {
   issuer: string;
   issuer_type: "platform" | "employer";
   issuer_organization_name: string | null;
+  employer_task_title: string | null;
 };
 
 export function EvidenceIssuer({ entry, locale }: { entry: EvidenceIssuerDetails; locale: Locale }) {
   const issuerType = translate(locale, `assessment.issuer_${entry.issuer_type}`);
-  return `${issuerType} · ${entry.issuer_organization_name ?? entry.issuer}`;
+  return <>
+    {issuerType} · {entry.issuer_organization_name ?? entry.issuer}
+    {entry.employer_task_title && (
+      <> · <span>{translate(locale, "tasks.relatedTask")} {entry.employer_task_title}</span></>
+    )}
+  </>;
 }
 
 export function ConfirmedSkillLevels({ skills, locale }: { skills: VerifiedSkill[]; locale: Locale }) {

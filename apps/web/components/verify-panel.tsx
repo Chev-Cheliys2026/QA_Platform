@@ -46,7 +46,7 @@ export function VerifyPanel({
       <h2>{data.skill}</h2>
       <p role="status">{t(`evidence_${data.status}`)}</p>
       <dl className="s4-details">
-        <dt>{t("issuer")}</dt><dd><EvidenceIssuer entry={data} locale={locale} /></dd>
+        <dt>{t("issuer")}</dt><dd id={data.employer_task_title ? "employer-task" : undefined}><EvidenceIssuer entry={data} locale={locale} /></dd>
         <dt>{translate(locale, "assessment.confirmedLevel")}</dt>
         <dd>{translate(locale, `passport.${data.confirmed_level}`)}</dd>
         <dt>{t("issued")}</dt><dd><time dateTime={data.issued_at}>{date(data.issued_at)}</time></dd>
