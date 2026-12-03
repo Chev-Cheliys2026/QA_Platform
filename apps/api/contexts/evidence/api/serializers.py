@@ -11,6 +11,7 @@ class EvidenceIssuerSerializer(serializers.Serializer[Any]):
     issuer_type = serializers.ChoiceField(choices=IssuerType.choices)
     issuer_organization = serializers.UUIDField(allow_null=True)
     issuer_organization_name = serializers.CharField(allow_null=True)
+    employer_task_title = serializers.CharField(allow_null=True)
 
 
 class EvidenceSerializer(EvidenceIssuerSerializer):
@@ -41,3 +42,7 @@ class RevocationSerializer(serializers.Serializer[Any]):
     reason = serializers.ChoiceField(
         choices=["assessment_error", "integrity_issue", "policy_violation"]
     )
+
+
+class OrganizationRevocationSerializer(serializers.Serializer[Any]):
+    revoked = serializers.IntegerField()

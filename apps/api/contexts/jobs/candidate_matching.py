@@ -16,6 +16,8 @@ from contexts.evidence.selectors import (
     recruiting_evidence,
 )
 from contexts.jobs.access import candidate_matching_jobs
+from contexts.jobs.employer_tasks import company_tasks
+from contexts.jobs.models import EmployerOffer
 from contexts.labs.selectors import published_training_slugs
 from contexts.matching.services import coverage
 from contexts.profiles.selectors import employer_discoverable_profiles
@@ -33,6 +35,21 @@ class CandidateMatch:
 
 def platform_covered_skills(evidence: list[RecruitingEvidence]) -> set[str]:
     return {item["skill_slug"] for item in evidence if item["issuer_type"] == "platform"}
+
+
+def assignment_path(
+    evidence: RecruitingEvidence,
+    lab_slugs: dict[uuid.UUID, str],
+    employer_assignments: dict[uuid.UUID, uuid.UUID],
+) -> str | None:
+    version = evidence["template_version_id"]
+    if evidence["issuer_type"] == "platform" and version is not None:
+        slug = lab_slugs.get(version)
+        return f"/lab#lab-{slug}" if slug else None
+    offer = evidence["employer_offer_id"]
+    if offer is not None and offer in employer_assignments:
+        return f"/jobs/tasks/assignment/{employer_assignments[offer]}"
+    return f"/verify/{evidence['id']}#employer-task" if evidence["employer_task_title"] else None
 
 
 def candidate_matches(
@@ -120,8 +137,19 @@ def candidate_matches(
             item["template_version_id"]
             for match in page.object_list
             for item in match.evidence
-            if item["issuer_type"] == "platform"
+            if item["issuer_type"] == "platform" and item["template_version_id"] is not None
         }
+    )
+    offer_ids = {
+        item["employer_offer_id"]
+        for match in page.object_list
+        for item in match.evidence
+        if item["employer_offer_id"] is not None
+    }
+    employer_assignments = dict(
+        EmployerOffer.objects.filter(
+            pk__in=offer_ids, assignment__task_id__in=company_tasks(actor).values("id")
+        ).values_list("id", "assignment_id")
     )
     results = []
     for match in page.object_list:
@@ -140,13 +168,9 @@ def candidate_matches(
                         "issuer_organization": item["issuer_organization"],
                         "issuer_organization_name": item["issuer_organization_name"],
                         "valid_until": item["valid_until"],
+                        "employer_task_title": item["employer_task_title"],
                         "verification_path": f"/verify/{item['id']}",
-                        "assignment_path": (
-                            f"/lab#lab-{slug}"
-                            if item["issuer_type"] == "platform"
-                            and (slug := lab_slugs.get(item["template_version_id"]))
-                            else None
-                        ),
+                        "assignment_path": assignment_path(item, lab_slugs, employer_assignments),
                         "expiring_soon": item["valid_until"] <= expiring_on,
                         "needs_attention": (
                             item["issuer_organization"] in high_volume

@@ -10,11 +10,11 @@ from django.db import transaction
 from django.utils import timezone
 
 from contexts.audit.services import record
-from contexts.evidence.models import Evidence, EvidenceRevocation, EvidenceVisibility
+from contexts.evidence.models import Evidence, EvidenceRevocation, EvidenceVisibility, IssuerType
 from contexts.evidence.policies import owns_evidence
 from contexts.identity.selectors import is_active_staff, lock_active_user
 from contexts.labs.selectors import lab_skill_and_difficulty
-from contexts.notifications.services import enqueue_event
+from contexts.notifications.services import enqueue_event, enqueue_notice
 from platform_api.skill_levels import SkillLevel, level_rank
 
 
@@ -38,6 +38,12 @@ def integrity_hash(evidence: Evidence) -> str:
         "valid_until": evidence.valid_until.astimezone(UTC).isoformat(),
         "source": evidence.source,
     }
+    if evidence.issuer_type == IssuerType.EMPLOYER and evidence.employer_offer_id is not None:
+        payload.update(
+            version=3,
+            employer_offer=str(evidence.employer_offer_id),
+            employer_task_title=evidence.employer_task_title,
+        )
     return hashlib.sha256(
         json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
@@ -124,6 +130,87 @@ def apply_final_assessment(
     )
     record(reviewer_id, "evidence_issued", "evidence", evidence.id, "")
     return evidence.id
+
+
+@transaction.atomic
+def issue_employer_evidence(
+    *,
+    offer_id: uuid.UUID,
+    candidate_id: uuid.UUID,
+    organization_id: uuid.UUID,
+    issuer: str,
+    skill: str,
+    level: str,
+    task_title: str,
+    issued_at: datetime,
+) -> uuid.UUID:
+    evidence = Evidence(
+        employer_offer_id=offer_id,
+        employer_task_title=task_title,
+        subject_id=candidate_id,
+        issuer_type=IssuerType.EMPLOYER,
+        issuer_organization=organization_id,
+        issuer=issuer,
+        skill_slug=skill,
+        confirmed_level=level,
+        issued_at=issued_at,
+        valid_until=valid_until(issued_at),
+        source="employer_review",
+    )
+    evidence.integrity_hash = integrity_hash(evidence)
+    evidence.save(force_insert=True)
+    enqueue_event(
+        kind="evidence.issued", aggregate_type="evidence.evidence", aggregate_id=evidence.id
+    )
+    record(candidate_id, "employer_evidence_issued", "evidence", evidence.id, "")
+    return evidence.id
+
+
+@transaction.atomic
+def revoke_employer_offer(
+    actor: uuid.UUID, offer_id: uuid.UUID, organization_id: uuid.UUID, reason: str
+) -> None:
+    evidence = (
+        Evidence.objects.select_for_update()
+        .filter(
+            issuer_type=IssuerType.EMPLOYER,
+            issuer_organization=organization_id,
+            employer_offer_id=offer_id,
+        )
+        .first()
+    )
+    if evidence is not None and not hasattr(evidence, "revocation"):
+        _revoke(evidence, actor, reason)
+        record(actor, "employer_evidence_revoked", "evidence", evidence.id, reason)
+
+
+@transaction.atomic
+def revoke_organization_evidence(actor: uuid.UUID, organization_id: uuid.UUID, reason: str) -> int:
+    from contexts.orgs.services import lock_existing_organization
+
+    if not is_active_staff(actor):
+        raise PermissionError
+    if not lock_existing_organization(organization_id):
+        raise Evidence.DoesNotExist
+    evidence = Evidence.objects.select_for_update(of=("self",)).filter(
+        issuer_type=IssuerType.EMPLOYER,
+        issuer_organization=organization_id,
+        revocation__isnull=True,
+    )
+    count = 0
+    for item in evidence.order_by("pk").iterator():
+        _revoke(item, actor, reason)
+        record(actor, "employer_evidence_revoked", "evidence", item.id, reason)
+        enqueue_notice(
+            kind="employer_task.updated",
+            aggregate_type="evidence.evidence",
+            aggregate_id=item.id,
+            recipient_id=item.subject_id,
+        )
+        count += 1
+    if count:
+        record(actor, "organization_evidence_revoked", "organization", organization_id, reason)
+    return count
 
 
 @transaction.atomic

@@ -66,6 +66,7 @@ def enqueue_event(*, kind: str, aggregate_type: str, aggregate_id: uuid.UUID) ->
 
 
 NOTICE_PREFERENCES = {
+    "employer_task.updated": "application_updates",
     "assessment.finalized": "assessment_results",
     "application.status_changed": "application_updates",
     "application.contact_requested": "contact_requests",

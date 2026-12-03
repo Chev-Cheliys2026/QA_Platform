@@ -313,6 +313,7 @@ def test_tc_evd_005_issue_verify_revoke_and_appeal(scenario: Scenario) -> None:
         "issuer_type",
         "issuer_organization",
         "issuer_organization_name",
+        "employer_task_title",
     }
     assert result.json()["confirmed_level"] == "beginner"
     assert result.json()["issuer_type"] == "platform"

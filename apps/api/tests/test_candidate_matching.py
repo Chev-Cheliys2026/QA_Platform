@@ -1,22 +1,19 @@
-import uuid
 from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
-from django.db import connection, transaction
 from django.test import override_settings
 from rest_framework.test import APIClient
 
 from contexts.assessments.rubric import WEIGHTS
 from contexts.audit.models import AuditEntry
 from contexts.evidence.models import Evidence
-from contexts.evidence.services import integrity_hash
 from contexts.identity.models import User
-from contexts.labs.services import create_session
 from contexts.orgs.models import Organization, OrgMembership
 from contexts.profiles.models import ProfileVisibility
 from tests.test_assessments_s4 import Scenario, accept_demo_trace, assign, score, submit
 from tests.test_assessments_s4 import scenario as scenario
+from tests.test_employer_tasks import issue_fixture_employer_evidence
 from tests.test_labs_s3 import _client, _post, _user
 from tests.test_opportunities_s5 import published_job
 from tests.test_profiles_s2 import _profile, _put
@@ -45,46 +42,6 @@ def issue_published(scenario: Scenario) -> Evidence:
     url = f"/api/v1/me/evidence/{record.id}/visibility"
     assert _put(_client(scenario.owner), url, {"published": True}).status_code == 204
     return record
-
-
-def scenario_for_candidate(base: Scenario, user: User) -> Scenario:
-    session, _ = create_session(
-        user_id=user.id,
-        template_id=base.session.template_version.template_id,
-        idempotency_key=uuid.uuid4(),
-    )
-    choice = session.defects.select_related("defect").get(position=1).defect
-    return Scenario(
-        user,
-        base.staff,
-        base.reviewer,
-        base.second,
-        base.outsider,
-        session,
-        {
-            **base.report,
-            "build": f"{session.template_version.build}-{session.seed}",
-            "area": choice.grading_policy["area"],
-            "requirement": choice.requirements_ref,
-        },
-    )
-
-
-def make_employer_fixture(record: Evidence, org: Organization) -> None:
-    # Task E will add the permitted employer issuance path. Model a future valid row in this test.
-    record.issuer_type = "employer"
-    record.issuer_organization = org.id
-    record.issuer = org.name
-    with transaction.atomic(), connection.cursor() as cursor:
-        cursor.execute("ALTER TABLE evidence_evidence DISABLE TRIGGER evd_immutable")
-        Evidence.objects.filter(pk=record.pk).update(
-            issuer_type=record.issuer_type,
-            issuer_organization=record.issuer_organization,
-            issuer=record.issuer,
-            integrity_hash=integrity_hash(record),
-        )
-        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
-        cursor.execute("ALTER TABLE evidence_evidence ENABLE TRIGGER evd_immutable")
 
 
 def test_matching_access_job_discovery_and_append_only_audit() -> None:
@@ -119,7 +76,7 @@ def test_matching_access_job_discovery_and_append_only_audit() -> None:
     assert _client(observer).get(path).status_code == 404
     assert recruiter_client.get(f"/api/v1/me/jobs/{other.id}/candidates").status_code == 404
     assert recruiter_client.get(vacancy_list).json() == [
-        {"id": str(job.id), "title": "Quality Engineer"}
+        {"id": str(job.id), "title": "Quality Engineer", "organization_id": str(company.id)}
     ]
     response = recruiter_client.get(path)
     assert response.status_code == 200 and response["Cache-Control"] == "private, no-store"
@@ -245,10 +202,20 @@ def test_employer_signal_respects_threshold_and_candidate_visibility(scenario: S
     job = published_job(org, owner.id, "Hiring role", ["bug-reporting"])
     path = f"/api/v1/me/jobs/{job.id}/candidates"
     other = _user("matching-evidence-other@example.invalid")
-    for sample in (scenario, scenario_for_candidate(scenario, other)):
-        record = issue_published(sample)
-        make_employer_fixture(record, issuer)
-        profile_for(sample.owner, "employers")
+    issuer_owner = _user("matching-evidence-issuer@example.invalid")
+    OrgMembership.objects.create(user_id=issuer_owner.id, organization=issuer, role="owner")
+    for candidate in (scenario.owner, other):
+        issue_fixture_employer_evidence(issuer_owner, issuer, candidate)
+        record = Evidence.objects.get(subject_id=candidate.id)
+        assert (
+            _put(
+                _client(candidate),
+                f"/api/v1/me/evidence/{record.id}/visibility",
+                {"published": True},
+            ).status_code
+            == 204
+        )
+        profile_for(candidate, "employers")
     client = _client(owner)
     data = client.get(path).json()
     assert data["count"] == 2

@@ -15,6 +15,7 @@ from contexts.profiles.models import (
     VisibilityGrant,
     VisibilityGrantRevocation,
 )
+from contexts.profiles.policies import EMPLOYER_TASK_PURPOSE
 
 
 def clean_profile_text(value: str) -> str:
@@ -96,11 +97,14 @@ def create_grant(
         raise ValueError("Unknown organization")
     if expires_at <= timezone.now():
         raise ValueError("Grant must expire in the future")
+    purpose = clean_profile_text(purpose)
+    if purpose == EMPLOYER_TASK_PURPOSE and contact_access:
+        raise ValueError("A task assignment grant does not share contact details")
     profile = ensure_profile(user_id)
     return VisibilityGrant.objects.create(
         profile=profile,
         organization_id=organization_id,
-        purpose=clean_profile_text(purpose),
+        purpose=purpose,
         contact_access=contact_access,
         expires_at=expires_at,
         created_by_user_id=user_id,
@@ -111,6 +115,8 @@ def create_grant(
 def revoke_grant(
     *, user_id: uuid.UUID, grant_id: uuid.UUID, reason: str
 ) -> VisibilityGrantRevocation:
+    # Serialize task-grant revocation with assignment. Account closure may already hold this lock.
+    lock_active_user(user_id)
     profile = ensure_profile(user_id)
     grant = VisibilityGrant.objects.select_for_update().get(id=grant_id, profile=profile)
     if VisibilityGrantRevocation.objects.filter(grant=grant).exists():

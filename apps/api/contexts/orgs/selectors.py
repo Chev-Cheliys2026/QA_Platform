@@ -61,3 +61,13 @@ def active_job_team_ids(organization_id: uuid.UUID) -> QuerySet[OrgMembership, u
         .order_by("user_id")
         .values_list("user_id", flat=True)
     )
+
+
+def organization_name(organization_id: uuid.UUID) -> str:
+    return Organization.objects.values_list("name", flat=True).get(pk=organization_id)
+
+
+def organization_owner_ids(organization_id: uuid.UUID) -> QuerySet[OrgMembership, uuid.UUID]:
+    return OrgMembership.objects.filter(
+        organization_id=organization_id, role=OrgMembership.Role.OWNER, active=True
+    ).values_list("user_id", flat=True)

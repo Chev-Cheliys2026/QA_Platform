@@ -6,6 +6,8 @@ from contexts.orgs.selectors import active_organization_ids, verified_organizati
 from contexts.profiles.models import CandidateProfile, ProfileVisibility, VisibilityGrant
 
 APPLICATION_CONTACT_PURPOSE = "application_contact_request"
+EMPLOYER_TASK_PURPOSE = "employer_task_assignment"
+SCOPED_PURPOSES = {APPLICATION_CONTACT_PURPOSE, EMPLOYER_TASK_PURPOSE}
 
 
 def _active_grants(
@@ -34,8 +36,7 @@ def can_view_profile(profile: CandidateProfile, viewer_user_id: uuid.UUID | None
     if mode == ProfileVisibility.Mode.EMPLOYERS:
         return viewer_user_id is not None and bool(verified_organization_ids(viewer_user_id))
     if any(
-        grant.purpose != APPLICATION_CONTACT_PURPOSE
-        for grant in _active_grants(profile, viewer_user_id)
+        grant.purpose not in SCOPED_PURPOSES for grant in _active_grants(profile, viewer_user_id)
     ):
         return True
     return mode in (ProfileVisibility.Mode.LINK, ProfileVisibility.Mode.PUBLIC)
@@ -45,7 +46,7 @@ def can_view_contacts(profile: CandidateProfile, viewer_user_id: uuid.UUID | Non
     if viewer_user_id == profile.user_id:
         return True
     return any(
-        grant.contact_access and grant.purpose != APPLICATION_CONTACT_PURPOSE
+        grant.contact_access and grant.purpose not in SCOPED_PURPOSES
         for grant in _active_grants(profile, viewer_user_id)
     )
 

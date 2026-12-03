@@ -3,7 +3,7 @@ import uuid
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 
-from contexts.jobs.models import Job
+from contexts.jobs.models import EmployerAssignment, Job
 from contexts.orgs.selectors import owned_organization_ids, verified_organizations
 
 
@@ -27,6 +27,21 @@ def export_data(user_id: uuid.UUID) -> dict[str, object]:
     from contexts.jobs.models import Application, ApplicationEvent, ContactRequest
 
     return {
+        "employer_assignments": list(
+            EmployerAssignment.objects.filter(candidate_id=user_id)
+            .order_by("pk")
+            .values(
+                "id",
+                "task__title",
+                "task__organization_id",
+                "state",
+                "created_at",
+                "submission__work",
+                "submission__submitted_at",
+                "feedback",
+                "reviewed_at",
+            )
+        ),
         "applications": list(
             Application.objects.filter(candidate_id=user_id)
             .order_by("pk")

@@ -2,19 +2,19 @@ import uuid
 from types import SimpleNamespace
 
 import pytest
-from django.db import connection, connections, transaction
+from django.db import connections
 from django.db.migrations.executor import MigrationExecutor
 from django.test import override_settings
 from rest_framework.test import APIClient
 
 from contexts.assessments.rubric import WEIGHTS
 from contexts.evidence.models import Evidence
-from contexts.evidence.services import integrity_hash
 from contexts.labs.models import LabDefect, LabTemplate, LabTemplateVersion
 from contexts.platform.models import LearningPoint
 from contexts.platform.points import award_review_points
 from tests.test_assessments_s4 import Scenario, accept_demo_trace, assign, score, submit
 from tests.test_assessments_s4 import scenario as scenario
+from tests.test_employer_tasks import issue_fixture_employer_evidence, organization_with_owner
 from tests.test_labs_s3 import _client, _post, _start, _user
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -144,19 +144,8 @@ def test_progress_backfill_and_platform_gate(
 def test_employer_proof_gives_neither_access_nor_backfilled_points(scenario: Scenario) -> None:
     owner = _client(scenario.owner)
     intermediate = training_template("intermediate")
-    proof = finish_report(scenario)
-    proof.issuer_type = "employer"
-    proof.issuer_organization = uuid.uuid4()
-    # Synthetic row for the employer issuer type introduced in A. E will own its issuance path.
-    with transaction.atomic(), connection.cursor() as cursor:
-        cursor.execute("ALTER TABLE evidence_evidence DISABLE TRIGGER evd_immutable")
-        Evidence.objects.filter(pk=proof.pk).update(
-            issuer_type=proof.issuer_type,
-            issuer_organization=proof.issuer_organization,
-            integrity_hash=integrity_hash(proof),
-        )
-        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
-        cursor.execute("ALTER TABLE evidence_evidence ENABLE TRIGGER evd_immutable")
+    organization, employer = organization_with_owner("Task-only issuer")
+    issue_fixture_employer_evidence(employer, organization, scenario.owner)
     assert _start(owner, intermediate).json()["code"] == "lab_locked"
     db = connections["default"]
     try:
@@ -165,7 +154,7 @@ def test_employer_proof_gives_neither_access_nor_backfilled_points(scenario: Sce
         executor = MigrationExecutor(db)
         executor.migrate(executor.loader.graph.leaf_nodes())
     entries = owner.get("/api/v1/me/learning-points").json()["entries"]
-    assert [(entry["event"], entry["points"]) for entry in entries] == [("report", 15)]
+    assert entries == []
 
 
 @override_settings(LEARNING_LEVEL_THRESHOLDS=(0, 10, 30))
