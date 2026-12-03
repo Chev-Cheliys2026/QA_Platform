@@ -27,6 +27,7 @@ from contexts.skills.selectors import list_active_claims, list_localized_skills
 from contexts.skills.services import revoke_claim, set_claim
 from platform_api.problems import problem
 from platform_api.responses import privacy_headers
+from platform_api.skill_levels import level_rank
 
 
 def locale_for_request(request: Request, user_id: uuid.UUID | None = None) -> str:
@@ -56,7 +57,16 @@ def passport_payload(user_id: uuid.UUID, locale: str, *, owner: bool) -> dict[st
     entries = passport_evidence(user_id, owner=owner)
     _, localized = list_localized_skills(locale)
     names = {skill.slug: skill for skill in localized}
-    active = {entry["skill_slug"] for entry in entries if entry["status"] == "active"}
+    active: dict[str, dict[str, object]] = {}
+    for entry in entries:
+        if entry["status"] != "active":
+            continue
+        levels = active.setdefault(
+            str(entry["skill_slug"]), {"platform_level": None, "employer_level": None}
+        )
+        key = f"{entry['issuer_type']}_level"
+        if level_rank(entry["confirmed_level"]) > level_rank(levels.get(key)):
+            levels[key] = entry["confirmed_level"]
     return {
         "claimed": claim_payloads(user_id, locale),
         "course": [],
@@ -67,6 +77,7 @@ def passport_payload(user_id: uuid.UUID, locale: str, *, owner: bool) -> dict[st
                 "name": skill.name,
                 "aliases": skill.aliases,
                 "prerequisite_ids": skill.prerequisite_ids,
+                **active[skill.slug],
             }
             for skill in localized
             if skill.slug in active

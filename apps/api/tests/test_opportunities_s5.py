@@ -25,7 +25,14 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 
 def published_job(
-    org: Organization, actor: uuid.UUID, title: str, skills: list[str], *, level: str = "intern"
+    org: Organization,
+    actor: uuid.UUID,
+    title: str,
+    skills: list[str],
+    *,
+    level: str = "intern",
+    minimum_levels: dict[str, str] | None = None,
+    policy: str = "open",
 ) -> Job:
     serializer = JobContentSerializer(
         data={
@@ -33,7 +40,8 @@ def published_job(
             "level": level,
             "work_format": "remote",
             "employment": "internship",
-            "application_policy": "open",
+            "application_policy": policy,
+            "required_skill_levels": minimum_levels or {},
             "required_skills": skills,
             "languages": ["English"],
         }
@@ -128,3 +136,59 @@ def test_contact_decisions_and_company_relevance(scenario: Scenario) -> None:
     assert _put(actor, path, {"decision": "declined"}).status_code == 204
     declined = company.get(inbox).json()[0]
     assert declined["contact_status"] == "declined" and declined["contact_email"] is None
+
+
+def test_minimum_confirmed_level_controls_matching_and_application(scenario: Scenario) -> None:
+    accept_demo_trace(scenario)
+    report = submit(scenario)
+    review = assign(scenario, report, scenario.reviewer)
+    reviewer = _client(scenario.reviewer)
+    score(reviewer, review, {**WEIGHTS, "reproduction": 10})
+    assert (
+        _post(reviewer, f"/api/v1/review/{review}/finalize", {"confirmed": True}).status_code == 204
+    )
+    org = Organization.objects.create(name="Verified", is_verified=True)
+    beginner = published_job(
+        org,
+        scenario.staff.id,
+        "Beginner",
+        ["bug-reporting"],
+        minimum_levels={"bug-reporting": "beginner"},
+        policy="verified_required",
+    )
+    advanced = published_job(
+        org,
+        scenario.staff.id,
+        "Advanced",
+        ["bug-reporting"],
+        minimum_levels={"bug-reporting": "advanced"},
+        policy="verified_required",
+    )
+    owner = _client(scenario.owner)
+    response = owner.get("/api/v1/me/opportunities")
+    assert response.status_code == 200
+    rows = {item["job"]["id"]: item for item in response.json()}
+    assert rows[str(beginner.id)]["confirmed"] == ["bug-reporting"]
+    assert rows[str(advanced.id)]["missing"] == ["bug-reporting"]
+    assert rows[str(advanced.id)]["job"]["content"]["required_skill_levels"] == {
+        "bug-reporting": "advanced",
+    }
+    for job, expected in ((beginner, 201), (advanced, 403)):
+        assert (
+            _post(
+                owner,
+                f"/api/v1/jobs/{job.id}/apply",
+                {"share_profile": True},
+                idempotency_key=uuid.uuid4(),
+            ).status_code
+            == expected
+        )
+
+    invalid = JobContentSerializer(
+        data={
+            **beginner.content,
+            "required_skill_levels": {"api-postman": "beginner"},
+        }
+    )
+    assert not invalid.is_valid()
+    assert "required_skill_levels" in invalid.errors

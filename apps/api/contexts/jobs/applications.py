@@ -11,6 +11,7 @@ from contexts.identity.selectors import is_verified_user, lock_active_user
 from contexts.jobs.access import company_applications, lock_application_management
 from contexts.jobs.models import Application, ApplicationEvent, Job
 from contexts.jobs.services import JobConflict
+from contexts.matching.services import coverage
 from contexts.notifications.services import enqueue_notice
 from contexts.orgs.services import locked_organization_status
 from contexts.profiles.selectors import application_profile_snapshot
@@ -69,9 +70,11 @@ def apply(
     ):
         raise ApplicationConflict()
     evidence = application_evidence_snapshot(actor)
-    required = set(job.content["required_skills"])
-    if job.content["application_policy"] == "verified_required" and not required.issubset(
-        {item["skill_slug"] for item in evidence}
+    if (
+        job.content["application_policy"] == "verified_required"
+        and coverage(
+            job.content["required_skills"], evidence, job.content.get("required_skill_levels")
+        )["missing"]
     ):
         raise PermissionDenied("Verified evidence is required for the listed skills.")
     application = Application.objects.create(

@@ -2,6 +2,8 @@ from typing import Any
 
 from rest_framework import serializers
 
+from platform_api.skill_levels import SkillLevel
+
 
 class ApiSerializer(serializers.Serializer[Any]):
     pass
@@ -14,6 +16,7 @@ class LabTemplateSerializer(ApiSerializer):
     version = serializers.CharField()
     build = serializers.CharField()
     is_training = serializers.BooleanField()
+    difficulty = serializers.ChoiceField(choices=SkillLevel.choices)
 
 
 class LabSessionSerializer(ApiSerializer):
