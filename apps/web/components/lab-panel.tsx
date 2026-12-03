@@ -8,17 +8,9 @@ import { apiRequest } from "@/lib/api";
 import { ShopLabBrief } from "@/components/shop-lab-brief";
 import { ReportPanel } from "@/components/report-panel";
 import { type Locale, type MessageKey, translate } from "@/lib/i18n";
-import type { SkillLevel } from "@/lib/skill-levels";
+import { type LabCatalogEntry, labCatalogKey } from "@/lib/lab-unlocks";
+import { LabUnlockRequirements } from "@/components/lab-unlock-requirements";
 
-type Lab = {
-  id: string;
-  slug: string;
-  title_key: string;
-  version: string;
-  build: string;
-  is_training: boolean;
-  difficulty: SkillLevel;
-};
 type Session = {
   id: string;
   state: string;
@@ -52,7 +44,12 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
   const [selected, setSelected] = useState<Session>();
   const sessionArea = useRef<HTMLElement>(null);
   const query = useQueryClient();
-  const labs = useQuery({ queryKey: ["labs"], queryFn: () => apiRequest<Lab[]>("/labs") });
+  const labs = useQuery({ queryKey: labCatalogKey, queryFn: () => apiRequest<LabCatalogEntry[]>("/labs") });
+  const taxonomy = useQuery({
+    queryKey: ["jobs-taxonomy", locale],
+    queryFn: () => apiRequest<{ skills: { slug: string; name: string }[] }>(`/skills?locale=${locale}`),
+    enabled: Boolean(labs.data?.some((lab) => lab.locked && lab.unlock_rule?.skill_slug)),
+  });
   const active = useQuery({
     queryKey: activeKey,
     queryFn: () => apiRequest<Session[]>("/me/lab-sessions/active"),
@@ -89,7 +86,10 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
       query.setQueryData<Session[]>(activeKey, (items) => [value, ...(items ?? []).filter(({ id }) => id !== value.id)]);
       void query.invalidateQueries({ queryKey: activeKey });
     },
-    onError: () => void query.invalidateQueries({ queryKey: activeKey }),
+    onError: (error) => {
+      void query.invalidateQueries({ queryKey: activeKey });
+      if (error.message === "lab_locked") void query.invalidateQueries({ queryKey: labCatalogKey });
+    },
   });
   const reset = useMutation({
     mutationFn: (id: string) => apiRequest<Reset>(`/lab-sessions/${id}/reset`, { method: "POST" }),
@@ -151,9 +151,20 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
                 {lab.slug === "shop-lab" && <ShopLabBrief locale={locale} />}
                 {card.brief && <p>{translate(locale, card.brief)}</p>}
               </details>}
-              <button data-testid="lab-start" disabled={start.isPending || Boolean(session)}
+              {lab.locked && lab.unlock_rule && (
+                <div>
+                  <p><span aria-hidden="true">🔒 </span>{translate(locale, "lab.unlockRequirements")}</p>
+                  <LabUnlockRequirements
+                    rule={lab.unlock_rule}
+                    locale={locale}
+                    skillName={taxonomy.data?.skills.find(({ slug }) => slug === lab.unlock_rule?.skill_slug)?.name}
+                  />
+                </div>
+              )}
+              <button data-testid="lab-start" disabled={lab.locked || start.isPending || Boolean(session)}
                 onClick={() => start.mutate(lab.id)} type="button">
-                {start.isPending && start.variables === lab.id ? labels.starting : labels.start}
+                {lab.locked ? translate(locale, "lab.locked") :
+                  start.isPending && start.variables === lab.id ? labels.starting : labels.start}
               </button>
             </article>
           );
@@ -165,7 +176,8 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
         <Link href="/login">{labels.signIn}</Link>
         <Link href="/register">{labels.register}</Link>
       </div>}
-      {((start.isError && !signInRequired) || reset.isError || finish.isError) && <p role="alert">{labels.error}</p>}
+      {start.error?.message === "lab_locked" && <p role="alert">{translate(locale, "lab.unlockRequirements")}</p>}
+      {((start.isError && !signInRequired && start.error.message !== "lab_locked") || reset.isError || finish.isError) && <p role="alert">{labels.error}</p>}
     </section>
   );
 }
