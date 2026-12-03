@@ -9,6 +9,7 @@ import { ComplaintForm } from "@/components/staff-operations-panel";
 import { ApplyForm } from "@/components/applications-panel";
 import { apiRequest } from "@/lib/api";
 import { translate, type Locale, type MessageKey } from "@/lib/i18n";
+import { isSkillLevel, skillLevels, type SkillLevel } from "@/lib/skill-levels";
 
 const skillPractice = [
   ["bug-reporting", "shop-lab", "jobs.bugReportingLab"],
@@ -35,6 +36,7 @@ type Content = {
   salary_max: number | null;
   currency: string;
   required_skills: string[];
+  required_skill_levels?: Partial<Record<string, SkillLevel>>;
   preferred_skills: string[];
   languages: string[];
   closes_at: string | null;
@@ -87,6 +89,7 @@ function JobForm({ organizations, job, t, locale, done }: {
 }) {
   const client = useQueryClient();
   const content = job?.content;
+  const [required, setRequired] = useState(content?.required_skills ?? []);
   const taxonomy = useQuery({
     queryKey: ["jobs-taxonomy", locale],
     queryFn: () => apiRequest<{ skills: { slug: string; name: string }[] }>(`/skills?locale=${locale}`),
@@ -102,7 +105,11 @@ function JobForm({ organizations, job, t, locale, done }: {
         work_format: text("work_format"), employment: text("employment"),
         salary_min: amount("salary_min"), salary_max: amount("salary_max"),
         currency: text("currency").trim().toUpperCase(),
-        required_skills: form.getAll("required_skills").map(String),
+        required_skills: required,
+        required_skill_levels: Object.fromEntries(required.flatMap((slug) => {
+          const level = text(`skill-level:${slug}`);
+          return isSkillLevel(level) ? [[slug, level] as const] : [];
+        })),
         preferred_skills: form.getAll("preferred_skills").map(String),
         languages: lines("languages"), stages: lines("stages"),
         closes_at: closesAt ? new Date(closesAt).toISOString() : null,
@@ -141,13 +148,27 @@ function JobForm({ organizations, job, t, locale, done }: {
       <label>{t("salary_min")}<input name="salary_min" type="number" min={0} max={10 ** 12} defaultValue={content?.salary_min ?? ""} /></label>
       <label>{t("salary_max")}<input name="salary_max" type="number" min={0} max={10 ** 12} defaultValue={content?.salary_max ?? ""} /></label>
       <label>{t("currency")}<input name="currency" maxLength={3} pattern="[A-Za-z]{3}" defaultValue={content?.currency} /></label>
-      {taxonomy.isSuccess && (["required_skills", "preferred_skills"] as const).map((name) => (
-        <label key={name}>{t(name)}
-          <select name={name} multiple defaultValue={content?.[name] ?? []}>
-            {taxonomy.data?.skills.map((skill) => <option key={skill.slug} value={skill.slug}>{skill.name}</option>)}
+      {taxonomy.isSuccess && <>
+        <label>{t("required_skills")}
+          <select multiple value={required}
+            onChange={(event) => setRequired(Array.from(event.currentTarget.selectedOptions, ({ value }) => value))}>
+            {taxonomy.data.skills.map((skill) => <option key={skill.slug} value={skill.slug}>{skill.name}</option>)}
           </select>
         </label>
-      ))}
+        {taxonomy.data.skills.filter(({ slug }) => required.includes(slug)).map(({ slug, name }) => (
+          <label key={slug}>{t("minimumSkillLevel")} · {name}
+            <select name={`skill-level:${slug}`} defaultValue={content?.required_skill_levels?.[slug] ?? ""}>
+              <option value="">{t("anySkillLevel")}</option>
+              {skillLevels.map((level) => <option key={level} value={level}>{translate(locale, `passport.${level}`)}</option>)}
+            </select>
+          </label>
+        ))}
+        <label>{t("preferred_skills")}
+          <select name="preferred_skills" multiple defaultValue={content?.preferred_skills ?? []}>
+            {taxonomy.data.skills.map((skill) => <option key={skill.slug} value={skill.slug}>{skill.name}</option>)}
+          </select>
+        </label>
+      </>}
       <label>{t("languages")}<textarea name="languages" rows={3} defaultValue={content?.languages.join("\n")} /></label>
       <label>{t("stages")}<textarea name="stages" rows={3} defaultValue={content?.stages.join("\n")} /></label>
       <label>{t("closes_at")}<input type="datetime-local" name="closes_at" defaultValue={content?.closes_at ? localDateTime(content.closes_at) : ""} /></label>
@@ -190,7 +211,10 @@ function JobCard({ job, mode, t, locale, edit, opportunity }: {
       <p>{t(content.level)} · {t(content.work_format)} · {t(content.employment)}</p>
       {content.location && <p>{content.location}</p>}
       {content.salary_min !== null && <p>{content.salary_min}–{content.salary_max} {content.currency}</p>}
-      {content.required_skills.length > 0 && <p>{t("required_skills")} — {list(content.required_skills)}</p>}
+      {content.required_skills.length > 0 && <p>{t("required_skills")} — {list(content.required_skills.map((slug) => {
+        const level = content.required_skill_levels?.[slug];
+        return level ? `${slug} (${translate(locale, `passport.${level}`)})` : slug;
+      }))}</p>}
       {content.preferred_skills.length > 0 && <p>{t("preferred_skills")} — {list(content.preferred_skills)}</p>}
       {content.languages.length > 0 && <p>{t("languagesLabel")} — {list(content.languages)}</p>}
       {content.stages.length > 0 && <p>{t("stagesLabel")} — {list(content.stages)}</p>}

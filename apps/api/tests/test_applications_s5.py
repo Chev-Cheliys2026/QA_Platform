@@ -137,6 +137,10 @@ def test_verified_application_copies_active_evidence(scenario: Scenario) -> None
         "id",
         "skill_slug",
         "issuer",
+        "issuer_type",
+        "confirmed_level",
         "issued_at",
         "valid_until",
     }
+    assert item["evidence_snapshot"][0]["confirmed_level"] == "beginner"
+    assert item["evidence_snapshot"][0]["issuer_type"] == "platform"

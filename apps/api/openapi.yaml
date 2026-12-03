@@ -2813,6 +2813,14 @@ components:
       required:
       - id
       - status
+    IssuerTypeEnum:
+      enum:
+      - platform
+      - employer
+      type: string
+      description: |-
+        * `platform` - Platform
+        * `employer` - Employer
     Job:
       type: object
       properties:
@@ -2949,6 +2957,18 @@ components:
             maxLength: 80
             pattern: ^[-a-zA-Z0-9_]+$
           maxItems: 50
+        required_skill_levels:
+          type: object
+          additionalProperties:
+            enum:
+            - beginner
+            - intermediate
+            - advanced
+            type: string
+            description: |-
+              * `beginner` - Beginner
+              * `intermediate` - Intermediate
+              * `advanced` - Advanced
         preferred_skills:
           type: array
           items:
@@ -3026,6 +3046,18 @@ components:
             maxLength: 80
             pattern: ^[-a-zA-Z0-9_]+$
           maxItems: 50
+        required_skill_levels:
+          type: object
+          additionalProperties:
+            enum:
+            - beginner
+            - intermediate
+            - advanced
+            type: string
+            description: |-
+              * `beginner` - Beginner
+              * `intermediate` - Intermediate
+              * `advanced` - Advanced
         preferred_skills:
           type: array
           items:
@@ -3264,8 +3296,11 @@ components:
           type: string
         is_training:
           type: boolean
+        difficulty:
+          $ref: '#/components/schemas/LevelEnum'
       required:
       - build
+      - difficulty
       - id
       - is_training
       - slug
@@ -3671,7 +3706,7 @@ components:
         verified:
           type: array
           items:
-            $ref: '#/components/schemas/Skill'
+            $ref: '#/components/schemas/VerifiedSkill'
         evidence:
           type: array
           items:
@@ -3684,6 +3719,19 @@ components:
     PassportEvidence:
       type: object
       properties:
+        confirmed_level:
+          $ref: '#/components/schemas/LevelEnum'
+        issuer_type:
+          $ref: '#/components/schemas/IssuerTypeEnum'
+        issuer_organization:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        issuer_organization_name:
+          type:
+          - string
+          - 'null'
         id:
           type: string
           format: uuid
@@ -3708,10 +3756,14 @@ components:
         skill:
           type: string
       required:
+      - confirmed_level
       - id
       - integrity_hash
       - issued_at
       - issuer
+      - issuer_organization
+      - issuer_organization_name
+      - issuer_type
       - published
       - rubric_version
       - skill
@@ -4458,9 +4510,57 @@ components:
       - id
       - reason
       - verified
+    VerifiedSkill:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        aliases:
+          type: array
+          items:
+            type: string
+        prerequisite_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        platform_level:
+          oneOf:
+          - $ref: '#/components/schemas/LevelEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        employer_level:
+          oneOf:
+          - $ref: '#/components/schemas/LevelEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - aliases
+      - employer_level
+      - id
+      - name
+      - platform_level
+      - prerequisite_ids
+      - slug
     Verify:
       type: object
       properties:
+        confirmed_level:
+          $ref: '#/components/schemas/LevelEnum'
+        issuer_type:
+          $ref: '#/components/schemas/IssuerTypeEnum'
+        issuer_organization:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        issuer_organization_name:
+          type:
+          - string
+          - 'null'
         skill:
           type: string
         issuer:
@@ -4474,8 +4574,12 @@ components:
         status:
           $ref: '#/components/schemas/StatusEnum'
       required:
+      - confirmed_level
       - issued_at
       - issuer
+      - issuer_organization
+      - issuer_organization_name
+      - issuer_type
       - skill
       - status
       - valid_until

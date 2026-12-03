@@ -1,4 +1,10 @@
 {
+  "lab.difficulty": "Difficulty",
+  "assessment.confirmedLevel": "Confirmed level",
+  "assessment.issuer_platform": "Verified by the platform",
+  "assessment.issuer_employer": "Verified by an employer",
+  "jobs.minimumSkillLevel": "Minimum skill level",
+  "jobs.anySkillLevel": "Any confirmed level",
   "wiki.start": "Start with the first example",
   "wiki.try": "Try it yourself",
   "wiki.requirements.question": "A shopper at the training bazaar sets a budget of 50 demo units. The rule says that prices must not exceed the budget. Is an item priced at 50 shown?",

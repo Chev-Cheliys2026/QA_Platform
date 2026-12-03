@@ -3,7 +3,7 @@ import uuid
 from django.db.models import OuterRef, QuerySet, Subquery
 from django.utils import timezone
 
-from contexts.evidence.models import Evidence, EvidenceVisibility
+from contexts.evidence.models import Evidence, EvidenceVisibility, IssuerType
 from contexts.evidence.services import integrity_valid
 
 
@@ -23,6 +23,19 @@ def records(*, published_only: bool = False) -> QuerySet[Evidence]:
     return queryset.filter(is_published=True) if published_only else queryset
 
 
+def issuer_details(record: Evidence) -> dict[str, str | None]:
+    return {
+        "confirmed_level": record.confirmed_level,
+        "issuer_type": record.issuer_type,
+        "issuer_organization": str(record.issuer_organization)
+        if record.issuer_organization
+        else None,
+        "issuer_organization_name": record.issuer
+        if record.issuer_type == IssuerType.EMPLOYER
+        else None,
+    }
+
+
 def passport_evidence(subject_id: uuid.UUID, *, owner: bool) -> list[dict[str, object]]:
     queryset = (
         records(published_only=not owner).filter(subject_id=subject_id).order_by("-issued_at")
@@ -37,6 +50,7 @@ def passport_evidence(subject_id: uuid.UUID, *, owner: bool) -> list[dict[str, o
                 "id": record.id,
                 "skill_slug": record.skill_slug,
                 "issuer": record.issuer,
+                **issuer_details(record),
                 "issued_at": record.issued_at,
                 "valid_until": record.valid_until,
                 "status": state,
@@ -54,6 +68,8 @@ def application_evidence_snapshot(subject_id: uuid.UUID) -> list[dict[str, str]]
             "id": str(record.id),
             "skill_slug": record.skill_slug,
             "issuer": record.issuer,
+            "confirmed_level": record.confirmed_level,
+            "issuer_type": record.issuer_type,
             "issued_at": record.issued_at.isoformat(),
             "valid_until": record.valid_until.isoformat(),
         }
@@ -78,6 +94,9 @@ def export_data(user_id: uuid.UUID) -> dict[str, object]:
                 "issued_at",
                 "valid_until",
                 "source",
+                "confirmed_level",
+                "issuer_type",
+                "issuer_organization",
                 "revocation__created_at",
             )
         ),

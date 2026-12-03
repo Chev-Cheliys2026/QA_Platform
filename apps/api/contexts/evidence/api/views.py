@@ -11,7 +11,7 @@ from contexts.evidence.api.serializers import (
     VerifySerializer,
 )
 from contexts.evidence.models import Evidence
-from contexts.evidence.selectors import records, status
+from contexts.evidence.selectors import issuer_details, records, status
 from contexts.evidence.services import revoke, set_visibility
 from contexts.identity.api.views import AuthenticatedView
 from contexts.identity.authentication import authenticated_user
@@ -41,6 +41,7 @@ class VerifyView(APIView):
                     {
                         "skill": name,
                         "issuer": evidence.issuer,
+                        **issuer_details(evidence),
                         "issued_at": evidence.issued_at,
                         "valid_until": evidence.valid_until,
                         "status": status(evidence),

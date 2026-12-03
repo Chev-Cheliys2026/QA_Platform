@@ -2,6 +2,17 @@ import os
 from pathlib import Path
 from urllib.parse import urlparse
 
+from django.core.exceptions import ImproperlyConfigured
+
+EVIDENCE_LEVEL_THRESHOLDS = {
+    "beginner": int(os.getenv("EVIDENCE_BEGINNER_MIN_SCORE", "75")),
+    "intermediate": int(os.getenv("EVIDENCE_INTERMEDIATE_MIN_SCORE", "85")),
+    "advanced": int(os.getenv("EVIDENCE_ADVANCED_MIN_SCORE", "90")),
+}
+beginner, intermediate, advanced = EVIDENCE_LEVEL_THRESHOLDS.values()
+if not 0 <= beginner <= intermediate <= advanced <= 100:
+    raise ImproperlyConfigured("Evidence score thresholds must be ordered and within 0–100.")
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "unsafe-development-only-key")

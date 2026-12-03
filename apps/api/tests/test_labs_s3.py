@@ -127,6 +127,7 @@ def test_tc_lab_001_catalog_is_training_and_versioned(lab_fixture: LabTemplate) 
             "version": "1.0.0-s3",
             "build": "shop-lab@1.0.0-s3",
             "is_training": True,
+            "difficulty": "beginner",
         }
     ]
 

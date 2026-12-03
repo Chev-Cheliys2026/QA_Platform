@@ -1,4 +1,10 @@
 {
+  "lab.difficulty": "Qiyinlik darajasi",
+  "assessment.confirmedLevel": "Tasdiqlangan daraja",
+  "assessment.issuer_platform": "Platforma tasdiqlagan",
+  "assessment.issuer_employer": "Ish beruvchi tasdiqlagan",
+  "jobs.minimumSkillLevel": "Ko‘nikmaning eng kam darajasi",
+  "jobs.anySkillLevel": "Istalgan tasdiqlangan daraja",
   "wiki.start": "Birinchi misoldan boshlash",
   "wiki.try": "O‘zingiz sinab ko‘ring",
   "wiki.requirements.question": "O‘quv onlayn bozorida xaridor 50 shartli birlik byudjet belgiladi. Narx byudjetdan oshmasligi kerak. Narxi 50 bo‘lgan mahsulot ko‘rinadimi?",

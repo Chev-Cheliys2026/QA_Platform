@@ -5,6 +5,7 @@ import json
 import uuid
 from datetime import UTC, datetime
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
@@ -12,13 +13,14 @@ from contexts.audit.services import record
 from contexts.evidence.models import Evidence, EvidenceRevocation, EvidenceVisibility
 from contexts.evidence.policies import owns_evidence
 from contexts.identity.selectors import is_active_staff, lock_active_user
-from contexts.labs.selectors import lab_skill_slug
+from contexts.labs.selectors import lab_skill_and_difficulty
 from contexts.notifications.services import enqueue_event
+from platform_api.skill_levels import SkillLevel, level_rank
 
 
 def integrity_hash(evidence: Evidence) -> str:
     payload = {
-        "version": 1,
+        "version": 2,
         "id": str(evidence.id),
         "assessment": str(evidence.assessment_id),
         "subject": str(evidence.subject_id),
@@ -26,6 +28,11 @@ def integrity_hash(evidence: Evidence) -> str:
         "template_version": str(evidence.template_version_id),
         "rubric_version": evidence.rubric_version,
         "issuer": evidence.issuer,
+        "confirmed_level": evidence.confirmed_level,
+        "issuer_type": evidence.issuer_type,
+        "issuer_organization": str(evidence.issuer_organization)
+        if evidence.issuer_organization
+        else None,
         "score": evidence.score,
         "issued_at": evidence.issued_at.astimezone(UTC).isoformat(),
         "valid_until": evidence.valid_until.astimezone(UTC).isoformat(),
@@ -34,6 +41,18 @@ def integrity_hash(evidence: Evidence) -> str:
     return hashlib.sha256(
         json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
+
+
+def confirmed_level_for(difficulty: str, score: int) -> SkillLevel | None:
+    return next(
+        (
+            level
+            for level in reversed(list(SkillLevel))
+            if level_rank(level) <= level_rank(difficulty)
+            and score >= settings.EVIDENCE_LEVEL_THRESHOLDS[level]
+        ),
+        None,
+    )
 
 
 def integrity_valid(evidence: Evidence) -> bool:
@@ -80,6 +99,10 @@ def apply_final_assessment(
         or Evidence.objects.filter(assessment_id=assessment_id).exists()
     ):
         return
+    skill_slug, difficulty = lab_skill_and_difficulty(template_version_id)
+    level = confirmed_level_for(difficulty, score)
+    if level is None:
+        return
     now = timezone.now()
     evidence = Evidence(
         assessment_id=assessment_id,
@@ -87,7 +110,8 @@ def apply_final_assessment(
         template_version_id=template_version_id,
         rubric_version=rubric_version,
         issuer="QA Uz",
-        skill_slug=lab_skill_slug(template_version_id),
+        skill_slug=skill_slug,
+        confirmed_level=level,
         score=score,
         issued_at=now,
         valid_until=valid_until(now),
@@ -98,6 +122,7 @@ def apply_final_assessment(
     enqueue_event(
         kind="evidence.issued", aggregate_type="evidence.evidence", aggregate_id=evidence.id
     )
+    record(reviewer_id, "evidence_issued", "evidence", evidence.id, "")
 
 
 @transaction.atomic

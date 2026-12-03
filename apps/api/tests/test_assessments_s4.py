@@ -6,6 +6,7 @@ from datetime import timedelta
 import pytest
 from django.core.management import call_command
 from django.db import IntegrityError, connections, transaction
+from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -300,11 +301,27 @@ def test_tc_evd_005_issue_verify_revoke_and_appeal(scenario: Scenario) -> None:
     )
     result = public.get(url)
     assert result.status_code == 200
-    assert set(result.json()) == {"skill", "issuer", "issued_at", "valid_until", "status"}
+    assert set(result.json()) == {
+        "skill",
+        "issuer",
+        "issued_at",
+        "valid_until",
+        "status",
+        "confirmed_level",
+        "issuer_type",
+        "issuer_organization",
+        "issuer_organization_name",
+    }
+    assert result.json()["confirmed_level"] == "beginner"
+    assert result.json()["issuer_type"] == "platform"
+    assert result.json()["issuer_organization_name"] is None
     assert result.json()["status"] == "active"
     assert foreign.get(url).json() == result.json()
     assert result["Cache-Control"] == "private, no-store"
-    assert owner.get("/api/v1/me/passport").json()["verified"][0]["slug"] == "bug-reporting"
+    verified = owner.get("/api/v1/me/passport").json()["verified"][0]
+    assert verified["slug"] == "bug-reporting"
+    assert verified["platform_level"] == "beginner"
+    assert verified["employer_level"] is None
     revoke_url = f"/api/v1/admin/evidence/{evidence.id}/revoke"
     assert _post(foreign, revoke_url, {"reason": "integrity_issue"}).status_code == 403
     staff = _client(scenario.staff)
@@ -405,8 +422,10 @@ def test_tc_evd_003_expiry_and_hash(scenario: Scenario, monkeypatch: pytest.Monk
         HTTP_X_CSRFTOKEN=owner.cookies["csrftoken"].value,
     )
     assert visible.status_code == 204
-    record.score += 1
+    record.confirmed_level = "advanced"
     assert not integrity_valid(record)
+    record.refresh_from_db()
+    assert integrity_valid(record)
     with monkeypatch.context() as clock:
         clock.setattr("contexts.evidence.selectors.timezone.now", lambda: record.valid_until)
         assert APIClient().get(f"/api/v1/verify/{record.id}").json()["status"] == "expired"
@@ -493,3 +512,35 @@ def test_practice_lab_review_issues_the_configured_skill(
     )
     passport = _client(scenario.owner).get("/api/v1/me/passport").json()
     assert [item["slug"] for item in passport["verified"]] == [skill]
+
+
+def test_evidence_level_migration_round_trip_preserves_verification(scenario: Scenario) -> None:
+    accept_demo_trace(scenario)
+    report_id = submit(scenario)
+    assignment = assign(scenario, report_id, scenario.reviewer)
+    reviewer = _client(scenario.reviewer)
+    score(reviewer, assignment, {**WEIGHTS, "reproduction": 10})
+    assert (
+        _post(reviewer, f"/api/v1/review/{assignment}/finalize", {"confirmed": True}).status_code
+        == 204
+    )
+    evidence = Evidence.objects.get()
+    original_hash = evidence.integrity_hash
+    connection = connections["default"]
+    previous = [("evidence", "0003_lab_skill_issuance")]
+    current = [("evidence", "0004_confirmation_levels")]
+    try:
+        executor = MigrationExecutor(connection)
+        executor.migrate(previous)
+        old_apps = executor.loader.project_state(previous).apps
+        legacy = old_apps.get_model("evidence", "Evidence").objects.get(pk=evidence.pk)
+        assert legacy.integrity_hash != original_hash
+        assert legacy.score == evidence.score
+    finally:
+        MigrationExecutor(connection).migrate(current)
+
+    evidence.refresh_from_db()
+    assert evidence.integrity_hash == original_hash
+    assert integrity_valid(evidence)
+    assert evidence.confirmed_level == "beginner"
+    assert evidence.issuer_type == "platform"

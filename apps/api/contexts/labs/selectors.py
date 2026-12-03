@@ -69,8 +69,9 @@ def export_data(user_id: uuid.UUID) -> dict[str, object]:
     }
 
 
-def lab_skill_slug(version_id: uuid.UUID) -> str:
-    return LabTemplateVersion.objects.values_list("skill_slug", flat=True).get(pk=version_id)
+def lab_skill_and_difficulty(version_id: uuid.UUID) -> tuple[str, str]:
+    version = LabTemplateVersion.objects.only("skill_slug", "difficulty").get(pk=version_id)
+    return version.skill_slug, version.difficulty
 
 
 def count_lab_templates(version_ids: list[uuid.UUID]) -> int:

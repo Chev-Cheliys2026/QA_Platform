@@ -70,6 +70,7 @@ class LabListView(APIView):
                     "title_key": template.title_key,
                     "version": version.version,
                     "build": version.build,
+                    "difficulty": version.difficulty,
                     "is_training": template.is_training,
                 }
             )
