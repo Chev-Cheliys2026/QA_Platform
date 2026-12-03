@@ -1437,6 +1437,22 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/me/lab-sessions/active:
+    get:
+      operationId: me_lab_sessions_active_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LabSession'
+          description: ''
   /api/v1/me/learning-progress:
     get:
       operationId: me_learning_progress_retrieve

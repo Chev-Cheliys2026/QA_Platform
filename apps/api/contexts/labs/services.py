@@ -265,7 +265,11 @@ def finish_session(*, user_id: uuid.UUID, session_id: uuid.UUID) -> LabSession:
     session = LabSession.objects.select_for_update().get(id=session_id)
     if session.user_id != user_id:
         raise LabSession.DoesNotExist
-    if session.state not in (LabSession.State.RUNNING, LabSession.State.PAUSED):
+    if session.state not in (
+        LabSession.State.PROVISIONING,
+        LabSession.State.RUNNING,
+        LabSession.State.PAUSED,
+    ):
         raise InvalidTransitionError
     now = timezone.now()
     session.state = LabSession.State.FINISHED

@@ -81,3 +81,18 @@ def count_lab_templates(version_ids: list[uuid.UUID]) -> int:
         .distinct()
         .count()
     )
+
+
+def active_lab_sessions(user_id: uuid.UUID) -> QuerySet[LabSession]:
+    return (
+        LabSession.objects.filter(
+            user_id=user_id,
+            state__in=(
+                LabSession.State.PROVISIONING,
+                LabSession.State.RUNNING,
+                LabSession.State.PAUSED,
+            ),
+        )
+        .select_related("template_version")
+        .order_by("-created_at", "-id")
+    )

@@ -22,7 +22,7 @@ from contexts.labs.api.serializers import (
     LabTraceSerializer,
 )
 from contexts.labs.models import LabSession, LabTemplate
-from contexts.labs.selectors import published_templates, session_for_user
+from contexts.labs.selectors import active_lab_sessions, published_templates, session_for_user
 from contexts.labs.services import (
     IdempotencyMismatchError,
     InvalidLabTokenError,
@@ -113,6 +113,14 @@ class LabSessionCreateView(AuthenticatedView):
             {"launch_action": settings.LAB_PUBLIC_LAUNCH_URL, "launch_token": launch_token}
         )
         return privacy_headers(Response(payload, status=201))
+
+
+class ActiveLabSessionsView(AuthenticatedView):
+    @extend_schema(responses={200: LabSessionSerializer(many=True)})
+    def get(self, request: Request) -> Response:
+        owner = authenticated_user(request).id
+        payload = [session_payload(session) for session in active_lab_sessions(owner)]
+        return privacy_headers(Response(payload))
 
 
 class LabSessionDetailView(AuthenticatedView):

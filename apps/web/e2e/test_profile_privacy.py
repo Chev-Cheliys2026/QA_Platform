@@ -142,9 +142,7 @@ def run() -> None:
         page.locator('input[name="email"]').fill(email)
         page.locator('input[name="password"]').fill(PASSWORD)
         page.locator('form.auth-form button[type="submit"]').click()
-        page.locator('form.auth-form [role="status"]').wait_for()
 
-        page.locator('main a[href="/dashboard"]').click()
         page.wait_for_url("**/dashboard")
         assert page.locator('header nav a[href="/lab"]').is_visible()
         assert page.locator('header nav a[href="/review"]').count() == 0
@@ -164,6 +162,7 @@ def run() -> None:
             page.wait_for_url(f"**/learn/wiki/{topic}")
         page.locator('main a[href="/lab"]').click()
         page.wait_for_url("**/lab")
+        page.locator('[data-lab="shop-lab"] summary').click()
         page.locator('.lab-brief a[href="/learn/wiki/bug-reports"]').wait_for()
 
         mark("interactive HTTP lesson")
