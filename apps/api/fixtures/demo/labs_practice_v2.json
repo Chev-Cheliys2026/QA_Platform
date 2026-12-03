@@ -23,7 +23,7 @@
       "template_version": "019a8000-0000-7000-8000-000000000531",
       "code": "PRACTICE-1",
       "behavior_key": "288efb0c9a47",
-      "oracle_id": "booking-cancel-001",
+      "oracle_id": "practice-private-reservation-boundary-1-v2",
       "requirements_ref": "BOOKING-CANCEL-001",
       "expected_state": {
         "rule_holds": true
@@ -48,7 +48,7 @@
       "template_version": "019a8000-0000-7000-8000-000000000531",
       "code": "PRACTICE-2",
       "behavior_key": "1c763d2ae4b9",
-      "oracle_id": "booking-cancel-002",
+      "oracle_id": "practice-private-reservation-boundary-2-v2",
       "requirements_ref": "BOOKING-CANCEL-002",
       "expected_state": {
         "rule_holds": true
@@ -73,7 +73,7 @@
       "template_version": "019a8000-0000-7000-8000-000000000531",
       "code": "PRACTICE-3",
       "behavior_key": "3a1be785c902",
-      "oracle_id": "booking-cancel-003",
+      "oracle_id": "practice-private-reservation-boundary-3-v2",
       "requirements_ref": "BOOKING-CANCEL-003",
       "expected_state": {
         "rule_holds": true
@@ -115,7 +115,7 @@
       "template_version": "019a8000-0000-7000-8000-000000000541",
       "code": "PRACTICE-1",
       "behavior_key": "47c38f591ea2",
-      "oracle_id": "order-state-001",
+      "oracle_id": "practice-private-dispatch-transition-1-v2",
       "requirements_ref": "ORDER-STATE-001",
       "expected_state": {
         "rule_holds": true
@@ -140,7 +140,7 @@
       "template_version": "019a8000-0000-7000-8000-000000000541",
       "code": "PRACTICE-2",
       "behavior_key": "8bd73ca460e1",
-      "oracle_id": "order-state-002",
+      "oracle_id": "practice-private-dispatch-transition-2-v2",
       "requirements_ref": "ORDER-STATE-002",
       "expected_state": {
         "rule_holds": true
@@ -165,7 +165,7 @@
       "template_version": "019a8000-0000-7000-8000-000000000541",
       "code": "PRACTICE-3",
       "behavior_key": "ac0e7d59b126",
-      "oracle_id": "order-state-003",
+      "oracle_id": "practice-private-dispatch-transition-3-v2",
       "requirements_ref": "ORDER-STATE-003",
       "expected_state": {
         "rule_holds": true
