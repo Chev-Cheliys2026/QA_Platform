@@ -9,6 +9,33 @@ const extended = {
   en: { sort:"Sort by price", coupon:"Apply coupon", discount:"Discount", invoice:"Invoice", tax:"VAT", expired:"Your cart has expired.", name:"Name", preview:"Payment preview", pay:"Place demo order", close:"Close", stock:"In stock", receipt:"Demo receipt", case:"Demo case", bag:"Demo bag", accepted:"Accepted", rejected:"Check the values", error:"Action failed." }
 };
 
+const bazaarCopy = {
+  "uz-Latn-UZ": {
+    title: "O‘quv bozori", intro: "Xaridor byudjetiga mos mahsulotni topishi, savatni o‘zgartirishi va sinov buyurtmasini bera olishini tekshiring. Narxlar shartli birliklarda.",
+    notebook: "Chust do‘ppisi", headset: "Rishton kosasi", case: "Atlas ro‘mol", bag: "Samarqand naqshli sumka",
+    catalogGuide: "Filtr qo‘yishdan oldin mahsulot narxlarini ko‘ring. Biror narxni chegara sifatida kiriting va qaysi mahsulotlar qolishini tekshiring.",
+    cartGuide: "Miqdorni o‘zgartiring va jami summani solishtiring.",
+    checkoutGuide: "Faqat sinov ma’lumotlaridan foydalaning. Buyurtma xulosasida nimalar ko‘rsatilganini tekshiring.",
+    ordersGuide: "Sinov buyurtmasi natijasini tekshiring.",
+  },
+  "ru-UZ": {
+    title: "Учебный онлайн-базар", intro: "Проверьте путь покупателя: найти товар по бюджету, изменить корзину и оформить тестовый заказ. Цены в условных единицах.",
+    notebook: "Чустская тюбетейка", headset: "Риштанская пиала", case: "Платок из атласа", bag: "Сумка с самаркандским орнаментом",
+    catalogGuide: "Сначала посмотрите цены. Возьмите цену одного товара за верхнюю границу и проверьте, какие товары остаются после фильтрации.",
+    cartGuide: "Измените количество и сравните итоговую сумму.",
+    checkoutGuide: "Введите тестовые данные и проверьте сводку заказа.",
+    ordersGuide: "Проверьте результат оформления тестового заказа.",
+  },
+  en: {
+    title: "Training bazaar", intro: "Follow a shopper’s journey: find an item within budget, update the basket, and place a demo order. Prices use demo units.",
+    notebook: "Chust skullcap", headset: "Rishtan bowl", case: "Atlas silk scarf", bag: "Samarkand-patterned bag",
+    catalogGuide: "Look through the prices first. Set the limit to the price of one item and check which products remain after filtering.",
+    cartGuide: "Change the quantity and compare the total.",
+    checkoutGuide: "Use demo details and check the order summary.",
+    ordersGuide: "Check the outcome of the demo order.",
+  },
+};
+
 let locale = "uz-Latn-UZ";
 let t = messages[locale];
 let session;
@@ -55,7 +82,7 @@ async function catalog() {
     const grid = content.querySelector(".grid");
     const data = await api(`/api/catalog?${query}`);
     grid.innerHTML = data.items.map((product) =>
-      `<article class="card"><h2>${t[product.name]}</h2><p>${money(product.price)}</p></article>`).join("");
+      `<article class="card"><div class="goods-pattern" aria-hidden="true"></div><h2>${t[product.name]}</h2><p>${money(product.price)}</p></article>`).join("");
   }
   const form = content.querySelector("form");
   form.onsubmit = action(() => show(new URLSearchParams(new FormData(form))));
@@ -146,6 +173,11 @@ function orders() {
 async function render(view, restored = false) {
   const revision = ++renderRevision;
   currentView = view;
+  document.querySelector("#view-guide").textContent = t[`${view}Guide`];
+  document.querySelectorAll("[data-view]").forEach((button) => {
+    if (button.dataset.view === view) button.setAttribute("aria-current", "true");
+    else button.removeAttribute("aria-current");
+  });
   status.textContent = "";
   try {
     if (view === "catalog") await catalog();
@@ -161,7 +193,7 @@ async function boot() {
   try {
     session = await api("/api/session");
     locale = session.locale in messages ? session.locale : locale;
-    t = {...messages[locale], ...extended[locale]};
+    t = {...messages[locale], ...extended[locale], ...bazaarCopy[locale]};
     document.documentElement.lang = locale;
     document.title = t.title;
     document.querySelectorAll("[data-i18n]").forEach((node) => { node.textContent = t[node.dataset.i18n]; });

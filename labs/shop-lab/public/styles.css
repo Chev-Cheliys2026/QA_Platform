@@ -23,3 +23,26 @@ dialog::backdrop { background: rgb(0 0 0 / 45%); }
   dialog.payment-overlay { position: fixed; inset: auto 0 0; margin: 0; max-width: none; width: 100%; }
   #demo-pay { position: sticky; bottom: 0; }
 }
+
+.bazaar { --ink: #102e36; --paper: #f6f3e9; --line: #c6d5cd; --accent: #17605e; }
+.bazaar .hero {
+  padding: clamp(1.2rem, 4vw, 3rem);
+  border-radius: 1.2rem;
+  background: radial-gradient(ellipse at 95% 5%, #82c4b2, transparent 68%), #e1eee2;
+}
+.bazaar .hero h1 { margin: 0; font-size: clamp(2rem, 6vw, 4rem); line-height: 1.1; }
+.bazaar .hero p { max-width: 54ch; }
+.bazaar .tabs button { border-radius: 2rem; }
+.bazaar .tabs button[aria-current="true"] { background: var(--ink); color: white; }
+.bazaar .view-guide { max-width: 65ch; border-inline-start: .25rem solid var(--accent); padding-inline-start: .85rem; }
+.bazaar #filter { margin-block: 1rem; background: white; padding: 1rem; border-radius: .85rem; }
+.bazaar #filter input { max-width: 100%; }
+.bazaar .card { border-radius: .85rem; overflow-wrap: anywhere; }
+.bazaar .card h2 { font-size: 1.1rem; }
+.goods-pattern {
+  height: 4rem; border-radius: .5rem;
+  background: repeating-conic-gradient(from 45deg at 50% 50%, #215a65 0 25%, #a7d2b2 0 50%) 50% / 1.5rem 1.5rem;
+}
+.bazaar .card:nth-child(2n) .goods-pattern {
+  background: repeating-conic-gradient(from 45deg, #a95338 0 25%, #edd6a7 0 50%) 50% / 1.5rem 1.5rem;
+}
