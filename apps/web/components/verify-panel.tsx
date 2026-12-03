@@ -2,13 +2,15 @@
 
 import { useQuery } from "@tanstack/react-query";
 
+import { EvidenceIssuer, type EvidenceIssuerDetails } from "@/components/confirmed-skill-levels";
 import { assessmentLabel } from "@/components/report-panel";
 import { apiRequest } from "@/lib/api";
-import type { Locale } from "@/lib/i18n";
+import { type Locale, translate } from "@/lib/i18n";
+import type { SkillLevel } from "@/lib/skill-levels";
 
-export type Verification = {
+export type Verification = EvidenceIssuerDetails & {
   skill: string;
-  issuer: string;
+  confirmed_level: SkillLevel;
   issued_at: string;
   valid_until: string;
   status: "active" | "revoked" | "expired" | "invalid";
@@ -44,7 +46,9 @@ export function VerifyPanel({
       <h2>{data.skill}</h2>
       <p role="status">{t(`evidence_${data.status}`)}</p>
       <dl className="s4-details">
-        <dt>{t("issuer")}</dt><dd>{data.issuer}</dd>
+        <dt>{t("issuer")}</dt><dd><EvidenceIssuer entry={data} locale={locale} /></dd>
+        <dt>{translate(locale, "assessment.confirmedLevel")}</dt>
+        <dd>{translate(locale, `passport.${data.confirmed_level}`)}</dd>
         <dt>{t("issued")}</dt><dd><time dateTime={data.issued_at}>{date(data.issued_at)}</time></dd>
         <dt>{t("validUntil")}</dt><dd><time dateTime={data.valid_until}>{date(data.valid_until)}</time></dd>
       </dl>

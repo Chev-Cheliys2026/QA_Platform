@@ -8,6 +8,7 @@ import { apiRequest } from "@/lib/api";
 import { ShopLabBrief } from "@/components/shop-lab-brief";
 import { ReportPanel } from "@/components/report-panel";
 import { type Locale, type MessageKey, translate } from "@/lib/i18n";
+import type { SkillLevel } from "@/lib/skill-levels";
 
 type Lab = {
   id: string;
@@ -16,6 +17,7 @@ type Lab = {
   version: string;
   build: string;
   is_training: boolean;
+  difficulty: SkillLevel;
 };
 type Session = {
   id: string;
@@ -142,6 +144,7 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
               <header>
                 <h2>{title}</h2>
                 {card && <p>{translate(locale, card.skill)}</p>}
+                <p>{translate(locale, "lab.difficulty")} · {translate(locale, `passport.${lab.difficulty}`)}</p>
               </header>
               {card && <details>
                 <summary>{translate(locale, "journey.task")}</summary>
