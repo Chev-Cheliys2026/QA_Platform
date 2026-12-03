@@ -24,7 +24,14 @@ def test_learning_progress_is_private_idempotent_and_separate_from_evidence(
     other = _client(scenario.outsider)
     path = "/api/v1/me/learning-progress"
     assert APIClient().get(path).status_code == 401
-    assert owner.get(path).json() == {"lessons": [], "level": 1, "labs": 0, "achievements": []}
+    assert owner.get(path).json() == {
+        "lessons": [],
+        "level": 1,
+        "labs": 0,
+        "achievements": [],
+        "points": 0,
+        "next_level_at": 40,
+    }
     assert _post(owner, path, {"lesson": "unknown"}).status_code == 400
 
     for lesson in LessonCompletion.Lesson.values:
@@ -62,7 +69,8 @@ def test_learning_progress_is_private_idempotent_and_separate_from_evidence(
     submit(scenario)
     progress = owner.get(path).json()
     assert progress["labs"] == 2
-    assert progress["level"] == 3
+    assert progress["level"] == 2
+    assert progress["points"] == 40
     assert progress["achievements"] == ["foundations", "first-report", "two-labs"]
     assert not Evidence.objects.filter(subject_id=scenario.owner.id).exists()
     assert owner.get("/api/v1/me/passport").json()["verified"] == []

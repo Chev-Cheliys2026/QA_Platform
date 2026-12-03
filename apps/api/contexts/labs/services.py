@@ -36,6 +36,10 @@ class InvalidTransitionError(Exception):
     pass
 
 
+class LabLockedError(Exception):
+    pass
+
+
 class QuotaExceededError(Exception):
     pass
 
@@ -131,6 +135,15 @@ def create_session(
         if existing.request_hash != request_hash or existing.user_id != user_id:
             raise IdempotencyMismatchError
         return existing, _signed_launch_token(existing.id)
+    template = LabTemplate.objects.get(id=template_id, is_training=True)
+    version = template.versions.filter(is_published=True).first()
+    if version is None:
+        raise LabTemplate.DoesNotExist
+    from contexts.labs.unlocks import effective_rule, entitlement_for
+
+    rule = effective_rule(version.unlock_rule, version.difficulty, version.skill_slug)
+    if not entitlement_for(user_id, [rule]).allows(rule):
+        raise LabLockedError
     active_states = [
         LabSession.State.PROVISIONING,
         LabSession.State.RUNNING,
@@ -141,10 +154,6 @@ def create_session(
         >= settings.LAB_ACTIVE_SESSION_LIMIT
     ):
         raise QuotaExceededError
-    template = LabTemplate.objects.get(id=template_id, is_training=True)
-    version = template.versions.filter(is_published=True).first()
-    if version is None:
-        raise LabTemplate.DoesNotExist
     seed = _seed_for(user_id, version.id, idempotency_key)
     launch_token = _signed_launch_token(uuid.uuid7())
     session_id = uuid.UUID(launch_token.split(".", 1)[0])

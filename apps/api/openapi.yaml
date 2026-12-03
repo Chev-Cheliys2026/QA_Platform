@@ -1061,6 +1061,8 @@ paths:
       operationId: labs_list
       tags:
       - labs
+      security:
+      - cookieAuth: []
       responses:
         '200':
           content:
@@ -1520,6 +1522,28 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/LabSession'
+          description: ''
+  /api/v1/me/learning-points:
+    get:
+      operationId: me_learning_points_retrieve
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          maximum: 1000000
+          minimum: 1
+          default: 1
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningPointHistory'
           description: ''
   /api/v1/me/learning-progress:
     get:
@@ -2862,6 +2886,16 @@ components:
         * `part_time` - part_time
         * `contract` - contract
         * `internship` - internship
+    EventEnum:
+      enum:
+      - lesson
+      - report
+      - platform_evidence
+      type: string
+      description: |-
+        * `lesson` - Lesson
+        * `report` - Accepted report
+        * `platform_evidence` - Platform evidence
     EvidenceVisibility:
       type: object
       properties:
@@ -3464,13 +3498,21 @@ components:
           type: boolean
         difficulty:
           $ref: '#/components/schemas/LevelEnum'
+        locked:
+          type: boolean
+        unlock_rule:
+          oneOf:
+          - $ref: '#/components/schemas/UnlockRule'
+          - type: 'null'
       required:
       - build
       - difficulty
       - id
       - is_training
+      - locked
       - slug
       - title_key
+      - unlock_rule
       - version
     LabTrace:
       type: object
@@ -3503,6 +3545,38 @@ components:
       - session_id
       - timestamp
       - version
+    LearningPoint:
+      type: object
+      properties:
+        event:
+          $ref: '#/components/schemas/EventEnum'
+        source_label:
+          type: string
+        points:
+          type: integer
+        earned_at:
+          type: string
+          format: date-time
+      required:
+      - earned_at
+      - event
+      - points
+      - source_label
+    LearningPointHistory:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/LearningPoint'
+        has_next:
+          type: boolean
+        page:
+          type: integer
+      required:
+      - entries
+      - has_next
+      - page
     LearningProgress:
       type: object
       properties:
@@ -3514,6 +3588,12 @@ components:
           type: integer
         level:
           type: integer
+        points:
+          type: integer
+        next_level_at:
+          type:
+          - integer
+          - 'null'
         achievements:
           type: array
           items:
@@ -3523,6 +3603,8 @@ components:
       - labs
       - lessons
       - level
+      - next_level_at
+      - points
     LegalDocument:
       type: object
       properties:
@@ -4680,6 +4762,26 @@ components:
       required:
       - challenge_token
       - code
+    UnlockRule:
+      type: object
+      properties:
+        minimum_level:
+          type:
+          - integer
+          - 'null'
+        skill_slug:
+          type:
+          - string
+          - 'null'
+          pattern: ^[-a-zA-Z0-9_]+$
+        confirmed_level:
+          oneOf:
+          - $ref: '#/components/schemas/LevelEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - confirmed_level
+      - minimum_level
+      - skill_slug
     VerificationDecision:
       type: object
       properties:

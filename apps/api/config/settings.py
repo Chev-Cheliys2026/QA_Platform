@@ -31,6 +31,33 @@ if (
 ):
     raise ImproperlyConfigured("Recruiting evidence settings must be positive.")
 
+LEARNING_LEVEL_THRESHOLDS = (
+    0,
+    int(os.getenv("LEARNING_LEVEL_TWO_POINTS", "40")),
+    int(os.getenv("LEARNING_LEVEL_THREE_POINTS", "100")),
+)
+LEARNING_LESSON_POINTS = int(os.getenv("LEARNING_LESSON_POINTS", "10"))
+LEARNING_REPORT_POINTS = {
+    "beginner": int(os.getenv("LEARNING_REPORT_BEGINNER_POINTS", "15")),
+    "intermediate": int(os.getenv("LEARNING_REPORT_INTERMEDIATE_POINTS", "25")),
+    "advanced": int(os.getenv("LEARNING_REPORT_ADVANCED_POINTS", "40")),
+}
+LEARNING_EVIDENCE_POINTS = {
+    "beginner": int(os.getenv("LEARNING_EVIDENCE_BEGINNER_POINTS", "20")),
+    "intermediate": int(os.getenv("LEARNING_EVIDENCE_INTERMEDIATE_POINTS", "35")),
+    "advanced": int(os.getenv("LEARNING_EVIDENCE_ADVANCED_POINTS", "50")),
+}
+if (
+    not 0 < LEARNING_LEVEL_THRESHOLDS[1] < LEARNING_LEVEL_THRESHOLDS[2]
+    or min(
+        LEARNING_LESSON_POINTS, *LEARNING_REPORT_POINTS.values(), *LEARNING_EVIDENCE_POINTS.values()
+    )
+    < 1
+):
+    raise ImproperlyConfigured(
+        "Learning point awards and ascending level thresholds must be positive."
+    )
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "unsafe-development-only-key")

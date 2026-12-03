@@ -87,7 +87,7 @@ def apply_final_assessment(
     reproduced: bool,
     superseded_id: uuid.UUID | None,
     reviewer_id: uuid.UUID,
-) -> None:
+) -> uuid.UUID | None:
     # The database also verifies the assessment and its subject at insertion.
     if superseded_id:
         previous = Evidence.objects.select_for_update().filter(assessment_id=superseded_id).first()
@@ -98,11 +98,11 @@ def apply_final_assessment(
         or not reproduced
         or Evidence.objects.filter(assessment_id=assessment_id).exists()
     ):
-        return
+        return None
     skill_slug, difficulty = lab_skill_and_difficulty(template_version_id)
     level = confirmed_level_for(difficulty, score)
     if level is None:
-        return
+        return None
     now = timezone.now()
     evidence = Evidence(
         assessment_id=assessment_id,
@@ -123,6 +123,7 @@ def apply_final_assessment(
         kind="evidence.issued", aggregate_type="evidence.evidence", aggregate_id=evidence.id
     )
     record(reviewer_id, "evidence_issued", "evidence", evidence.id, "")
+    return evidence.id
 
 
 @transaction.atomic

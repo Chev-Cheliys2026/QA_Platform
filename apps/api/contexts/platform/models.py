@@ -16,3 +16,28 @@ class LessonCompletion(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["user_id", "lesson"], name="platform_unique_lesson")
         ]
+
+
+class LearningPoint(models.Model):
+    class Event(models.TextChoices):
+        LESSON = "lesson", "Lesson"
+        REPORT = "report", "Accepted report"
+        PLATFORM_EVIDENCE = "platform_evidence", "Platform evidence"
+
+    user_id = models.UUIDField()
+    event = models.CharField(max_length=24, choices=Event.choices)
+    source_key = models.CharField(max_length=80)
+    source_ref = models.CharField(max_length=80)
+    source_label = models.CharField(max_length=80)
+    points = models.PositiveIntegerField()
+    earned_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user_id", "event", "source_key"], name="platform_unique_point_source"
+            )
+        ]
+        indexes = [
+            models.Index(fields=["user_id", "-earned_at", "-id"], name="platform_point_history")
+        ]

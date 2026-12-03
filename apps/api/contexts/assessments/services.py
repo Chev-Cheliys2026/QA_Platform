@@ -246,8 +246,11 @@ def finalize_review(
     actor: uuid.UUID, assignment_id: uuid.UUID, confirmed: bool, return_for_revision: bool
 ) -> Submission:
     from contexts.evidence.services import apply_final_assessment
+    from contexts.platform.points import award_review_points
 
     assignment = assignment_for(actor, assignment_id)
+    # Keep the same user-before-report lock order as submission and account closure.
+    active_candidate = lock_active_user(assignment.version.submission.owner_id)
     report = Submission.objects.select_for_update().get(pk=assignment.version.submission_id)
     require_current_assignment(assignment, report)
     score = AssessmentScore.objects.filter(assignment=assignment).first()
@@ -273,7 +276,7 @@ def finalize_review(
         gate_reproduced=gate,
     )
     set_state(report, "needs_revision" if band == "needs_revision" else "finalized")
-    apply_final_assessment(
+    evidence_id = apply_final_assessment(
         assessment_id=assessment.id,
         subject_id=report.owner_id,
         template_version_id=report.template_version_id,
@@ -284,6 +287,14 @@ def finalize_review(
         superseded_id=prior.id if prior else None,
         reviewer_id=actor,
     )
+    if active_candidate and assessment.verdict == "pass":
+        award_review_points(
+            report.owner_id,
+            report.template_version_id,
+            assessment.id,
+            evidence_id,
+            assessment.finalized_at,
+        )
     enqueue_notice(
         kind="assessment.finalized",
         aggregate_type="assessments.assessment",

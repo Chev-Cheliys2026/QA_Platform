@@ -9,6 +9,12 @@ class ApiSerializer(serializers.Serializer[Any]):
     pass
 
 
+class UnlockRuleSerializer(ApiSerializer):
+    minimum_level = serializers.IntegerField(allow_null=True)
+    skill_slug = serializers.SlugField(allow_null=True)
+    confirmed_level = serializers.ChoiceField(choices=SkillLevel.choices, allow_null=True)
+
+
 class LabTemplateSerializer(ApiSerializer):
     id = serializers.UUIDField()
     slug = serializers.CharField()
@@ -17,6 +23,8 @@ class LabTemplateSerializer(ApiSerializer):
     build = serializers.CharField()
     is_training = serializers.BooleanField()
     difficulty = serializers.ChoiceField(choices=SkillLevel.choices)
+    locked = serializers.BooleanField()
+    unlock_rule = UnlockRuleSerializer(allow_null=True)
 
 
 class LabSessionSerializer(ApiSerializer):

@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from contexts.evidence.models import Evidence, EvidenceVisibility, IssuerType
 from contexts.evidence.services import integrity_valid
+from platform_api.skill_levels import level_rank
 
 
 def status(record: Evidence, *, now: datetime | None = None) -> str:
@@ -108,6 +109,23 @@ def high_volume_employers(
         .values_list("issuer_organization", flat=True)
     )
     return {issuer for issuer in counts if issuer is not None}
+
+
+def active_platform_levels(subject_id: uuid.UUID, skills: set[str]) -> dict[str, str]:
+    levels: dict[str, str] = {}
+    proofs = Evidence.objects.filter(
+        subject_id=subject_id,
+        issuer_type=IssuerType.PLATFORM,
+        skill_slug__in=skills,
+        valid_until__gt=timezone.now(),
+        revocation__isnull=True,
+    ).select_related("revocation")
+    for proof in proofs.iterator():
+        if status(proof) == "active" and level_rank(proof.confirmed_level) > level_rank(
+            levels.get(proof.skill_slug)
+        ):
+            levels[proof.skill_slug] = proof.confirmed_level
+    return levels
 
 
 def passport_evidence(subject_id: uuid.UUID, *, owner: bool) -> list[dict[str, object]]:
