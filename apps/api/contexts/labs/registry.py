@@ -1,12 +1,14 @@
 import uuid
 from collections.abc import Mapping
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
 from contexts.audit.services import record
 from contexts.labs.models import LabTemplate, LabTemplateVersion
+from platform_api.lab_unlock_rules import validate_unlock_rule
 
 
 def lab_versions() -> list[Mapping[str, object]]:
@@ -27,6 +29,10 @@ def set_lab_version(actor: uuid.UUID, target: uuid.UUID, publish: bool, reason: 
     if version.is_published == publish:
         return
     if publish:
+        try:
+            validate_unlock_rule(version.unlock_rule)
+        except DjangoValidationError as exc:
+            raise ValidationError(exc.messages) from exc
         if not 0 < version.defect_selection_count <= version.defects.count():
             raise ValidationError("The lab has insufficient prepared cases.")
         previous = version.template.versions.filter(is_published=True).first()

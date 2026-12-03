@@ -530,7 +530,6 @@ def test_evidence_level_migration_round_trip_preserves_verification(scenario: Sc
     original_hash = evidence.integrity_hash
     connection = connections["default"]
     previous = [("evidence", "0003_lab_skill_issuance")]
-    current = [("evidence", "0004_confirmation_levels")]
     try:
         executor = MigrationExecutor(connection)
         executor.migrate(previous)
@@ -539,7 +538,8 @@ def test_evidence_level_migration_round_trip_preserves_verification(scenario: Sc
         assert legacy.integrity_hash != original_hash
         assert legacy.score == evidence.score
     finally:
-        MigrationExecutor(connection).migrate(current)
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
 
     evidence.refresh_from_db()
     assert evidence.integrity_hash == original_hash

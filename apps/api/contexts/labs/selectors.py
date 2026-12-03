@@ -82,6 +82,11 @@ def published_training_slugs(version_ids: set[uuid.UUID]) -> dict[uuid.UUID, str
     )
 
 
+def lab_point_source(version_id: uuid.UUID) -> tuple[uuid.UUID, str, str]:
+    version = LabTemplateVersion.objects.select_related("template").get(pk=version_id)
+    return version.template_id, version.template.slug, version.difficulty
+
+
 def count_lab_templates(version_ids: list[uuid.UUID]) -> int:
     return (
         LabTemplateVersion.objects.filter(id__in=version_ids)
