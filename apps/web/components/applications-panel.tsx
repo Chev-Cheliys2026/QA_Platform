@@ -148,6 +148,7 @@ export function ApplicationsPanel({ candidate, locale }: { candidate: boolean; l
   return (
     <main className="page">
       <h1 className="title">{t(candidate ? "mine" : "inbox")}</h1>
+      <p><Link href="/jobs/tasks">{translate(locale, "tasks.title")}</Link></p>
       <p><Link href={candidate ? "/jobs/opportunities" : "/jobs/manage"}>
         {translate(locale, candidate ? "jobs.opportunities" : "jobs.manage")}
       </Link></p>

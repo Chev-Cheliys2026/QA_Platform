@@ -291,6 +291,9 @@ export function JobsPanel({ locale, mode }: { locale: Locale; mode: Mode }) {
   return (
     <main className="page">
       <h1 className="title">{t(mode)}</h1>
+      {(mode === "manage" || mode === "public") && (
+        <p><Link href="/jobs/tasks">{translate(locale, "tasks.title")}</Link></p>
+      )}
       {mode === "public" && <p>
         <Link href="/jobs/applications">{translate(locale, "applications.mine")}</Link>{" · "}
         <Link href="/jobs/opportunities">{t("opportunities")}</Link>

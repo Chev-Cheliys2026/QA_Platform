@@ -137,6 +137,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedOrganizationSummaryList'
           description: ''
+  /api/v1/admin/orgs/{organization_id}/evidence/revoke:
+    post:
+      operationId: admin_orgs_evidence_revoke_create
+      parameters:
+      - in: path
+        name: organization_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Revocation'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Revocation'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Revocation'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationRevocation'
+          description: ''
   /api/v1/admin/orgs/{organization_id}/verification:
     get:
       operationId: admin_orgs_verification_retrieve
@@ -1302,6 +1335,322 @@ paths:
               schema:
                 type: object
                 additionalProperties: {}
+          description: ''
+  /api/v1/me/employer-assignments:
+    get:
+      operationId: me_employer_assignments_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EmployerAssignment'
+          description: ''
+  /api/v1/me/employer-assignments/{assignment_id}:
+    get:
+      operationId: me_employer_assignments_retrieve
+      parameters:
+      - in: path
+        name: assignment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployerAssignment'
+          description: ''
+  /api/v1/me/employer-assignments/{assignment_id}/offers:
+    post:
+      operationId: me_employer_assignments_offers_create
+      parameters:
+      - in: path
+        name: assignment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfferInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OfferInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OfferInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployerAssignment'
+          description: ''
+  /api/v1/me/employer-assignments/{assignment_id}/offers/{offer_id}/decide:
+    post:
+      operationId: me_employer_assignments_offers_decide_create
+      parameters:
+      - in: path
+        name: assignment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: offer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DecisionInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DecisionInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployerAssignment'
+          description: ''
+  /api/v1/me/employer-assignments/{assignment_id}/offers/{offer_id}/withdraw:
+    post:
+      operationId: me_employer_assignments_offers_withdraw_create
+      parameters:
+      - in: path
+        name: assignment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: offer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Revocation'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Revocation'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Revocation'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployerAssignment'
+          description: ''
+  /api/v1/me/employer-assignments/{assignment_id}/review:
+    post:
+      operationId: me_employer_assignments_review_create
+      parameters:
+      - in: path
+        name: assignment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Review'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Review'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Review'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployerAssignment'
+          description: ''
+  /api/v1/me/employer-assignments/{assignment_id}/submit:
+    post:
+      operationId: me_employer_assignments_submit_create
+      parameters:
+      - in: path
+        name: assignment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Work'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Work'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Work'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployerAssignment'
+          description: ''
+  /api/v1/me/employer-tasks/{task_id}/assignments:
+    get:
+      operationId: me_employer_tasks_assignments_list
+      parameters:
+      - in: path
+        name: task_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EmployerAssignment'
+          description: ''
+    post:
+      operationId: me_employer_tasks_assignments_create
+      parameters:
+      - in: path
+        name: task_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployerAssign'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EmployerAssign'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EmployerAssign'
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployerAssignment'
+          description: ''
+  /api/v1/me/employer-tasks/manage:
+    get:
+      operationId: me_employer_tasks_manage_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+          description: ''
+    post:
+      operationId: me_employer_tasks_manage_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TaskCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TaskCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
           description: ''
   /api/v1/me/evidence/{evidence_id}/visibility:
     put:
@@ -2632,6 +2981,10 @@ components:
           type:
           - string
           - 'null'
+        employer_task_title:
+          type:
+          - string
+          - 'null'
         skill_slug:
           type: string
           pattern: ^[-a-zA-Z0-9_]+$
@@ -2651,6 +3004,7 @@ components:
       required:
       - assignment_path
       - confirmed_level
+      - employer_task_title
       - expiring_soon
       - issuer_organization
       - issuer_organization_name
@@ -2874,6 +3228,65 @@ components:
         * `approved` - approved
         * `declined` - declined
         * `revoked` - revoked
+    DecisionInput:
+      type: object
+      properties:
+        accept:
+          type: boolean
+      required:
+      - accept
+    EmployerAssign:
+      type: object
+      properties:
+        application_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        candidate_profile_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+    EmployerAssignment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        task:
+          $ref: '#/components/schemas/Task'
+        state:
+          $ref: '#/components/schemas/EmployerAssignmentStateEnum'
+        feedback:
+          type: string
+        work:
+          type: string
+          default: ''
+        offers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Offer'
+      required:
+      - feedback
+      - id
+      - offers
+      - state
+      - task
+    EmployerAssignmentStateEnum:
+      enum:
+      - assigned
+      - submitted
+      - passed
+      - failed
+      - closed
+      type: string
+      description: |-
+        * `assigned` - Assigned
+        * `submitted` - Submitted
+        * `passed` - Passed
+        * `failed` - Failed
+        * `closed` - Closed
     EmploymentEnum:
       enum:
       - full_time
@@ -3032,7 +3445,7 @@ components:
           format: uuid
         state:
           allOf:
-          - $ref: '#/components/schemas/StateEnum'
+          - $ref: '#/components/schemas/JobStateEnum'
           readOnly: true
         revision:
           type: integer
@@ -3310,6 +3723,24 @@ components:
         * `middle` - middle
         * `senior` - senior
         * `lead` - lead
+    JobStateEnum:
+      enum:
+      - draft
+      - pending_review
+      - published
+      - paused
+      - closed
+      - rejected
+      - expired
+      type: string
+      description: |-
+        * `draft` - draft
+        * `pending_review` - pending_review
+        * `published` - published
+        * `paused` - paused
+        * `closed` - closed
+        * `rejected` - rejected
+        * `expired` - expired
     LabBehavior:
       type: object
       properties:
@@ -3691,10 +4122,14 @@ components:
         id:
           type: string
           format: uuid
+        organization_id:
+          type: string
+          format: uuid
         title:
           type: string
       required:
       - id
+      - organization_id
       - title
     Me:
       type: object
@@ -3750,6 +4185,45 @@ components:
       - contact_requests
     NullEnum:
       type: 'null'
+    Offer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        skill_slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        level:
+          $ref: '#/components/schemas/LevelEnum'
+        state:
+          $ref: '#/components/schemas/OfferStateEnum'
+      required:
+      - id
+      - level
+      - skill_slug
+      - state
+    OfferInput:
+      type: object
+      properties:
+        skill:
+          type: string
+          maxLength: 80
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - skill
+    OfferStateEnum:
+      enum:
+      - pending
+      - accepted
+      - declined
+      - withdrawn
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `accepted` - Accepted
+        * `declined` - Declined
+        * `withdrawn` - Withdrawn
     Opportunity:
       type: object
       properties:
@@ -3856,6 +4330,13 @@ components:
       - name
       - registration
       - size
+    OrganizationRevocation:
+      type: object
+      properties:
+        revoked:
+          type: integer
+      required:
+      - revoked
     OrganizationSummary:
       type: object
       properties:
@@ -3991,6 +4472,10 @@ components:
           type:
           - string
           - 'null'
+        employer_task_title:
+          type:
+          - string
+          - 'null'
         id:
           type: string
           format: uuid
@@ -4016,6 +4501,7 @@ components:
           type: string
       required:
       - confirmed_level
+      - employer_task_title
       - id
       - integrity_hash
       - issued_at
@@ -4495,6 +4981,17 @@ components:
       - notes
       - reproduced
       - total
+    Review:
+      type: object
+      properties:
+        passed:
+          type: boolean
+        feedback:
+          type: string
+          maxLength: 4000
+      required:
+      - feedback
+      - passed
     Revocation:
       type: object
       properties:
@@ -4610,24 +5107,6 @@ components:
       required:
       - id
       - state
-    StateEnum:
-      enum:
-      - draft
-      - pending_review
-      - published
-      - paused
-      - closed
-      - rejected
-      - expired
-      type: string
-      description: |-
-        * `draft` - draft
-        * `pending_review` - pending_review
-        * `published` - published
-        * `paused` - paused
-        * `closed` - closed
-        * `rejected` - rejected
-        * `expired` - expired
     StatusEnum:
       enum:
       - active
@@ -4704,6 +5183,111 @@ components:
       description: |-
         * `job` - job
         * `organization` - organization
+    Task:
+      type: object
+      properties:
+        organization_id:
+          type: string
+          format: uuid
+        job_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        application_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        title:
+          type: string
+          maxLength: 160
+        description:
+          type: string
+          maxLength: 8000
+        criteria:
+          type: string
+          maxLength: 4000
+        skills:
+          type: object
+          additionalProperties:
+            enum:
+            - beginner
+            - intermediate
+            - advanced
+            type: string
+            description: |-
+              * `beginner` - Beginner
+              * `intermediate` - Intermediate
+              * `advanced` - Advanced
+        deadline:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        organization_label:
+          type: string
+        status:
+          type: string
+          readOnly: true
+      required:
+      - criteria
+      - deadline
+      - description
+      - id
+      - organization_id
+      - organization_label
+      - skills
+      - status
+      - title
+    TaskCreate:
+      type: object
+      properties:
+        organization_id:
+          type: string
+          format: uuid
+        job_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        application_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        title:
+          type: string
+          maxLength: 160
+        description:
+          type: string
+          maxLength: 8000
+        criteria:
+          type: string
+          maxLength: 4000
+        skills:
+          type: object
+          additionalProperties:
+            enum:
+            - beginner
+            - intermediate
+            - advanced
+            type: string
+            description: |-
+              * `beginner` - Beginner
+              * `intermediate` - Intermediate
+              * `advanced` - Advanced
+        deadline:
+          type: string
+          format: date-time
+      required:
+      - criteria
+      - deadline
+      - description
+      - organization_id
+      - skills
+      - title
     Taxonomy:
       type: object
       properties:
@@ -4866,6 +5450,10 @@ components:
           type:
           - string
           - 'null'
+        employer_task_title:
+          type:
+          - string
+          - 'null'
         skill:
           type: string
         issuer:
@@ -4880,6 +5468,7 @@ components:
           $ref: '#/components/schemas/StatusEnum'
       required:
       - confirmed_level
+      - employer_task_title
       - issued_at
       - issuer
       - issuer_organization
@@ -4900,6 +5489,14 @@ components:
       required:
       - mode
       - public_id
+    Work:
+      type: object
+      properties:
+        work:
+          type: string
+          maxLength: 16000
+      required:
+      - work
     WorkFormatEnum:
       enum:
       - onsite

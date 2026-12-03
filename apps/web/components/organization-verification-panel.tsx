@@ -50,6 +50,13 @@ function DecisionPanel({ id, locale }: { id: string; locale: Locale }) {
       ]);
     },
   });
+  const [confirmRevoke, setConfirmRevoke] = useState(false);
+  const revokeEvidence = useMutation({
+    mutationFn: (reasonCode: string) => apiRequest<{ revoked: number }>(`/admin/orgs/${id}/evidence/revoke`, {
+      method: "POST", body: JSON.stringify({ reason: reasonCode }),
+    }),
+    onSuccess: () => setConfirmRevoke(false),
+  });
   if (details.isPending) return <p role="status">{t("loading")}</p>;
   if (details.isError) return <p role="alert">{t(details.error.message === "forbidden" ? "forbidden" : "error")}</p>;
   const organization = details.data;
@@ -87,6 +94,24 @@ function DecisionPanel({ id, locale }: { id: string; locale: Locale }) {
           onClick={() => mutation.mutate(false)}>{translate(locale, "registration.reject")}</button>}
       </form>}
       {mutation.isError && <p role="alert">{t(mutation.error.message === "forbidden" ? "forbidden" : "error")}</p>}
+      <form className="claim-form" onSubmit={event => {
+        event.preventDefault();
+        if (confirmRevoke) revokeEvidence.mutate(String(new FormData(event.currentTarget).get("evidenceReason")));
+      }}>
+        <h3>{translate(locale, "tasks.organizationRevoke")}</h3>
+        <label>{translate(locale, "tasks.reason")}<select name="evidenceReason">
+          <option value="assessment_error">{translate(locale, "tasks.assessment_error")}</option>
+          <option value="integrity_issue">{translate(locale, "tasks.integrity_issue")}</option>
+          <option value="policy_violation">{translate(locale, "tasks.policy_violation")}</option>
+        </select></label>
+        <label><input type="checkbox" checked={confirmRevoke} onChange={event => setConfirmRevoke(event.currentTarget.checked)} />{" "}
+          {translate(locale, "tasks.confirmOrganizationRevoke")}</label>
+        <button type="submit" disabled={!confirmRevoke || revokeEvidence.isPending}>
+          {translate(locale, "tasks.withdraw")}
+        </button>
+        {revokeEvidence.isSuccess && <p role="status">{translate(locale, "tasks.revokedCount")} · {revokeEvidence.data.revoked}</p>}
+        {revokeEvidence.isError && <p role="alert">{translate(locale, "tasks.error")}</p>}
+      </form>
       <h3>{t("history")}</h3>
       {organization.decisions.length === 0 && <p>{t("emptyHistory")}</p>}
       <ul>

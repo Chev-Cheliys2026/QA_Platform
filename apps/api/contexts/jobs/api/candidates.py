@@ -50,6 +50,7 @@ class CandidateMatchPageSerializer(serializers.Serializer[Any]):
 
 class MatchingJobSerializer(serializers.Serializer[Any]):
     id = serializers.UUIDField()
+    organization_id = serializers.UUIDField()
     title = serializers.CharField(source="content.title")
 
 

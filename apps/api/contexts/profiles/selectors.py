@@ -89,3 +89,13 @@ def export_data(user_id: uuid.UUID) -> dict[str, object]:
             )
         ),
     }
+
+
+def has_task_assignment_grant(candidate_id: uuid.UUID, organization_id: uuid.UUID) -> bool:
+    return VisibilityGrant.objects.filter(
+        profile__user_id=candidate_id,
+        organization_id=organization_id,
+        purpose="employer_task_assignment",
+        expires_at__gt=timezone.now(),
+        revocation__isnull=True,
+    ).exists()

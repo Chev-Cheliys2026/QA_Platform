@@ -501,3 +501,8 @@ a {
 .wiki-exercise label { display: flex; align-items: center; gap: .6rem; padding: .6rem; min-height: 44px; }
 .wiki-exercise input { width: auto; }
 .wiki-exercise [role="status"] { min-height: 1.5em; }
+
+.task-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

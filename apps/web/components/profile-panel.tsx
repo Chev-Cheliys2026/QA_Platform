@@ -98,7 +98,8 @@ export function ProfilePanel({ labels }: Readonly<{ labels: Labels }>) {
         <h2>{labels.grants}</h2>
         <form className="grant-form" onSubmit={submitGrant}>
           <label><span>{labels.organizationId}</span><input name="organizationId" required /></label>
-          <label><span>{labels.purpose}</span><input maxLength={64} name="purpose" required /></label>
+          <label><span>{labels.purpose}</span><input maxLength={64} name="purpose" list="profile-grant-purposes" required />
+            <datalist id="profile-grant-purposes"><option value="employer_task_assignment">{labels.taskGrant}</option></datalist></label>
           <label><span>{labels.expiresAt}</span><input name="expiresAt" required type="datetime-local" /></label>
           <label className="consent-check"><input name="contactAccess" type="checkbox" /><span>{labels.contactAccess}</span></label>
           <button disabled={createGrant.isPending} type="submit">{labels.createGrant}</button>

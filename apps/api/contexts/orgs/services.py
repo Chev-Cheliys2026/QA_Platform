@@ -143,3 +143,7 @@ def locked_organization_status(organization_id: uuid.UUID) -> bool:
         .first()
     )
     return verified is True
+
+
+def lock_existing_organization(organization_id: uuid.UUID) -> bool:
+    return Organization.objects.select_for_update().filter(pk=organization_id).exists()

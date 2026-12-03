@@ -34,6 +34,7 @@ def records(*, published_only: bool = False) -> QuerySet[Evidence]:
 def issuer_details(record: Evidence) -> dict[str, str | None]:
     return {
         "confirmed_level": record.confirmed_level,
+        "employer_task_title": record.employer_task_title or None,
         "issuer_type": record.issuer_type,
         "issuer_organization": str(record.issuer_organization)
         if record.issuer_organization
@@ -53,7 +54,9 @@ class RecruitingEvidence(TypedDict):
     issuer_organization: uuid.UUID | None
     issuer_organization_name: str | None
     valid_until: datetime
-    template_version_id: uuid.UUID
+    template_version_id: uuid.UUID | None
+    employer_task_title: str | None
+    employer_offer_id: uuid.UUID | None
 
 
 def recruiting_evidence(
@@ -80,6 +83,8 @@ def recruiting_evidence(
                 ),
                 "valid_until": evidence.valid_until,
                 "template_version_id": evidence.template_version_id,
+                "employer_task_title": evidence.employer_task_title or None,
+                "employer_offer_id": evidence.employer_offer_id,
             }
 
 
@@ -189,6 +194,8 @@ def export_data(user_id: uuid.UUID) -> dict[str, object]:
                 "confirmed_level",
                 "issuer_type",
                 "issuer_organization",
+                "employer_offer_id",
+                "employer_task_title",
                 "revocation__created_at",
             )
         ),

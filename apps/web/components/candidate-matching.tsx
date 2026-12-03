@@ -14,6 +14,7 @@ type Confirmation = {
   confirmed_level: SkillLevel;
   issuer_type: "platform" | "employer";
   issuer_organization_name: string | null;
+  employer_task_title: string | null;
   valid_until: string;
   verification_path: string;
   assignment_path: string | null;
@@ -132,6 +133,7 @@ export function CandidateMatchingPanel({ locale, jobId }: { locale: Locale; jobI
                         {" · "}{translate(locale, `passport.${evidence.confirmed_level}`)}
                         {" · "}{translate(locale, `assessment.issuer_${evidence.issuer_type}`)}
                         {evidence.issuer_organization_name && ` · ${evidence.issuer_organization_name}`}
+                        {evidence.employer_task_title && ` · ${evidence.employer_task_title}`}
                       </p>
                       <p>
                         {translate(locale, "matching.validUntil")}{" "}

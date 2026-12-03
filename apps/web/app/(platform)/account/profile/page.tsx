@@ -21,7 +21,7 @@ export default async function ProfilePage() {
     download: translate(locale, "dataExport.download"),
     pending: translate(locale, "dataExport.pending"),
     error: translate(locale, "dataExport.error"),
-  }} /><ProfilePanel labels={labels} /><DataDeletionRequest labels={{
+  }} /><ProfilePanel labels={{ ...labels, taskGrant: translate(locale, "tasks.grant") }} /><DataDeletionRequest labels={{
     title: translate(locale, "dataDeletion.title"),
     request: translate(locale, "dataDeletion.request"),
     confirm: translate(locale, "dataDeletion.confirm"),

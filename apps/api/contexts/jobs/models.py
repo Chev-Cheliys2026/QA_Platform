@@ -1,6 +1,7 @@
 import uuid
 
 from django.db import models
+from django.utils import timezone
 
 
 class Job(models.Model):
@@ -129,4 +130,88 @@ class JobAccess(models.Model):
                 condition=models.Q(role__in=["recruiter", "qa_lead", "observer"]),
                 name="jobs_valid_job_access_role",
             ),
+        ]
+
+
+class EmployerTask(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
+    organization_id = models.UUIDField(db_index=True)
+    organization_label = models.CharField(max_length=160)
+    job = models.ForeignKey(Job, on_delete=models.PROTECT, null=True)
+    application = models.ForeignKey(Application, on_delete=models.PROTECT, null=True)
+    created_by = models.UUIDField()
+    request_key = models.UUIDField()
+    title = models.CharField(max_length=160)
+    description = models.TextField()
+    criteria = models.TextField()
+    skills = models.JSONField()
+    deadline = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["created_by", "request_key"], name="jobs_unique_task_request"
+            )
+        ]
+
+
+class EmployerAssignment(models.Model):
+    class State(models.TextChoices):
+        ASSIGNED = "assigned", "Assigned"
+        SUBMITTED = "submitted", "Submitted"
+        PASSED = "passed", "Passed"
+        FAILED = "failed", "Failed"
+        CLOSED = "closed", "Closed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
+    task = models.ForeignKey(EmployerTask, on_delete=models.PROTECT, related_name="assignments")
+    candidate_id = models.UUIDField(db_index=True)
+    assigned_by = models.UUIDField()
+    state = models.CharField(max_length=12, choices=State.choices, default=State.ASSIGNED)
+    reviewer_id = models.UUIDField(null=True)
+    feedback = models.TextField(blank=True)
+    reviewed_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["task", "candidate_id"], name="jobs_unique_task_candidate"
+            )
+        ]
+
+
+class EmployerSubmission(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
+    assignment = models.OneToOneField(
+        EmployerAssignment, on_delete=models.PROTECT, related_name="submission"
+    )
+    work = models.TextField()
+    submitted_at = models.DateTimeField(default=timezone.now)
+
+
+class EmployerOffer(models.Model):
+    class State(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ACCEPTED = "accepted", "Accepted"
+        DECLINED = "declined", "Declined"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
+    assignment = models.ForeignKey(
+        EmployerAssignment, on_delete=models.PROTECT, related_name="offers"
+    )
+    skill_slug = models.SlugField(max_length=80)
+    level = models.CharField(max_length=16)
+    offered_by = models.UUIDField()
+    state = models.CharField(max_length=12, choices=State.choices, default=State.PENDING)
+    offered_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["assignment", "skill_slug"], name="jobs_unique_assignment_offer"
+            )
         ]
