@@ -1,18 +1,25 @@
 import uuid
+from collections.abc import Iterator
+from datetime import datetime
+from typing import TypedDict
 
-from django.db.models import OuterRef, QuerySet, Subquery
+from django.db.models import Count, Model, OuterRef, QuerySet, Subquery
 from django.utils import timezone
 
 from contexts.evidence.models import Evidence, EvidenceVisibility, IssuerType
 from contexts.evidence.services import integrity_valid
 
 
-def status(record: Evidence) -> str:
+def status(record: Evidence, *, now: datetime | None = None) -> str:
     if not integrity_valid(record):
         return "invalid"
     if hasattr(record, "revocation"):
         return "revoked"
-    return "expired" if record.valid_until <= timezone.now() else "active"
+    return (
+        "expired"
+        if record.valid_until <= (now if now is not None else timezone.now())
+        else "active"
+    )
 
 
 def records(*, published_only: bool = False) -> QuerySet[Evidence]:
@@ -34,6 +41,73 @@ def issuer_details(record: Evidence) -> dict[str, str | None]:
         if record.issuer_type == IssuerType.EMPLOYER
         else None,
     }
+
+
+class RecruitingEvidence(TypedDict):
+    id: uuid.UUID
+    subject_id: uuid.UUID
+    skill_slug: str
+    confirmed_level: str
+    issuer_type: str
+    issuer_organization: uuid.UUID | None
+    issuer_organization_name: str | None
+    valid_until: datetime
+    template_version_id: uuid.UUID
+
+
+def recruiting_evidence(
+    subjects: QuerySet[Model, uuid.UUID], skills: list[str], *, now: datetime
+) -> Iterator[RecruitingEvidence]:
+    queryset = records(published_only=True).filter(
+        subject_id__in=subjects,
+        skill_slug__in=skills,
+        revocation__isnull=True,
+        valid_until__gt=now,
+        issued_at__lte=now,
+    )
+    for evidence in queryset.order_by("subject_id", "id").iterator(chunk_size=500):
+        if status(evidence, now=now) == "active":
+            yield {
+                "id": evidence.id,
+                "subject_id": evidence.subject_id,
+                "skill_slug": evidence.skill_slug,
+                "confirmed_level": evidence.confirmed_level,
+                "issuer_type": evidence.issuer_type,
+                "issuer_organization": evidence.issuer_organization,
+                "issuer_organization_name": (
+                    evidence.issuer if evidence.issuer_type == IssuerType.EMPLOYER else None
+                ),
+                "valid_until": evidence.valid_until,
+                "template_version_id": evidence.template_version_id,
+            }
+
+
+def high_volume_employers(
+    subjects: QuerySet[Model, uuid.UUID],
+    issuers: set[uuid.UUID],
+    *,
+    since: datetime,
+    now: datetime,
+    threshold: int,
+) -> set[uuid.UUID]:
+    if not issuers:
+        return set()
+    counts = (
+        records(published_only=True)
+        .filter(
+            issuer_type=IssuerType.EMPLOYER,
+            issuer_organization__in=issuers,
+            subject_id__in=subjects,
+            issued_at__gte=since,
+            issued_at__lte=now,
+        )
+        .order_by()
+        .values("issuer_organization")
+        .annotate(issued_count=Count("id"))
+        .filter(issued_count__gt=threshold)
+        .values_list("issuer_organization", flat=True)
+    )
+    return {issuer for issuer in counts if issuer is not None}
 
 
 def passport_evidence(subject_id: uuid.UUID, *, owner: bool) -> list[dict[str, object]]:

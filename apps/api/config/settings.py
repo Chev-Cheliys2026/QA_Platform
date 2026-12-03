@@ -21,6 +21,16 @@ if not 0 < REPORT_SIMILARITY_THRESHOLD <= REPORT_SIMILARITY_SAME_DEFECT <= 100:
 if REPORT_SIMILARITY_MIN_SHINGLES < 1:
     raise ImproperlyConfigured("Report similarity requires at least one shingle.")
 
+RECRUITING_EVIDENCE_EXPIRING_DAYS = int(os.getenv("RECRUITING_EVIDENCE_EXPIRING_DAYS", "30"))
+RECRUITING_ISSUER_WINDOW_DAYS = int(os.getenv("RECRUITING_ISSUER_WINDOW_DAYS", "30"))
+RECRUITING_ISSUER_MAX_CONFIRMATIONS = int(os.getenv("RECRUITING_ISSUER_MAX_CONFIRMATIONS", "100"))
+if (
+    RECRUITING_EVIDENCE_EXPIRING_DAYS < 1
+    or RECRUITING_ISSUER_WINDOW_DAYS < 1
+    or RECRUITING_ISSUER_MAX_CONFIRMATIONS < 1
+):
+    raise ImproperlyConfigured("Recruiting evidence settings must be positive.")
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "unsafe-development-only-key")

@@ -1,7 +1,7 @@
 import uuid
 
 from django.db import transaction
-from django.db.models import Case, CharField, OuterRef, QuerySet, Subquery, Value, When
+from django.db.models import Case, CharField, OuterRef, Q, QuerySet, Subquery, Value, When
 from rest_framework.exceptions import NotFound
 
 from contexts.identity.selectors import is_verified_user
@@ -15,6 +15,21 @@ from contexts.orgs.selectors import (
 
 OWNER = "owner"
 MANAGE_ROLES = (OWNER, JobAccess.Role.RECRUITER)
+
+
+def candidate_matching_jobs(actor: uuid.UUID) -> QuerySet[Job]:
+    return (
+        Job.objects.filter(organization_id__in=verified_organizations())
+        .filter(
+            Q(organization_id__in=owned_organization_ids(actor))
+            | Q(
+                organization_id__in=member_organization_ids(actor),
+                access_assignments__user_id=actor,
+                access_assignments__role=JobAccess.Role.RECRUITER,
+            )
+        )
+        .distinct()
+    )
 
 
 def company_applications(actor: uuid.UUID, *, manage: bool = False) -> QuerySet[Application]:

@@ -74,6 +74,14 @@ def lab_skill_and_difficulty(version_id: uuid.UUID) -> tuple[str, str]:
     return version.skill_slug, version.difficulty
 
 
+def published_training_slugs(version_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+    return dict(
+        LabTemplateVersion.objects.filter(
+            id__in=version_ids, template__in=published_templates()
+        ).values_list("id", "template__slug")
+    )
+
+
 def count_lab_templates(version_ids: list[uuid.UUID]) -> int:
     return (
         LabTemplateVersion.objects.filter(id__in=version_ids)
