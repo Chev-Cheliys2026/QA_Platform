@@ -24,3 +24,11 @@ targetRules = ["generic-api-key"]
 regexTarget = "secret"
 regexes = ['''^47c38f591ea2$''']
 paths = ['''(^|/)apps/api/fixtures/demo/labs_practice\.json$''']
+
+[[allowlists]]
+description = "Opaque non-secret Booking and Orders v1.1 practice behavior identifiers"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+regexes = ['''^(288efb0c9a47|1c763d2ae4b9|3a1be785c902|47c38f591ea2|8bd73ca460e1|ac0e7d59b126)$''']
+paths = ['''(^|/)apps/api/fixtures/demo/labs_practice_v2\.json$''']

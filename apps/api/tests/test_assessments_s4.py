@@ -188,9 +188,11 @@ def test_tc_asm_004_blind_queue_and_reviewer_distinct(scenario: Scenario) -> Non
         "weights",
         "suggested_score",
         "trace_supported",
+        "similarity",
         "scored",
         "appeal_reason",
     }
+    assert queue[0]["similarity"] is None
     assert str(scenario.owner.id) not in str(queue)
     assert scenario.owner.identity.email_normalized not in str(queue)
     assert not queue[0]["trace_supported"]

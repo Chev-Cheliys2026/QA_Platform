@@ -1,4 +1,9 @@
 {
+  "assessment.BOOKING-CANCEL-002": "Brongacha 24 soatdan kam qolganda bekor qilish",
+  "assessment.BOOKING-CANCEL-003": "Brongacha 24 soatdan ko‘p qolganda bekor qilish",
+  "assessment.ORDER-STATE-002": "Tayyor buyurtmani qadoqlash",
+  "assessment.ORDER-STATE-003": "Qadoqlangan buyurtmani jo‘natish",
+  "assessment.similarityNotice": "O‘xshash hisobot",
   "lab.difficulty": "Qiyinlik darajasi",
   "assessment.confirmedLevel": "Tasdiqlangan daraja",
   "assessment.issuer_platform": "Platforma tasdiqlagan",

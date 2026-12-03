@@ -1,4 +1,9 @@
 {
+  "assessment.BOOKING-CANCEL-002": "Отмена менее чем за 24 часа до брони",
+  "assessment.BOOKING-CANCEL-003": "Отмена более чем за 24 часа до брони",
+  "assessment.ORDER-STATE-002": "Упаковка готового заказа",
+  "assessment.ORDER-STATE-003": "Отправка упакованного заказа",
+  "assessment.similarityNotice": "Похожий отчёт",
   "lab.difficulty": "Сложность",
   "assessment.confirmedLevel": "Подтверждённый уровень",
   "assessment.issuer_platform": "Подтверждено платформой",
