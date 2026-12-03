@@ -242,6 +242,7 @@ function JobCard({ job, mode, t, locale, edit, opportunity }: {
         )}
         <div className="account-actions">
           {mode === "manage" && <button type="button" aria-expanded={access} onClick={() => showAccess(!access)}>{t("teamAccess")}</button>}
+          {mode === "manage" && <Link href={`/jobs/manage/candidates/${job.id}`}>{translate(locale, "matching.candidates")}</Link>}
           {mode === "manage" && job.state !== "closed" && <button type="button" onClick={edit}>{t("edit")}</button>}
           {available.map((action) => <button type="button" key={action}
             disabled={mutation.isPending || (mode === "moderate" && !/^[-a-zA-Z0-9_]+$/.test(reason.trim()))}
@@ -301,6 +302,7 @@ export function JobsPanel({ locale, mode }: { locale: Locale; mode: Mode }) {
       </p>}
       {mode === "manage" && <p>
         <Link href="/jobs/inbox">{translate(locale, "applications.inbox")}</Link>{" · "}
+        <Link href="/jobs/manage/candidates">{translate(locale, "matching.jobs")}</Link>{" · "}
         <Link href="/organizations">{translate(locale, "registration.title")}</Link>
       </p>}
       {failure && <p role="alert">{errorLabel(t, failure)}</p>}
