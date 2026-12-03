@@ -160,8 +160,19 @@ def run() -> None:
         for topic in ("requirements", "test-cases", "bug-reports"):
             page.locator(f'main a[href="/learn/wiki/{topic}"]').click()
             page.wait_for_url(f"**/learn/wiki/{topic}")
-        page.locator('main a[href="/lab"]').click()
-        page.wait_for_url("**/lab")
+            exercise = page.locator(".wiki-exercise")
+            for index in (1, 0):
+                exercise.get_by_role("radio").nth(index).focus()
+                page.keyboard.press("Space")
+                assert exercise.get_by_role("radio").nth(index).is_checked()
+                feedback = exercise.get_by_role("status").inner_text()
+                assert feedback
+                if index == 1:
+                    retry = feedback
+                else:
+                    assert feedback != retry
+        page.locator('main a[href="/lab#lab-shop-lab"]').click()
+        page.wait_for_url("**/lab#lab-shop-lab")
         page.locator('[data-lab="shop-lab"] summary').click()
         page.locator('.lab-brief a[href="/learn/wiki/bug-reports"]').wait_for()
 

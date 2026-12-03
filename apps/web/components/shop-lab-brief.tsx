@@ -22,6 +22,7 @@ export function ShopLabBrief({ locale }: Readonly<{ locale: Locale }>) {
         <li>{t("shopTask.evidence")}</li>
         <li>{t("shopTask.review")}</li>
       </ol>
+      <p><Link href="/learn/wiki/requirements">{t("learn.requirements.title")}</Link></p>
       <p><Link href="/learn/wiki/bug-reports">{t("learn.bug-reports.title")}</Link></p>
     </section>
   );

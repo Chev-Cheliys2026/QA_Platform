@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { WikiExercise } from "@/components/wiki-exercise";
 import { CompleteLesson } from "@/components/learning-progress";
 import { currentLocale } from "@/components/site-shell";
 import { translate } from "@/lib/i18n";
@@ -14,16 +15,16 @@ export default async function ReferenceArticle({ params }: { params: Promise<{ t
   const locale = await currentLocale();
   const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
   return (
-    <main className="page">
+    <main className="page wiki-page">
       <p className="eyebrow">{t("learn.wiki")}</p>
       <h1 className="title">{t(`learn.${current}.title`)}</h1>
       <p className="lede">{t(`learn.${current}.body`)}</p>
-      <p>{t(`learn.${current}.example`)}</p>
+      <WikiExercise key={current} locale={locale} topic={current} />
       <CompleteLesson locale={locale} lesson={current} />
       <p>{next ? (
         <Link href={`/learn/wiki/${next}`}>{t(`learn.${next}.title`)}</Link>
       ) : (
-        <Link href="/lab">{t("learn.practice")}</Link>
+        <Link href="/lab#lab-shop-lab">{t("learn.practice")}</Link>
       )}</p>
       <p><Link href="/learn">{t("learn.return")}</Link></p>
     </main>
