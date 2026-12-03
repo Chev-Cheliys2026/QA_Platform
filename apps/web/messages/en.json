@@ -1,4 +1,9 @@
 {
+  "assessment.BOOKING-CANCEL-002": "Cancellation less than 24 hours before booking",
+  "assessment.BOOKING-CANCEL-003": "Cancellation more than 24 hours before booking",
+  "assessment.ORDER-STATE-002": "Packing a ready order",
+  "assessment.ORDER-STATE-003": "Shipping a packed order",
+  "assessment.similarityNotice": "Similar report",
   "lab.difficulty": "Difficulty",
   "assessment.confirmedLevel": "Confirmed level",
   "assessment.issuer_platform": "Verified by the platform",

@@ -46,6 +46,12 @@ const shopRequirements = [
 ] as const;
 
 function requirementsFor(build: string): readonly (readonly [string, string])[] {
+  if (build.startsWith("booking-lab@1.1.0-")) {
+    return [["booking", "BOOKING-CANCEL-001"], ["booking", "BOOKING-CANCEL-002"], ["booking", "BOOKING-CANCEL-003"]];
+  }
+  if (build.startsWith("orders-lab@1.1.0-")) {
+    return [["orders", "ORDER-STATE-001"], ["orders", "ORDER-STATE-002"], ["orders", "ORDER-STATE-003"]];
+  }
   if (build.startsWith("booking-lab@")) return [["booking", "BOOKING-CANCEL-001"]];
   if (build.startsWith("orders-lab@")) return [["orders", "ORDER-STATE-001"]];
   return shopRequirements;
