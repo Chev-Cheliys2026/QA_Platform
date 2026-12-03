@@ -1121,6 +1121,22 @@ paths:
                 items:
                   $ref: '#/components/schemas/Application'
           description: ''
+  /api/v1/me/candidate-matching/jobs:
+    get:
+      operationId: me_candidate_matching_jobs_list
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MatchingJob'
+          description: ''
   /api/v1/me/claims:
     get:
       operationId: me_claims_list
@@ -1437,6 +1453,58 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/me/jobs/{job_id}/candidates:
+    get:
+      operationId: me_jobs_candidates_retrieve
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: minimum_level
+        schema:
+          enum:
+          - beginner
+          - intermediate
+          - advanced
+          type: string
+          minLength: 1
+        description: |-
+          * `beginner` - Beginner
+          * `intermediate` - Intermediate
+          * `advanced` - Advanced
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          maximum: 50
+          minimum: 1
+          default: 20
+      - in: query
+        name: platform_only
+        schema:
+          type: boolean
+          default: false
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateMatchPage'
+          description: ''
   /api/v1/me/lab-sessions/active:
     get:
       operationId: me_lab_sessions_active_list
@@ -2496,6 +2564,104 @@ components:
     BlankEnum:
       enum:
       - ''
+    CandidateMatch:
+      type: object
+      properties:
+        profile_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        confirmed:
+          type: array
+          items:
+            type: string
+            pattern: ^[-a-zA-Z0-9_]+$
+        missing:
+          type: array
+          items:
+            type: string
+            pattern: ^[-a-zA-Z0-9_]+$
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateMatchEvidence'
+      required:
+      - confirmed
+      - display_name
+      - evidence
+      - missing
+      - profile_id
+    CandidateMatchEvidence:
+      type: object
+      properties:
+        confirmed_level:
+          $ref: '#/components/schemas/LevelEnum'
+        issuer_type:
+          $ref: '#/components/schemas/IssuerTypeEnum'
+        issuer_organization:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        issuer_organization_name:
+          type:
+          - string
+          - 'null'
+        skill_slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        valid_until:
+          type: string
+          format: date-time
+        verification_path:
+          type: string
+        assignment_path:
+          type:
+          - string
+          - 'null'
+        expiring_soon:
+          type: boolean
+        needs_attention:
+          type: boolean
+      required:
+      - assignment_path
+      - confirmed_level
+      - expiring_soon
+      - issuer_organization
+      - issuer_organization_name
+      - issuer_type
+      - needs_attention
+      - skill_slug
+      - valid_until
+      - verification_path
+    CandidateMatchPage:
+      type: object
+      properties:
+        job_title:
+          type: string
+        required_skills:
+          type: array
+          items:
+            type: string
+            pattern: ^[-a-zA-Z0-9_]+$
+        count:
+          type: integer
+        page:
+          type: integer
+        pages:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateMatch'
+      required:
+      - count
+      - job_title
+      - page
+      - pages
+      - required_skills
+      - results
     Claim:
       type: object
       properties:
@@ -3437,6 +3603,17 @@ components:
           type: string
       required:
       - status
+    MatchingJob:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+      required:
+      - id
+      - title
     Me:
       type: object
       properties:

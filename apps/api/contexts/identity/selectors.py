@@ -1,6 +1,8 @@
 import uuid
 from dataclasses import dataclass
 
+from django.db.models import QuerySet
+
 from contexts.identity.models import ActionToken, Identity, StaffAssignment, User
 from contexts.identity.security import create_link_token
 
@@ -99,4 +101,10 @@ def deletion_request_owner(request_id: uuid.UUID) -> uuid.UUID | None:
 
     return (
         DataDeletionRequest.objects.filter(pk=request_id).values_list("user_id", flat=True).first()
+    )
+
+
+def active_verified_user_ids() -> QuerySet[Identity, uuid.UUID]:
+    return Identity.objects.filter(user__is_active=True, verified_at__isnull=False).values_list(
+        "user_id", flat=True
     )

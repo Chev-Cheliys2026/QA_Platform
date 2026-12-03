@@ -7,6 +7,7 @@ from contexts.jobs.api.applications import (
     CandidateApplicationsView,
     EmployerApplicationsView,
 )
+from contexts.jobs.api.candidates import JobCandidatesView, MatchingJobListView
 from contexts.jobs.api.contacts import ApplicationContactView
 from contexts.jobs.api.opportunities import OpportunitiesView
 from contexts.jobs.api.views import (
@@ -22,6 +23,8 @@ from contexts.jobs.api.views import (
 )
 
 urlpatterns = [
+    path("me/candidate-matching/jobs", MatchingJobListView.as_view(), name="matching-jobs"),
+    path("me/jobs/<uuid:job_id>/candidates", JobCandidatesView.as_view(), name="job-candidates"),
     path("me/jobs/<uuid:job_id>/access", JobAccessView.as_view(), name="job-access"),
     path(
         "me/jobs/<uuid:job_id>/access/<uuid:user_id>",
