@@ -190,5 +190,26 @@ class PracticeRulesTests(unittest.TestCase):
         self.assertEqual(server.practice_action(runtime, "shipped"), "shipped")
 
 
+
+    def test_each_practice_variant_changes_only_its_case(self):
+        cases = [
+            ("booking", "ready", 23, server.BOOKING_TOO_LATE, "blocked", "cancelled"),
+            ("booking", "ready", 24, server.BOOKING_RULE, "cancelled", "blocked"),
+            ("booking", "ready", 25, server.BOOKING_EARLY, "cancelled", "blocked"),
+            ("orders", "ready", "packed", server.ORDER_PACK, "packed", "blocked"),
+            ("orders", "ready", "shipped", server.ORDER_RULE, "blocked", "shipped"),
+            ("orders", "packed", "shipped", server.ORDER_SHIP, "shipped", "blocked"),
+        ]
+        for mode, state, action, key, normal, faulty in cases:
+            with self.subTest(key=key):
+                runtime = {"build": f"{mode}-lab@1.1.0-1", "behaviors": {}, "practice_result": state}
+                with patch.object(server, "emit_trace") as trace:
+                    self.assertEqual(server.practice_action(runtime, action), normal)
+                    trace.assert_not_called()
+                    runtime["behaviors"][key] = {}
+                    self.assertEqual(server.practice_action(runtime, action), faulty)
+                    trace.assert_called_once_with(runtime, key)
+
+
 if __name__ == "__main__":
     unittest.main()

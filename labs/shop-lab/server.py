@@ -27,9 +27,18 @@ NEGATIVE_QUANTITY = "c37a0d8f15e2"
 PRICE_BOUNDARY = "e48b3a90c761"
 EMAIL_CLASS = "f52c8d14a903"
 ORDER_ACCESS = "b64e2f09d835"
-PRACTICE_BUILDS = {"booking-lab@1.0.0": "booking", "orders-lab@1.0.0": "orders"}
+PRACTICE_BUILDS = {
+    "booking-lab@1.0.0": "booking",
+    "orders-lab@1.0.0": "orders",
+    "booking-lab@1.1.0": "booking",
+    "orders-lab@1.1.0": "orders",
+}
 BOOKING_RULE = "288efb0c9a47"
 ORDER_RULE = "47c38f591ea2"
+BOOKING_TOO_LATE = "1c763d2ae4b9"
+BOOKING_EARLY = "3a1be785c902"
+ORDER_PACK = "8bd73ca460e1"
+ORDER_SHIP = "ac0e7d59b126"
 S6_BUILD = "shop-lab@1.0.0-s6"
 COUPON_REPLAY = "793ce204716b"
 LEXICAL_PRICE = "d61c87fa035e"
@@ -157,14 +166,17 @@ def practice_mode(build: str) -> str | None:
 def practice_action(runtime: dict[str, Any], value: object) -> str:
     mode = practice_mode(runtime["build"])
     if mode == "booking" and type(value) is int and value in (23, 24, 25):
-        if value == 24 and display_variant(runtime, BOOKING_RULE, True):
-            return "blocked"
-        return "cancelled" if value >= 24 else "blocked"
+        key = {23: BOOKING_TOO_LATE, 24: BOOKING_RULE, 25: BOOKING_EARLY}[value]
+        allowed = value >= 24
+        if display_variant(runtime, key, True):
+            allowed = not allowed
+        return "cancelled" if allowed else "blocked"
     if mode == "orders" and value in ("packed", "shipped"):
         current = runtime["practice_result"]
         if current == "ready" and value == "shipped":
             return "shipped" if display_variant(runtime, ORDER_RULE, True) else "blocked"
-        if (current, value) in (("ready", "packed"), ("packed", "shipped")):
+        key = {("ready", "packed"): ORDER_PACK, ("packed", "shipped"): ORDER_SHIP}.get((current, value))
+        if key and not display_variant(runtime, key, True):
             return str(value)
         return "blocked"
     raise ValueError("invalid_practice_action")

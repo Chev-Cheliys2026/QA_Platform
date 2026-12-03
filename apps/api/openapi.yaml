@@ -3982,6 +3982,10 @@ components:
           type: integer
         trace_supported:
           type: boolean
+        similarity:
+          oneOf:
+          - $ref: '#/components/schemas/ReportSimilarity'
+          - type: 'null'
         scored:
           type: boolean
         appeal_reason:
@@ -3994,6 +3998,7 @@ components:
       - report
       - rubric
       - scored
+      - similarity
       - stage
       - suggested_score
       - trace_supported
@@ -4161,6 +4166,19 @@ components:
       - severity
       - steps
       - title
+    ReportSimilarity:
+      type: object
+      properties:
+        report_id:
+          type: string
+          format: uuid
+        score:
+          type: integer
+          maximum: 100
+          minimum: 1
+      required:
+      - report_id
+      - score
     ReproducibilityEnum:
       enum:
       - always
@@ -4174,7 +4192,11 @@ components:
     RequirementEnum:
       enum:
       - BOOKING-CANCEL-001
+      - BOOKING-CANCEL-002
+      - BOOKING-CANCEL-003
       - ORDER-STATE-001
+      - ORDER-STATE-002
+      - ORDER-STATE-003
       - SHOP-CART-PRICE-001
       - SHOP-CART-QTY-002
       - SHOP-FILTER-PRICE-004
@@ -4183,7 +4205,11 @@ components:
       type: string
       description: |-
         * `BOOKING-CANCEL-001` - BOOKING-CANCEL-001
+        * `BOOKING-CANCEL-002` - BOOKING-CANCEL-002
+        * `BOOKING-CANCEL-003` - BOOKING-CANCEL-003
         * `ORDER-STATE-001` - ORDER-STATE-001
+        * `ORDER-STATE-002` - ORDER-STATE-002
+        * `ORDER-STATE-003` - ORDER-STATE-003
         * `SHOP-CART-PRICE-001` - SHOP-CART-PRICE-001
         * `SHOP-CART-QTY-002` - SHOP-CART-QTY-002
         * `SHOP-FILTER-PRICE-004` - SHOP-FILTER-PRICE-004

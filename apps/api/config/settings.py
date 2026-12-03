@@ -13,6 +13,14 @@ beginner, intermediate, advanced = EVIDENCE_LEVEL_THRESHOLDS.values()
 if not 0 <= beginner <= intermediate <= advanced <= 100:
     raise ImproperlyConfigured("Evidence score thresholds must be ordered and within 0–100.")
 
+REPORT_SIMILARITY_THRESHOLD = int(os.getenv("REPORT_SIMILARITY_THRESHOLD", "85"))
+REPORT_SIMILARITY_SAME_DEFECT = int(os.getenv("REPORT_SIMILARITY_SAME_DEFECT", "92"))
+REPORT_SIMILARITY_MIN_SHINGLES = int(os.getenv("REPORT_SIMILARITY_MIN_SHINGLES", "5"))
+if not 0 < REPORT_SIMILARITY_THRESHOLD <= REPORT_SIMILARITY_SAME_DEFECT <= 100:
+    raise ImproperlyConfigured("Report similarity thresholds must be ordered and within 1–100.")
+if REPORT_SIMILARITY_MIN_SHINGLES < 1:
+    raise ImproperlyConfigured("Report similarity requires at least one shingle.")
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "unsafe-development-only-key")

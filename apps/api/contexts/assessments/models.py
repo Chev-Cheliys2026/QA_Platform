@@ -30,6 +30,9 @@ class Submission(models.Model):
     submitted_at = models.DateTimeField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        indexes = [models.Index(fields=["template_version_id"], name="asm_submission_lab_version")]
+
 
 class SubmissionVersion(models.Model):
     submission = models.ForeignKey(Submission, on_delete=models.PROTECT, related_name="versions")
@@ -121,3 +124,21 @@ class ReproductionCheck(models.Model):
     version = models.OneToOneField(SubmissionVersion, on_delete=models.PROTECT)
     supported = models.BooleanField()
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ReportSimilarity(models.Model):
+    version = models.OneToOneField(
+        SubmissionVersion, on_delete=models.PROTECT, related_name="similarity"
+    )
+    matched_version = models.ForeignKey(
+        SubmissionVersion, on_delete=models.PROTECT, related_name="+"
+    )
+    score = models.PositiveSmallIntegerField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(score__lte=100) & ~Q(version=models.F("matched_version")),
+                name="asm_similarity_valid",
+            )
+        ]

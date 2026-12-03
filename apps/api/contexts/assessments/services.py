@@ -21,6 +21,7 @@ from contexts.assessments.models import (
 )
 from contexts.assessments.policies import may_review, owns_submission
 from contexts.assessments.rubric import advisory, needs_second_review, score_band
+from contexts.assessments.similarity import save_review_similarity
 from contexts.audit.services import record
 from contexts.identity.selectors import is_active_staff, is_verified_user, lock_active_user
 from contexts.labs.selectors import report_session, supports_report
@@ -184,6 +185,7 @@ def assign_review(
         raise AssessmentError()
     if ReviewAssignment.objects.filter(version=version, stage=stage).exists():
         raise AssessmentError("conflict", 409)
+    save_review_similarity(report, version)
     assignment = ReviewAssignment.objects.create(
         version=version, reviewer_id=reviewer_id, stage=stage, assigned_by=actor
     )

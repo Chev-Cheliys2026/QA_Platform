@@ -25,7 +25,10 @@ def reviewer_queue(actor: uuid.UUID) -> QuerySet[ReviewAssignment]:
             | Q(stage="appeal", version__submission__state="appealed")
         )
         .select_related(
-            "version__submission__rubric", "version__reproductioncheck", "assessmentscore"
+            "version__submission__rubric",
+            "version__reproductioncheck",
+            "version__similarity__matched_version",
+            "assessmentscore",
         )
         .order_by("created_at")
     )

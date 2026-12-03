@@ -223,6 +223,7 @@ class QueueView(AssessmentView):
             if not may_review(assignment, actor):
                 continue
             version = assignment.version
+            similarity = getattr(version, "similarity", None)
             suggested = AssessmentScore.objects.get(version=version, assignment=None)
             items.append(
                 {
@@ -233,6 +234,14 @@ class QueueView(AssessmentView):
                     "weights": version.submission.rubric.weights,
                     "suggested_score": suggested.total,
                     "trace_supported": version.reproductioncheck.supported,
+                    "similarity": (
+                        {
+                            "report_id": similarity.matched_version.submission_id,
+                            "score": similarity.score,
+                        }
+                        if similarity
+                        else None
+                    ),
                     "scored": hasattr(assignment, "assessmentscore"),
                     "appeal_reason": (
                         Appeal.objects.get(submission=version.submission).reason
