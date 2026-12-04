@@ -6,6 +6,7 @@ import { useRef, useState, type FormEvent } from "react";
 
 import { apiRequest } from "@/lib/api";
 import { translate, type Locale, type MessageKey } from "@/lib/i18n";
+import { useJobSkills } from "@/lib/job-skills";
 
 type Application = {
   id: string;
@@ -71,11 +72,12 @@ export function ApplyForm({ jobId, locale }: { jobId: string; locale: Locale }) 
   );
 }
 
-function ApplicationCard({ item, candidate, locale, queryKey }: {
+function ApplicationCard({ item, candidate, locale, queryKey, skillName }: {
   item: Application;
   candidate: boolean;
   locale: Locale;
   queryKey: string[];
+  skillName: (slug: string) => string;
 }) {
   const t = labels(locale);
   const status = (value: string) => t(candidate ? `candidate_${value}` : value);
@@ -104,11 +106,11 @@ function ApplicationCard({ item, candidate, locale, queryKey }: {
       {item.cover_letter && <p>{t("cover")} — {item.cover_letter}</p>}
       {item.relevance && <>
         <p>{t("snapshotCoverage")} {item.relevance.confirmed.length}/{item.relevance.confirmed.length + item.relevance.missing.length}</p>
-        {item.relevance.missing.length > 0 && <p>{t("missing")} — {item.relevance.missing.join(", ")}</p>}
+        {item.relevance.missing.length > 0 && <p>{t("missing")} — {item.relevance.missing.map(skillName).join(", ")}</p>}
       </>}
       {item.evidence_snapshot.length > 0 && <>
         <h3>{t("evidence")}</h3>
-        <ul>{item.evidence_snapshot.map((entry) => <li key={entry.id}>{entry.skill_slug} · {entry.issuer} · {entry.id} · {date.format(new Date(entry.issued_at))}–{date.format(new Date(entry.valid_until))}</li>)}</ul>
+        <ul>{item.evidence_snapshot.map((entry) => <li key={entry.id}>{skillName(entry.skill_slug)} · {entry.issuer} · {entry.id} · {date.format(new Date(entry.issued_at))}–{date.format(new Date(entry.valid_until))}</li>)}</ul>
       </>}
       <div className="account-actions">
         {item.allowed_statuses.map((target) => <button key={target} type="button"
@@ -139,6 +141,8 @@ function ApplicationCard({ item, candidate, locale, queryKey }: {
 export function ApplicationsPanel({ candidate, locale }: { candidate: boolean; locale: Locale }) {
   const t = labels(locale);
   const queryKey = [candidate ? "candidate-applications" : "company-applications"];
+  const taxonomy = useJobSkills(locale);
+  const skillName = (slug: string) => taxonomy.data?.skills.find((entry) => entry.slug === slug)?.name ?? slug;
   const list = useQuery({
     queryKey,
     queryFn: () => apiRequest<Application[]>(candidate ? "/me/applications" : "/me/company-applications"),
@@ -156,7 +160,7 @@ export function ApplicationsPanel({ candidate, locale }: { candidate: boolean; l
       {list.isError && <p role="alert">{requestError(list.error, t)}</p>}
       {list.isSuccess && list.data.length === 0 && <p>{t("empty")}</p>}
       {list.isSuccess && list.data.map((item) => <ApplicationCard key={item.id} item={item}
-        candidate={candidate} locale={locale} queryKey={queryKey} />)}
+        candidate={candidate} locale={locale} queryKey={queryKey} skillName={skillName} />)}
     </main>
   );
 }

@@ -9,6 +9,7 @@ import { ComplaintForm } from "@/components/staff-operations-panel";
 import { ApplyForm } from "@/components/applications-panel";
 import { apiRequest } from "@/lib/api";
 import { translate, type Locale, type MessageKey } from "@/lib/i18n";
+import { useJobSkills } from "@/lib/job-skills";
 import { isSkillLevel, skillLevels, type SkillLevel } from "@/lib/skill-levels";
 
 const skillPractice = [
@@ -90,10 +91,7 @@ function JobForm({ organizations, job, t, locale, done }: {
   const client = useQueryClient();
   const content = job?.content;
   const [required, setRequired] = useState(content?.required_skills ?? []);
-  const taxonomy = useQuery({
-    queryKey: ["jobs-taxonomy", locale],
-    queryFn: () => apiRequest<{ skills: { slug: string; name: string }[] }>(`/skills?locale=${locale}`),
-  });
+  const taxonomy = useJobSkills(locale);
   const save = useMutation({
     mutationFn: (form: FormData) => {
       const text = (name: string) => String(form.get(name) ?? "");
@@ -181,8 +179,9 @@ function JobForm({ organizations, job, t, locale, done }: {
   );
 }
 
-function JobCard({ job, mode, t, locale, edit, opportunity }: {
+function JobCard({ job, mode, t, locale, edit, opportunity, skillName }: {
   job: Job; mode: Mode; t: Labels; locale: Locale; edit: () => void; opportunity?: Opportunity;
+  skillName: (slug: string) => string;
 }) {
   const client = useQueryClient();
   const [history, showHistory] = useState(false);
@@ -213,16 +212,19 @@ function JobCard({ job, mode, t, locale, edit, opportunity }: {
       {content.salary_min !== null && <p>{content.salary_min}–{content.salary_max} {content.currency}</p>}
       {content.required_skills.length > 0 && <p>{t("required_skills")} — {list(content.required_skills.map((slug) => {
         const level = content.required_skill_levels?.[slug];
-        return level ? `${slug} (${translate(locale, `passport.${level}`)})` : slug;
+        return level ? `${skillName(slug)} (${translate(locale, `passport.${level}`)})` : skillName(slug);
       }))}</p>}
-      {content.preferred_skills.length > 0 && <p>{t("preferred_skills")} — {list(content.preferred_skills)}</p>}
+      {content.preferred_skills.length > 0 && <p>{t("preferred_skills")} — {list(content.preferred_skills.map(skillName))}</p>}
       {content.languages.length > 0 && <p>{t("languagesLabel")} — {list(content.languages)}</p>}
       {content.stages.length > 0 && <p>{t("stagesLabel")} — {list(content.stages)}</p>}
       {content.closes_at && <p>{t("closes_at")} — <time dateTime={content.closes_at}>{date.format(new Date(content.closes_at))}</time></p>}
       <p>{t(content.application_policy)}</p>
       {opportunity && <section>
-        <p>{t("coverage")} {opportunity.confirmed.length}/{opportunity.confirmed.length + opportunity.missing.length}</p>
-        {opportunity.missing.length > 0 && <p>{t("missing")} — {list(opportunity.missing)}</p>}
+        <p>
+          {t("coverage")} {opportunity.confirmed.length}/{opportunity.confirmed.length + opportunity.missing.length}
+          {opportunity.confirmed.length > 0 && <> — {list(opportunity.confirmed.map(skillName))}</>}
+        </p>
+        {opportunity.missing.length > 0 && <p>{t("missing")} — {list(opportunity.missing.map(skillName))}</p>}
         {skillPractice.filter(([skill]) => opportunity.missing.includes(skill)).map(([skill, lab, label]) => (
           <p key={skill}><Link href={`/lab#lab-${lab}`}>{translate(locale, label)}</Link></p>
         ))}
@@ -266,6 +268,8 @@ export function JobsPanel({ locale, mode }: { locale: Locale; mode: Mode }) {
   const t = (key: string) => translate(locale, `jobs.${key}` as MessageKey);
   const [editing, setEditing] = useState<Job | "new" | null>(null);
   const [preferences, setPreferences] = useState("");
+  const taxonomy = useJobSkills(locale);
+  const skillName = (slug: string) => taxonomy.data?.skills.find((entry) => entry.slug === slug)?.name ?? slug;
   const path = { public: "/jobs", manage: "/me/jobs", moderate: "/admin/jobs", opportunities: "" }[mode];
   const jobs = useQuery({ queryKey: [...jobLists, mode], queryFn: () => apiRequest<Job[]>(path), enabled: mode !== "opportunities", retry: false });
   const opportunities = useQuery({
@@ -331,10 +335,10 @@ export function JobsPanel({ locale, mode }: { locale: Locale; mode: Mode }) {
       {results.data?.length === 0 && <p>{t("empty")}</p>}
       {mode === "opportunities" && opportunities.isSuccess && opportunities.data.map((entry) => (
         <JobCard key={entry.job.id} job={entry.job} opportunity={entry} mode={mode} t={t}
-          locale={locale} edit={() => undefined} />
+          locale={locale} skillName={skillName} edit={() => undefined} />
       ))}
       {jobs.data?.map((job) => <JobCard key={job.id} job={job} mode={mode} t={t}
-        locale={locale} edit={() => setEditing(job)} />)}
+        locale={locale} skillName={skillName} edit={() => setEditing(job)} />)}
     </main>
   );
 }

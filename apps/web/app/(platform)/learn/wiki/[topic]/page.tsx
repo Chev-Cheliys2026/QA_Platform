@@ -22,7 +22,10 @@ export default async function ReferenceArticle({ params }: { params: Promise<{ t
       <WikiExercise key={current} locale={locale} topic={current} />
       <CompleteLesson locale={locale} lesson={current} />
       {current === "requirements" && (
-        <p><Link href="/lab#lab-booking-refunds-lab">{t("practice.refunds.title")}</Link></p>
+        <ul>
+          <li><Link href="/lab#lab-booking-lab">{t("practice.booking.title")}</Link></li>
+          <li><Link href="/lab#lab-booking-refunds-lab">{t("practice.refunds.title")}</Link></li>
+        </ul>
       )}
       <p>{next ? (
         <Link href={`/learn/wiki/${next}`}>{t(`learn.${next}.title`)}</Link>
