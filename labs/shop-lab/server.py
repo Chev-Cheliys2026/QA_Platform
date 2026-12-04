@@ -28,10 +28,16 @@ PRICE_BOUNDARY = "e48b3a90c761"
 EMAIL_CLASS = "f52c8d14a903"
 ORDER_ACCESS = "b64e2f09d835"
 PRACTICE_BUILDS = {
+    "booking-refunds-lab@1.0.0": "refunds",
     "booking-lab@1.0.0": "booking",
     "orders-lab@1.0.0": "orders",
     "booking-lab@1.1.0": "booking",
     "orders-lab@1.1.0": "orders",
+}
+BOOKING_REFUNDS = {
+    24: ("e54b283fa910", "refund_full", "refund_half"),
+    6: ("8ef032cb1749", "refund_half", "refund_none"),
+    5: ("917bcaa649e8", "refund_none", "refund_half"),
 }
 BOOKING_RULE = "288efb0c9a47"
 ORDER_RULE = "47c38f591ea2"
@@ -165,6 +171,9 @@ def practice_mode(build: str) -> str | None:
 
 def practice_action(runtime: dict[str, Any], value: object) -> str:
     mode = practice_mode(runtime["build"])
+    if mode == "refunds" and type(value) is int and value in BOOKING_REFUNDS:
+        key, normal, faulty = BOOKING_REFUNDS[value]
+        return faulty if display_variant(runtime, key, True) else normal
     if mode == "booking" and type(value) is int and value in (23, 24, 25):
         key = {23: BOOKING_TOO_LATE, 24: BOOKING_RULE, 25: BOOKING_EARLY}[value]
         allowed = value >= 24
@@ -288,7 +297,7 @@ class ShopLabHandler(BaseHTTPRequestHandler):
         if parsed.path == "/health":
             self._json(200, {"status": "ok"})
             return
-        if parsed.path in ("/booking", "/orders-practice"):
+        if parsed.path in ("/booking", "/orders-practice", "/booking-refunds"):
             self._asset(PUBLIC_DIR / "practice.html", "text/html; charset=utf-8")
             return
         if parsed.path == "/":
@@ -401,7 +410,8 @@ class ShopLabHandler(BaseHTTPRequestHandler):
                 RUNTIMES[access_token] = runtime
             self.send_response(303)
             mode = practice_mode(runtime["build"])
-            self.send_header("Location", {"booking": "/booking", "orders": "/orders-practice"}.get(mode or "", "/"))
+            path = {"booking": "/booking", "orders": "/orders-practice", "refunds": "/booking-refunds"}
+            self.send_header("Location", path.get(mode or "", "/"))
             self.send_header(
                 "Set-Cookie", f"{COOKIE_NAME}={access_token}; Path=/; HttpOnly; SameSite=Strict"
             )

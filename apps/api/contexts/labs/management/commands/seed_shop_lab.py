@@ -10,6 +10,7 @@ SHOP_TEMPLATE = "019a8000-0000-7000-8000-000000000001"
 LEGACY_VERSION = "019a8000-0000-7000-8000-000000000002"
 CURRENT_VERSION = "019a8000-0000-7000-8000-000000000006"
 PRACTICE_V1 = ("019a8000-0000-7000-8000-000000000512", "019a8000-0000-7000-8000-000000000522")
+BOOKING_REFUNDS = "019a8000-0000-7000-8000-000000000552"
 PRACTICE_V2 = "019a8000-0000-7000-8000-000000000531"
 
 
@@ -28,6 +29,8 @@ class Command(BaseCommand):
         if not versions.filter(pk=PRACTICE_V2).exists():
             versions.filter(pk__in=PRACTICE_V1).update(is_published=False)
             call_command("loaddata", "fixtures/demo/labs_practice_v2.json")
+        if not versions.filter(pk=BOOKING_REFUNDS).exists():
+            call_command("loaddata", "fixtures/demo/labs_booking_refunds.json")
         if versions.filter(pk=CURRENT_VERSION).exists():
             return
         if not versions.filter(pk=LEGACY_VERSION).exists():
