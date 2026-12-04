@@ -1,8 +1,26 @@
 import uuid
+from datetime import datetime
+from typing import cast
 
-from django.db.models import QuerySet
+from django.db.models import Count, Min, QuerySet
 
-from contexts.labs.models import LabSession, LabTemplate, LabTemplateVersion
+from contexts.labs.models import LabCleanupRequest, LabSession, LabTemplate, LabTemplateVersion
+
+
+def overdue_cleanup_requests(now: datetime) -> QuerySet[LabCleanupRequest]:
+    return LabCleanupRequest.objects.filter(
+        state__in=[
+            LabCleanupRequest.State.PENDING,
+            LabCleanupRequest.State.RUNNING,
+            LabCleanupRequest.State.FAILED,
+        ],
+        deadline_at__lte=now,
+    )
+
+
+def overdue_cleanup(now: datetime) -> tuple[int, datetime | None]:
+    stats = overdue_cleanup_requests(now).aggregate(count=Count("pk"), oldest=Min("deadline_at"))
+    return int(stats["count"]), cast(datetime | None, stats["oldest"])
 
 
 def published_templates() -> QuerySet[LabTemplate]:
