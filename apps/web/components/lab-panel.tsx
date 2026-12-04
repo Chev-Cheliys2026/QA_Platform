@@ -10,7 +10,7 @@ import { ReportPanel, SubmissionAvailabilityNotice, useReportSubmissions } from 
 import { type Locale, type MessageKey, translate } from "@/lib/i18n";
 import { type LabCatalogEntry, labCatalogKey } from "@/lib/lab-unlocks";
 import { LabUnlockRequirements } from "@/components/lab-unlock-requirements";
-import { bookingLabSlug, bookingPracticePath, isBookingBuild } from "@/lib/learning";
+import { bookingLabSlug, bookingPracticePath, firstPracticeStep, isBookingBuild, refundsLabSlug } from "@/lib/learning";
 
 type Session = {
   id: string;
@@ -71,6 +71,11 @@ export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale;
   const otherSession = bookingWorkspace && session && !isBookingBuild(session.build);
   const reportSession = session ?? selected;
   const reportBuild = bookingWorkspace ? isBookingBuild : undefined;
+  const bookingPassed = bookingWorkspace && firstPracticeStep([], reports.data ?? []) === "passport";
+
+  useEffect(() => {
+    if (bookingPassed) void query.invalidateQueries({ queryKey: labCatalogKey });
+  }, [bookingPassed, query]);
 
   useEffect(() => {
     const target = window.location.hash.slice(1);
@@ -128,7 +133,7 @@ export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale;
 
   const SessionHeading = bookingWorkspace ? "h3" : "h2";
   const sessionControls = session && !otherSession && (
-    <section className="lab-session lab-session-action" ref={sessionArea} tabIndex={-1}>
+    <section className="lab-session lab-session-action" id="lab-session-controls" ref={sessionArea} tabIndex={-1}>
       <SessionHeading>{label("session")}</SessionHeading>
       <p>{label("state")}: {label(session.state)}</p>
       <p>{label("expires")}: <time dateTime={session.expires_at}>{new Date(session.expires_at).toLocaleString(locale)}</time></p>
@@ -152,6 +157,7 @@ export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale;
     session={reportSession && (!reportBuild || reportBuild(reportSession.report_build)) ? reportSession : undefined}
     reports={reports}
     filterBuild={reportBuild}
+    refundsAvailable={bookingWorkspace && Boolean(catalog?.some(({ slug, locked }) => slug === refundsLabSlug && !locked))}
   />;
   const errors = <>
       {signInRequired && <div className="lab-actions">
@@ -235,6 +241,9 @@ export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale;
               {lab.slug === "booking-refunds-lab" && <div className="lab-report-guidance">
                 <p>{translate(locale, "practice.refunds.submissionRule")}</p>
                 <SubmissionAvailabilityNotice locale={locale} availability={reports.data?.[0]} />
+                {!lab.locked && session && (
+                  <p><a href="#lab-session-controls">{t("reviewOutcome.activeStand")}</a></p>
+                )}
               </div>}
               {lab.slug === bookingLabSlug ? (
                 <Link className="journey-primary" href={bookingPracticePath}>{t("firstPractice.practice.action")}</Link>
