@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { apiRequest } from "@/lib/api";
 import { ShopLabBrief } from "@/components/shop-lab-brief";
-import { ReportPanel } from "@/components/report-panel";
+import { ReportPanel, SubmissionAvailabilityNotice, useReportSubmissions } from "@/components/report-panel";
 import { type Locale, type MessageKey, translate } from "@/lib/i18n";
 import { type LabCatalogEntry, labCatalogKey } from "@/lib/lab-unlocks";
 import { LabUnlockRequirements } from "@/components/lab-unlock-requirements";
@@ -57,6 +57,7 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
     retry: false,
     refetchInterval: 5000,
   });
+  const reports = useReportSubmissions();
   const catalog = labs.data;
   const current = active.data?.find((item) => item.id === selected?.id) ?? active.data?.[0];
   const session = current && selected?.id === current.id ? { ...selected, ...current } : current;
@@ -173,6 +174,10 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
                   />
                 </div>
               )}
+              {lab.slug === "booking-refunds-lab" && <div className="lab-report-guidance">
+                <p>{translate(locale, "practice.refunds.submissionRule")}</p>
+                <SubmissionAvailabilityNotice locale={locale} availability={reports.data?.[0]} />
+              </div>}
               <button data-testid="lab-start" disabled={lab.locked || start.isPending || Boolean(session)}
                 onClick={() => start.mutate(lab.id)} type="button">
                 {lab.locked ? translate(locale, "lab.locked") :
@@ -182,7 +187,7 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
           );
         })}
       </div>
-      <ReportPanel locale={locale} session={session ?? selected} />
+      <ReportPanel locale={locale} session={session ?? selected} reports={reports} />
       {signInRequired && <div className="lab-actions">
         <p role="alert">{labels.signInRequired}</p>
         <Link href="/login">{labels.signIn}</Link>
