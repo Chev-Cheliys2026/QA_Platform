@@ -5,6 +5,15 @@ from rest_framework import serializers
 from contexts.assessments.rubric import WEIGHTS
 
 SCENARIO_REQUIREMENTS = {
+    "BOOKING-CANCEL-001": "booking",
+    "BOOKING-CANCEL-002": "booking",
+    "BOOKING-CANCEL-003": "booking",
+    "BOOKING-REFUND-001": "booking",
+    "BOOKING-REFUND-002": "booking",
+    "BOOKING-REFUND-003": "booking",
+    "ORDER-STATE-001": "orders",
+    "ORDER-STATE-002": "orders",
+    "ORDER-STATE-003": "orders",
     "SHOP-CART-PRICE-001": "cart",
     "SHOP-CART-QTY-002": "cart",
     "SHOP-FILTER-PRICE-004": "catalog",
@@ -29,7 +38,7 @@ class ReportSerializer(serializers.Serializer[Any]):
     )
     impact = serializers.CharField(max_length=1500)
     reproducibility = serializers.ChoiceField(choices=["always", "sometimes", "once"])
-    area = serializers.ChoiceField(choices=["cart", "catalog", "checkout", "orders"])
+    area = serializers.ChoiceField(choices=["cart", "catalog", "checkout", "orders", "booking"])
     requirement = serializers.ChoiceField(choices=list(SCENARIO_REQUIREMENTS))
 
     def validate(self, attrs: dict[str, object]) -> dict[str, object]:
@@ -97,12 +106,18 @@ class AssignmentSerializer(serializers.Serializer[Any]):
     stage = serializers.CharField()
 
 
+class ReportSimilaritySerializer(serializers.Serializer[Any]):
+    report_id = serializers.UUIDField()
+    score = serializers.IntegerField(min_value=1, max_value=100)
+
+
 class QueueItemSerializer(AssignmentSerializer):
     report = ReportSerializer()
     rubric = serializers.CharField()
     weights = serializers.DictField(child=serializers.IntegerField())
     suggested_score = serializers.IntegerField()
     trace_supported = serializers.BooleanField()
+    similarity = ReportSimilaritySerializer(allow_null=True)
     scored = serializers.BooleanField()
     appeal_reason = serializers.CharField(allow_null=True)
 

@@ -11,6 +11,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from contexts.assessments.selectors import reviewer_queue
 from contexts.identity.api.serializers import (
     AuthStatusSerializer,
     LoginResponseSerializer,
@@ -37,6 +38,7 @@ from contexts.identity.exceptions import (
     TwoFactorRequiredError,
 )
 from contexts.identity.models import Identity, Session
+from contexts.identity.selectors import is_active_staff
 from contexts.identity.services import (
     begin_totp_enrollment,
     complete_two_factor,
@@ -44,12 +46,14 @@ from contexts.identity.services import (
     confirm_totp_enrollment,
     login,
     register_user,
+    request_email_verification,
     request_password_reset,
     revoke_all_sessions,
     revoke_session,
     rotate_session,
     verify_email_token,
 )
+from contexts.orgs.selectors import active_organization_ids
 from platform_api.problems import problem
 
 
@@ -211,6 +215,25 @@ class PasswordResetRequestView(CsrfProtectedAPIView):
         return Response({"status": "accepted"}, status=status.HTTP_202_ACCEPTED)
 
 
+class EmailVerificationRequestView(CsrfProtectedAPIView):
+    authentication_classes: list[type[Any]] = []
+    permission_classes: list[type[Any]] = []
+
+    @extend_schema(request=PasswordResetRequestSerializer, responses={202: AuthStatusSerializer})
+    def post(self, request: Request) -> Response:
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            request_email_verification(client_ip=client_ip(request), **serializer.validated_data)
+        except RateLimitedError:
+            response = problem(
+                request, code="rate_limited", status_code=429, detail="Try again later."
+            )
+            response["Retry-After"] = str(settings.AUTH_THROTTLE_WINDOW_SECONDS)
+            return response
+        return Response({"status": "accepted"}, status=status.HTTP_202_ACCEPTED)
+
+
 class PasswordResetConfirmView(CsrfProtectedAPIView):
     authentication_classes: list[type[Any]] = []
     permission_classes: list[type[Any]] = []
@@ -291,6 +314,9 @@ class MeView(AuthenticatedView):
                 "email": identity.email_normalized,
                 "locale": user.locale,
                 "email_verified": identity.verified_at is not None,
+                "is_employer": bool(active_organization_ids(user.id)),
+                "is_reviewer": reviewer_queue(user.id).exists(),
+                "is_staff": is_active_staff(user.id),
             }
         )
 

@@ -56,7 +56,7 @@ def run() -> None:
         page.locator('input[name="email"]').fill(email)
         page.locator('input[name="password"]').fill(PASSWORD)
         page.locator('button[type="submit"]').click()
-        page.locator('[role="status"]').wait_for()
+        page.wait_for_url("**/dashboard")
 
         platform_cookie = next(
             cookie for cookie in context.cookies() if cookie["name"] == "qa_uz_session"
@@ -70,7 +70,21 @@ def run() -> None:
             else None,
         )
         page.goto(f"{APP_URL}/lab")
-        page.locator('[data-testid="lab-start"]').click()
+        page.locator('[data-lab="shop-lab"] summary').click()
+        brief = page.locator(".lab-brief")
+        brief.wait_for(state="visible")
+        assert brief.locator("ul li").count() == 3
+        assert brief.locator("ol li").count() == 3
+        shop_start = page.locator('[data-lab="shop-lab"] [data-testid="lab-start"]')
+        shop_start.click()
+        page.get_by_test_id("lab-open").wait_for()
+        page.reload()
+        session = page.locator(".lab-session-action")
+        session.wait_for()
+        assert shop_start.is_disabled()
+        session.locator(".lab-actions button").last.click()
+        session.wait_for(state="hidden")
+        shop_start.click()
         page.locator('[data-testid="lab-open"]').wait_for()
         with page.expect_popup() as popup_info:
             page.locator('[data-testid="lab-open"]').click()

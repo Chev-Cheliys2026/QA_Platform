@@ -2,6 +2,62 @@ import os
 from pathlib import Path
 from urllib.parse import urlparse
 
+from django.core.exceptions import ImproperlyConfigured
+
+EVIDENCE_LEVEL_THRESHOLDS = {
+    "beginner": int(os.getenv("EVIDENCE_BEGINNER_MIN_SCORE", "75")),
+    "intermediate": int(os.getenv("EVIDENCE_INTERMEDIATE_MIN_SCORE", "85")),
+    "advanced": int(os.getenv("EVIDENCE_ADVANCED_MIN_SCORE", "90")),
+}
+beginner, intermediate, advanced = EVIDENCE_LEVEL_THRESHOLDS.values()
+if not 0 <= beginner <= intermediate <= advanced <= 100:
+    raise ImproperlyConfigured("Evidence score thresholds must be ordered and within 0–100.")
+
+REPORT_SIMILARITY_THRESHOLD = int(os.getenv("REPORT_SIMILARITY_THRESHOLD", "85"))
+REPORT_SIMILARITY_SAME_DEFECT = int(os.getenv("REPORT_SIMILARITY_SAME_DEFECT", "92"))
+REPORT_SIMILARITY_MIN_SHINGLES = int(os.getenv("REPORT_SIMILARITY_MIN_SHINGLES", "5"))
+if not 0 < REPORT_SIMILARITY_THRESHOLD <= REPORT_SIMILARITY_SAME_DEFECT <= 100:
+    raise ImproperlyConfigured("Report similarity thresholds must be ordered and within 1–100.")
+if REPORT_SIMILARITY_MIN_SHINGLES < 1:
+    raise ImproperlyConfigured("Report similarity requires at least one shingle.")
+
+RECRUITING_EVIDENCE_EXPIRING_DAYS = int(os.getenv("RECRUITING_EVIDENCE_EXPIRING_DAYS", "30"))
+RECRUITING_ISSUER_WINDOW_DAYS = int(os.getenv("RECRUITING_ISSUER_WINDOW_DAYS", "30"))
+RECRUITING_ISSUER_MAX_CONFIRMATIONS = int(os.getenv("RECRUITING_ISSUER_MAX_CONFIRMATIONS", "100"))
+if (
+    RECRUITING_EVIDENCE_EXPIRING_DAYS < 1
+    or RECRUITING_ISSUER_WINDOW_DAYS < 1
+    or RECRUITING_ISSUER_MAX_CONFIRMATIONS < 1
+):
+    raise ImproperlyConfigured("Recruiting evidence settings must be positive.")
+
+LEARNING_LEVEL_THRESHOLDS = (
+    0,
+    int(os.getenv("LEARNING_LEVEL_TWO_POINTS", "40")),
+    int(os.getenv("LEARNING_LEVEL_THREE_POINTS", "100")),
+)
+LEARNING_LESSON_POINTS = int(os.getenv("LEARNING_LESSON_POINTS", "10"))
+LEARNING_REPORT_POINTS = {
+    "beginner": int(os.getenv("LEARNING_REPORT_BEGINNER_POINTS", "15")),
+    "intermediate": int(os.getenv("LEARNING_REPORT_INTERMEDIATE_POINTS", "25")),
+    "advanced": int(os.getenv("LEARNING_REPORT_ADVANCED_POINTS", "40")),
+}
+LEARNING_EVIDENCE_POINTS = {
+    "beginner": int(os.getenv("LEARNING_EVIDENCE_BEGINNER_POINTS", "20")),
+    "intermediate": int(os.getenv("LEARNING_EVIDENCE_INTERMEDIATE_POINTS", "35")),
+    "advanced": int(os.getenv("LEARNING_EVIDENCE_ADVANCED_POINTS", "50")),
+}
+if (
+    not 0 < LEARNING_LEVEL_THRESHOLDS[1] < LEARNING_LEVEL_THRESHOLDS[2]
+    or min(
+        LEARNING_LESSON_POINTS, *LEARNING_REPORT_POINTS.values(), *LEARNING_EVIDENCE_POINTS.values()
+    )
+    < 1
+):
+    raise ImproperlyConfigured(
+        "Learning point awards and ascending level thresholds must be positive."
+    )
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "unsafe-development-only-key")
@@ -91,6 +147,7 @@ SPECTACULAR_SETTINGS = {
             "withdrawn",
         ],
         "StatusEnum": ["active", "expired", "revoked", "invalid"],
+        "LessonEnum": ["requirements", "test-cases", "bug-reports", "http-request"],
         "LevelEnum": "contexts.skills.models.SkillClaim.Level",
     },
     "TITLE": "QA Uz API",
@@ -105,6 +162,9 @@ CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/1")
 CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/2")
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 30
+OPS_OUTBOX_DELAY_SECONDS = int(os.getenv("OPS_OUTBOX_DELAY_SECONDS", "60"))
+if OPS_OUTBOX_DELAY_SECONDS < 1:
+    raise ImproperlyConfigured("OPS_OUTBOX_DELAY_SECONDS must be positive.")
 CELERY_IMPORTS = (
     "contexts.platform.tasks",
     "contexts.notifications.tasks",
@@ -115,6 +175,7 @@ CELERY_BEAT_SCHEDULE = {
         "task": "notifications.dispatch_pending_outbox",
         "schedule": 5.0,
     },
+    "observe-background-work": {"task": "platform.observe_background_work", "schedule": 30.0},
     "expire-lab-sessions": {"task": "labs.expire_sessions", "schedule": 10.0},
     "reconcile-lab-cleanup": {"task": "labs.reconcile_cleanup", "schedule": 10.0},
 }
@@ -170,6 +231,9 @@ LOGGING = {
     "formatters": {"json": {"()": "observability.logging.JsonFormatter"}},
     "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "json"}},
     "root": {"handlers": ["console"], "level": "INFO"},
+    "loggers": {
+        "qa_uz.operations": {"handlers": ["console"], "level": "INFO", "propagate": False},
+    },
 }
 
 ORG_DOCUMENT_CLAMD_HOST = os.getenv("ORG_DOCUMENT_CLAMD_HOST", "")

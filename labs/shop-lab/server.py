@@ -27,6 +27,24 @@ NEGATIVE_QUANTITY = "c37a0d8f15e2"
 PRICE_BOUNDARY = "e48b3a90c761"
 EMAIL_CLASS = "f52c8d14a903"
 ORDER_ACCESS = "b64e2f09d835"
+PRACTICE_BUILDS = {
+    "booking-refunds-lab@1.0.0": "refunds",
+    "booking-lab@1.0.0": "booking",
+    "orders-lab@1.0.0": "orders",
+    "booking-lab@1.1.0": "booking",
+    "orders-lab@1.1.0": "orders",
+}
+BOOKING_REFUNDS = {
+    24: ("e54b283fa910", "refund_full", "refund_half"),
+    6: ("8ef032cb1749", "refund_half", "refund_none"),
+    5: ("917bcaa649e8", "refund_none", "refund_half"),
+}
+BOOKING_RULE = "288efb0c9a47"
+ORDER_RULE = "47c38f591ea2"
+BOOKING_TOO_LATE = "1c763d2ae4b9"
+BOOKING_EARLY = "3a1be785c902"
+ORDER_PACK = "8bd73ca460e1"
+ORDER_SHIP = "ac0e7d59b126"
 S6_BUILD = "shop-lab@1.0.0-s6"
 COUPON_REPLAY = "793ce204716b"
 LEXICAL_PRICE = "d61c87fa035e"
@@ -89,7 +107,7 @@ def api_json(path: str, payload: dict[str, object]) -> dict[str, Any]:
 def fresh_state() -> dict[str, object]:
     return {
         "quantity": 1, "reset_count": 0, "trace_seq": 0, "coupon_uses": 0,
-        "demo_order": False, "stock": 1, "cart_activity": monotonic(), "cart_expired": False,
+        "practice_result": "ready", "demo_order": False, "stock": 1, "cart_activity": monotonic(), "cart_expired": False,
     }
 
 
@@ -144,6 +162,33 @@ def demo_cart(runtime: dict[str, Any], total_minor: int) -> dict[str, object]:
 def is_s6(runtime: dict[str, Any]) -> bool:
     version, _, seed = runtime["build"].rpartition("-")
     return version == S6_BUILD and seed.isdecimal()
+
+
+def practice_mode(build: str) -> str | None:
+    version, _, seed = build.rpartition("-")
+    return PRACTICE_BUILDS.get(version) if seed.isdecimal() else None
+
+
+def practice_action(runtime: dict[str, Any], value: object) -> str:
+    mode = practice_mode(runtime["build"])
+    if mode == "refunds" and type(value) is int and value in BOOKING_REFUNDS:
+        key, normal, faulty = BOOKING_REFUNDS[value]
+        return faulty if display_variant(runtime, key, True) else normal
+    if mode == "booking" and type(value) is int and value in (23, 24, 25):
+        key = {23: BOOKING_TOO_LATE, 24: BOOKING_RULE, 25: BOOKING_EARLY}[value]
+        allowed = value >= 24
+        if display_variant(runtime, key, True):
+            allowed = not allowed
+        return "cancelled" if allowed else "blocked"
+    if mode == "orders" and value in ("packed", "shipped"):
+        current = runtime["practice_result"]
+        if current == "ready" and value == "shipped":
+            return "shipped" if display_variant(runtime, ORDER_RULE, True) else "blocked"
+        key = {("ready", "packed"): ORDER_PACK, ("packed", "shipped"): ORDER_SHIP}.get((current, value))
+        if key and not display_variant(runtime, key, True):
+            return str(value)
+        return "blocked"
+    raise ValueError("invalid_practice_action")
 
 
 def behavior(runtime: dict[str, Any], key: str) -> dict[str, object] | None:
@@ -252,6 +297,9 @@ class ShopLabHandler(BaseHTTPRequestHandler):
         if parsed.path == "/health":
             self._json(200, {"status": "ok"})
             return
+        if parsed.path in ("/booking", "/orders-practice", "/booking-refunds"):
+            self._asset(PUBLIC_DIR / "practice.html", "text/html; charset=utf-8")
+            return
         if parsed.path == "/":
             self._asset(PUBLIC_DIR / "index.html", "text/html; charset=utf-8")
             return
@@ -277,6 +325,13 @@ class ShopLabHandler(BaseHTTPRequestHandler):
             runtime = self._runtime()
             if parsed.path == "/api/session":
                 self._json(200, {"build": runtime["build"], "expires_at": runtime["expires_at"], "locale": runtime["locale"]})
+                return
+            mode = practice_mode(runtime["build"])
+            if mode:
+                if parsed.path == "/api/practice":
+                    self._json(200, {"state": runtime["practice_result"], "locale": runtime["locale"]})
+                else:
+                    self._json(404, {"code": "not_found"})
                 return
             if parsed.path == "/api/catalog":
                 boundary = behavior(runtime, PRICE_BOUNDARY)
@@ -354,7 +409,9 @@ class ShopLabHandler(BaseHTTPRequestHandler):
             with LOCK:
                 RUNTIMES[access_token] = runtime
             self.send_response(303)
-            self.send_header("Location", "/")
+            mode = practice_mode(runtime["build"])
+            path = {"booking": "/booking", "orders": "/orders-practice", "refunds": "/booking-refunds"}
+            self.send_header("Location", path.get(mode or "", "/"))
             self.send_header(
                 "Set-Cookie", f"{COOKIE_NAME}={access_token}; Path=/; HttpOnly; SameSite=Strict"
             )
@@ -364,6 +421,16 @@ class ShopLabHandler(BaseHTTPRequestHandler):
         try:
             runtime = self._runtime()
             payload = self._body()
+            if practice_mode(runtime["build"]):
+                if self.path != "/api/practice":
+                    self._json(404, {"code": "not_found"})
+                    return
+                with LOCK:
+                    result = practice_action(runtime, payload.get("value"))
+                    if result != "blocked":
+                        runtime["practice_result"] = result
+                self._json(200, {"result": result, "state": runtime["practice_result"]})
+                return
             if self.path == "/api/cart":
                 quantity = int(payload.get("quantity", 0))
                 negative = behavior(runtime, NEGATIVE_QUANTITY)

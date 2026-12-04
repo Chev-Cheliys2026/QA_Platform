@@ -13,6 +13,7 @@ from contexts.identity.services import request_data_deletion
 from contexts.jobs.models import Application, ContactRequest, Job
 from contexts.labs.models import LabCleanupRequest
 from contexts.orgs.models import Organization
+from contexts.platform.models import LearningPoint, LessonCompletion
 from contexts.profiles.models import CandidateProfile, ProfileVisibility, VisibilityGrantRevocation
 from contexts.profiles.services import create_grant, set_visibility
 from platform_api.data_deletion_processing import process_candidate_deletion
@@ -29,6 +30,9 @@ def test_priv_002_closure_clears_projections_and_preserves_audit(
 ) -> None:
     owner = scenario.owner
     client = _client(owner)
+    assert (
+        _post(client, "/api/v1/me/learning-progress", {"lesson": "requirements"}).status_code == 200
+    )
     accept_demo_trace(scenario)
     report_id = submit(scenario)
     assignment = assign(scenario, report_id, scenario.reviewer)
@@ -106,6 +110,8 @@ def test_priv_002_closure_clears_projections_and_preserves_audit(
     assert not process_candidate_deletion(request_id=deletion.id, actor=scenario.staff.id)
     assert public.get(profile_url).status_code == public.get(evidence_url).status_code == 404
     assert client.get("/api/v1/me/data-export").status_code == 401
+    assert not LessonCompletion.objects.filter(user_id=owner.id).exists()
+    assert not LearningPoint.objects.filter(user_id=owner.id).exists()
     assert CandidateProfile.objects.get(user_id=owner.id).display_name == ""
     assert VisibilityGrantRevocation.objects.filter(grant=grant).count() == 1
     application.refresh_from_db()

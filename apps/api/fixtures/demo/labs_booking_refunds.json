@@ -1,0 +1,109 @@
+[
+  {
+    "model": "labs.labtemplate",
+    "pk": "019a8000-0000-7000-8000-000000000551",
+    "fields": {
+      "slug": "booking-refunds-lab",
+      "title_key": "practice.refunds.title",
+      "is_training": true,
+      "created_at": "2026-12-04T00:00:00Z"
+    }
+  },
+  {
+    "model": "labs.labtemplateversion",
+    "pk": "019a8000-0000-7000-8000-000000000552",
+    "fields": {
+      "template": "019a8000-0000-7000-8000-000000000551",
+      "version": "1.0.0",
+      "build": "booking-refunds-lab@1.0.0",
+      "difficulty": "intermediate",
+      "defect_selection_count": 1,
+      "session_ttl_seconds": 1800,
+      "reset_limit": 2,
+      "is_published": true,
+      "published_at": "2026-12-03T00:00:00Z",
+      "created_at": "2026-12-03T00:00:00Z",
+      "skill_slug": "requirements-analysis",
+      "unlock_rule": {
+        "minimum_level": 2,
+        "skill_slug": "requirements-analysis",
+        "confirmed_level": "beginner"
+      }
+    }
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000553",
+    "fields": {
+      "template_version": "019a8000-0000-7000-8000-000000000552",
+      "code": "PRACTICE-1",
+      "behavior_key": "e54b283fa910",
+      "oracle_id": "practice-private-booking-refunds-1",
+      "requirements_ref": "BOOKING-REFUND-001",
+      "expected_state": {
+        "rule_holds": true
+      },
+      "trigger_signature": {
+        "event": "practice_rule_observed"
+      },
+      "severity_reference": "medium",
+      "accessibility_impact": "",
+      "grading_policy": {
+        "area": "booking",
+        "trace_required": true
+      },
+      "remediation": "Refund the full prepaid amount at the 24-hour cutoff.",
+      "params_schema": {}
+    }
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000554",
+    "fields": {
+      "template_version": "019a8000-0000-7000-8000-000000000552",
+      "code": "PRACTICE-2",
+      "behavior_key": "8ef032cb1749",
+      "oracle_id": "practice-private-booking-refunds-2",
+      "requirements_ref": "BOOKING-REFUND-002",
+      "expected_state": {
+        "rule_holds": true
+      },
+      "trigger_signature": {
+        "event": "practice_rule_observed"
+      },
+      "severity_reference": "medium",
+      "accessibility_impact": "",
+      "grading_policy": {
+        "area": "booking",
+        "trace_required": true
+      },
+      "remediation": "Refund 50 percent of the prepaid amount at the 6-hour cutoff.",
+      "params_schema": {}
+    }
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000555",
+    "fields": {
+      "template_version": "019a8000-0000-7000-8000-000000000552",
+      "code": "PRACTICE-3",
+      "behavior_key": "917bcaa649e8",
+      "oracle_id": "practice-private-booking-refunds-3",
+      "requirements_ref": "BOOKING-REFUND-003",
+      "expected_state": {
+        "rule_holds": true
+      },
+      "trigger_signature": {
+        "event": "practice_rule_observed"
+      },
+      "severity_reference": "medium",
+      "accessibility_impact": "",
+      "grading_policy": {
+        "area": "booking",
+        "trace_required": true
+      },
+      "remediation": "Do not issue a refund less than 6 hours before booking.",
+      "params_schema": {}
+    }
+  }
+]

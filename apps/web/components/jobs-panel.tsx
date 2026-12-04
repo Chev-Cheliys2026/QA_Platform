@@ -9,6 +9,14 @@ import { ComplaintForm } from "@/components/staff-operations-panel";
 import { ApplyForm } from "@/components/applications-panel";
 import { apiRequest } from "@/lib/api";
 import { translate, type Locale, type MessageKey } from "@/lib/i18n";
+import { useJobSkills } from "@/lib/job-skills";
+import { isSkillLevel, skillLevels, type SkillLevel } from "@/lib/skill-levels";
+
+const skillPractice = [
+  ["bug-reporting", "shop-lab", "jobs.bugReportingLab"],
+  ["requirements-analysis", "booking-lab", "practice.booking.title"],
+  ["test-design", "orders-lab", "practice.orders.title"],
+] as const;
 
 type Mode = "public" | "manage" | "moderate" | "opportunities";
 type Opportunity = {
@@ -29,6 +37,7 @@ type Content = {
   salary_max: number | null;
   currency: string;
   required_skills: string[];
+  required_skill_levels?: Partial<Record<string, SkillLevel>>;
   preferred_skills: string[];
   languages: string[];
   closes_at: string | null;
@@ -81,10 +90,8 @@ function JobForm({ organizations, job, t, locale, done }: {
 }) {
   const client = useQueryClient();
   const content = job?.content;
-  const taxonomy = useQuery({
-    queryKey: ["jobs-taxonomy", locale],
-    queryFn: () => apiRequest<{ skills: { slug: string; name: string }[] }>(`/skills?locale=${locale}`),
-  });
+  const [required, setRequired] = useState(content?.required_skills ?? []);
+  const taxonomy = useJobSkills(locale);
   const save = useMutation({
     mutationFn: (form: FormData) => {
       const text = (name: string) => String(form.get(name) ?? "");
@@ -96,7 +103,11 @@ function JobForm({ organizations, job, t, locale, done }: {
         work_format: text("work_format"), employment: text("employment"),
         salary_min: amount("salary_min"), salary_max: amount("salary_max"),
         currency: text("currency").trim().toUpperCase(),
-        required_skills: form.getAll("required_skills").map(String),
+        required_skills: required,
+        required_skill_levels: Object.fromEntries(required.flatMap((slug) => {
+          const level = text(`skill-level:${slug}`);
+          return isSkillLevel(level) ? [[slug, level] as const] : [];
+        })),
         preferred_skills: form.getAll("preferred_skills").map(String),
         languages: lines("languages"), stages: lines("stages"),
         closes_at: closesAt ? new Date(closesAt).toISOString() : null,
@@ -135,13 +146,27 @@ function JobForm({ organizations, job, t, locale, done }: {
       <label>{t("salary_min")}<input name="salary_min" type="number" min={0} max={10 ** 12} defaultValue={content?.salary_min ?? ""} /></label>
       <label>{t("salary_max")}<input name="salary_max" type="number" min={0} max={10 ** 12} defaultValue={content?.salary_max ?? ""} /></label>
       <label>{t("currency")}<input name="currency" maxLength={3} pattern="[A-Za-z]{3}" defaultValue={content?.currency} /></label>
-      {taxonomy.isSuccess && (["required_skills", "preferred_skills"] as const).map((name) => (
-        <label key={name}>{t(name)}
-          <select name={name} multiple defaultValue={content?.[name] ?? []}>
-            {taxonomy.data?.skills.map((skill) => <option key={skill.slug} value={skill.slug}>{skill.name}</option>)}
+      {taxonomy.isSuccess && <>
+        <label>{t("required_skills")}
+          <select multiple value={required}
+            onChange={(event) => setRequired(Array.from(event.currentTarget.selectedOptions, ({ value }) => value))}>
+            {taxonomy.data.skills.map((skill) => <option key={skill.slug} value={skill.slug}>{skill.name}</option>)}
           </select>
         </label>
-      ))}
+        {taxonomy.data.skills.filter(({ slug }) => required.includes(slug)).map(({ slug, name }) => (
+          <label key={slug}>{t("minimumSkillLevel")} · {name}
+            <select name={`skill-level:${slug}`} defaultValue={content?.required_skill_levels?.[slug] ?? ""}>
+              <option value="">{t("anySkillLevel")}</option>
+              {skillLevels.map((level) => <option key={level} value={level}>{translate(locale, `passport.${level}`)}</option>)}
+            </select>
+          </label>
+        ))}
+        <label>{t("preferred_skills")}
+          <select name="preferred_skills" multiple defaultValue={content?.preferred_skills ?? []}>
+            {taxonomy.data.skills.map((skill) => <option key={skill.slug} value={skill.slug}>{skill.name}</option>)}
+          </select>
+        </label>
+      </>}
       <label>{t("languages")}<textarea name="languages" rows={3} defaultValue={content?.languages.join("\n")} /></label>
       <label>{t("stages")}<textarea name="stages" rows={3} defaultValue={content?.stages.join("\n")} /></label>
       <label>{t("closes_at")}<input type="datetime-local" name="closes_at" defaultValue={content?.closes_at ? localDateTime(content.closes_at) : ""} /></label>
@@ -154,8 +179,9 @@ function JobForm({ organizations, job, t, locale, done }: {
   );
 }
 
-function JobCard({ job, mode, t, locale, edit, opportunity }: {
+function JobCard({ job, mode, t, locale, edit, opportunity, skillName }: {
   job: Job; mode: Mode; t: Labels; locale: Locale; edit: () => void; opportunity?: Opportunity;
+  skillName: (slug: string) => string;
 }) {
   const client = useQueryClient();
   const [history, showHistory] = useState(false);
@@ -184,16 +210,24 @@ function JobCard({ job, mode, t, locale, edit, opportunity }: {
       <p>{t(content.level)} · {t(content.work_format)} · {t(content.employment)}</p>
       {content.location && <p>{content.location}</p>}
       {content.salary_min !== null && <p>{content.salary_min}–{content.salary_max} {content.currency}</p>}
-      {content.required_skills.length > 0 && <p>{t("required_skills")} — {list(content.required_skills)}</p>}
-      {content.preferred_skills.length > 0 && <p>{t("preferred_skills")} — {list(content.preferred_skills)}</p>}
+      {content.required_skills.length > 0 && <p>{t("required_skills")} — {list(content.required_skills.map((slug) => {
+        const level = content.required_skill_levels?.[slug];
+        return level ? `${skillName(slug)} (${translate(locale, `passport.${level}`)})` : skillName(slug);
+      }))}</p>}
+      {content.preferred_skills.length > 0 && <p>{t("preferred_skills")} — {list(content.preferred_skills.map(skillName))}</p>}
       {content.languages.length > 0 && <p>{t("languagesLabel")} — {list(content.languages)}</p>}
       {content.stages.length > 0 && <p>{t("stagesLabel")} — {list(content.stages)}</p>}
       {content.closes_at && <p>{t("closes_at")} — <time dateTime={content.closes_at}>{date.format(new Date(content.closes_at))}</time></p>}
       <p>{t(content.application_policy)}</p>
       {opportunity && <section>
-        <p>{t("coverage")} {opportunity.confirmed.length}/{opportunity.confirmed.length + opportunity.missing.length}</p>
-        {opportunity.missing.length > 0 && <p>{t("missing")} — {list(opportunity.missing)}</p>}
-        {opportunity.missing.includes("bug-reporting") && <p><Link href="/lab">{t("bugReportingLab")}</Link></p>}
+        <p>
+          {t("coverage")} {opportunity.confirmed.length}/{opportunity.confirmed.length + opportunity.missing.length}
+          {opportunity.confirmed.length > 0 && <> — {list(opportunity.confirmed.map(skillName))}</>}
+        </p>
+        {opportunity.missing.length > 0 && <p>{t("missing")} — {list(opportunity.missing.map(skillName))}</p>}
+        {skillPractice.filter(([skill]) => opportunity.missing.includes(skill)).map(([skill, lab, label]) => (
+          <p key={skill}><Link href={`/lab#lab-${lab}`}>{translate(locale, label)}</Link></p>
+        ))}
         {(["level", "format", "language"] as const).map((factor) => {
           const matched = opportunity[`${factor}_matches`];
           return matched !== null && <p key={factor}>{t(`${factor}Factor`)} — {t(matched ? "match" : "mismatch")}</p>;
@@ -210,6 +244,7 @@ function JobCard({ job, mode, t, locale, edit, opportunity }: {
         )}
         <div className="account-actions">
           {mode === "manage" && <button type="button" aria-expanded={access} onClick={() => showAccess(!access)}>{t("teamAccess")}</button>}
+          {mode === "manage" && <Link href={`/jobs/manage/candidates/${job.id}`}>{translate(locale, "matching.candidates")}</Link>}
           {mode === "manage" && job.state !== "closed" && <button type="button" onClick={edit}>{t("edit")}</button>}
           {available.map((action) => <button type="button" key={action}
             disabled={mutation.isPending || (mode === "moderate" && !/^[-a-zA-Z0-9_]+$/.test(reason.trim()))}
@@ -233,6 +268,8 @@ export function JobsPanel({ locale, mode }: { locale: Locale; mode: Mode }) {
   const t = (key: string) => translate(locale, `jobs.${key}` as MessageKey);
   const [editing, setEditing] = useState<Job | "new" | null>(null);
   const [preferences, setPreferences] = useState("");
+  const taxonomy = useJobSkills(locale);
+  const skillName = (slug: string) => taxonomy.data?.skills.find((entry) => entry.slug === slug)?.name ?? slug;
   const path = { public: "/jobs", manage: "/me/jobs", moderate: "/admin/jobs", opportunities: "" }[mode];
   const jobs = useQuery({ queryKey: [...jobLists, mode], queryFn: () => apiRequest<Job[]>(path), enabled: mode !== "opportunities", retry: false });
   const opportunities = useQuery({
@@ -258,13 +295,21 @@ export function JobsPanel({ locale, mode }: { locale: Locale; mode: Mode }) {
   return (
     <main className="page">
       <h1 className="title">{t(mode)}</h1>
+      {(mode === "manage" || mode === "public") && (
+        <p><Link href="/jobs/tasks">{translate(locale, "tasks.title")}</Link></p>
+      )}
       {mode === "public" && <p>
-        <Link href="/jobs/manage">{t("manage")}</Link>{" · "}
         <Link href="/jobs/applications">{translate(locale, "applications.mine")}</Link>{" · "}
         <Link href="/jobs/opportunities">{t("opportunities")}</Link>
       </p>}
+      {mode === "opportunities" && <p>
+        <Link href="/passport">{translate(locale, "nav.passport")}</Link>{" · "}
+        <Link href="/jobs">{t("public")}</Link>{" · "}
+        <Link href="/jobs/applications">{translate(locale, "applications.mine")}</Link>
+      </p>}
       {mode === "manage" && <p>
         <Link href="/jobs/inbox">{translate(locale, "applications.inbox")}</Link>{" · "}
+        <Link href="/jobs/manage/candidates">{translate(locale, "matching.jobs")}</Link>{" · "}
         <Link href="/organizations">{translate(locale, "registration.title")}</Link>
       </p>}
       {failure && <p role="alert">{errorLabel(t, failure)}</p>}
@@ -290,10 +335,10 @@ export function JobsPanel({ locale, mode }: { locale: Locale; mode: Mode }) {
       {results.data?.length === 0 && <p>{t("empty")}</p>}
       {mode === "opportunities" && opportunities.isSuccess && opportunities.data.map((entry) => (
         <JobCard key={entry.job.id} job={entry.job} opportunity={entry} mode={mode} t={t}
-          locale={locale} edit={() => undefined} />
+          locale={locale} skillName={skillName} edit={() => undefined} />
       ))}
       {jobs.data?.map((job) => <JobCard key={job.id} job={job} mode={mode} t={t}
-        locale={locale} edit={() => setEditing(job)} />)}
+        locale={locale} skillName={skillName} edit={() => setEditing(job)} />)}
     </main>
   );
 }

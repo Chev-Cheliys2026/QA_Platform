@@ -478,3 +478,26 @@ def test_ntf_001_contact_notice_delivered_to_mailpit_only_once() -> None:
     assert "/jobs/applications" in message["Text"]
     assert isinstance(message["HTML"], str)
     assert '<html lang="en">' in message["HTML"]
+
+
+def test_email_verification_resend_replaces_expired_link() -> None:
+    client = _csrf_client()
+    email = "resend@example.invalid"
+    _register(client, email)
+    expired = _deliver_latest()
+    ActionToken.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
+    assert _post(client, "/api/v1/auth/verify-email", {"token": expired}).json()["code"] == (
+        "invalid_token"
+    )
+
+    path = "/api/v1/auth/verify-email/resend"
+    accepted = _post(client, path, {"email": email})
+    assert accepted.status_code == 202
+    raw = _deliver_latest()
+    assert raw != expired
+    assert _post(client, "/api/v1/auth/verify-email", {"token": raw}).status_code == 200
+    event_count = OutboxEvent.objects.count()
+    for address in (email, "unknown@example.invalid"):
+        response = _post(client, path, {"email": address})
+        assert response.status_code == accepted.status_code and response.json() == accepted.json()
+    assert OutboxEvent.objects.count() == event_count

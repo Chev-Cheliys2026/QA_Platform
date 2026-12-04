@@ -7,6 +7,7 @@ from rest_framework import serializers
 from contexts.jobs.models import Job
 from contexts.jobs.services import EMPLOYER_TRANSITIONS, STAFF_TRANSITIONS
 from contexts.skills.selectors import known_skill_slugs
+from platform_api.skill_levels import SkillLevel
 
 
 class JobContentSerializer(serializers.Serializer[Any]):
@@ -26,6 +27,9 @@ class JobContentSerializer(serializers.Serializer[Any]):
     currency = serializers.RegexField(r"^[A-Z]{3}$", allow_blank=True, default="")
     required_skills = serializers.ListField(
         child=serializers.SlugField(max_length=80), max_length=50, default=list
+    )
+    required_skill_levels = serializers.DictField(
+        child=serializers.ChoiceField(choices=SkillLevel.choices), required=False, default=dict
     )
     preferred_skills = serializers.ListField(
         child=serializers.SlugField(max_length=80), max_length=50, default=list
@@ -54,6 +58,10 @@ class JobContentSerializer(serializers.Serializer[Any]):
         skills = attrs["required_skills"] + attrs["preferred_skills"]
         if len(set(skills)) != len(skills) or known_skill_slugs(set(skills)) != set(skills):
             raise serializers.ValidationError("Skills must be known and unique across both lists.")
+        if not set(attrs["required_skill_levels"]).issubset(attrs["required_skills"]):
+            raise serializers.ValidationError(
+                {"required_skill_levels": "Minimum levels are only allowed for required skills."}
+            )
         return attrs
 
 

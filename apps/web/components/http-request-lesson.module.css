@@ -1,0 +1,61 @@
+.lesson {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 54rem;
+}
+
+.scenarios {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+}
+
+.scenarios label {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 2rem;
+  cursor: pointer;
+}
+
+.stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stages li,
+.detail {
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.stages li[aria-current="step"] {
+  border-color: var(--fg);
+  font-weight: 700;
+}
+
+.detail {
+  min-height: 10rem;
+}
+
+.detail h2 {
+  margin-top: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.actions button[aria-disabled="true"] {
+  opacity: 0.6;
+}

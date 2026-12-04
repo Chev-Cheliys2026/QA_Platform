@@ -68,7 +68,7 @@ def application_response(
     application: Application,
     *,
     candidate: bool,
-    required: list[str] | None = None,
+    job_content: dict[str, Any] | None = None,
     company_role: str = "",
 ) -> dict[str, Any]:
     status = Application.Status(application.status)
@@ -108,8 +108,12 @@ def application_response(
         "profile_snapshot": {} if hidden else application.profile_snapshot,
         "evidence_snapshot": [] if hidden else application.evidence_snapshot,
         "relevance": None
-        if hidden or required is None
-        else coverage(required, application.evidence_snapshot),
+        if hidden or job_content is None
+        else coverage(
+            job_content["required_skills"],
+            application.evidence_snapshot,
+            job_content.get("required_skill_levels"),
+        ),
         "contact_status": None if company_role == JobAccess.Role.OBSERVER else contact_status,
         "contact_email": email,
         "can_request_contact": can_manage and not hidden and contact is None,
@@ -165,12 +169,12 @@ class EmployerApplicationsView(AuthenticatedView):
             job_id__in={item.job_id for item in items},
             revision__in={item.job_revision for item in items},
         ).values_list("job_id", "revision", "content")
-        requirements = {(job_id, rev): entry["required_skills"] for job_id, rev, entry in revisions}
+        revisions_by_key = {(job_id, rev): entry for job_id, rev, entry in revisions}
         data = [
             application_response(
                 item,
                 candidate=False,
-                required=requirements.get((item.job_id, item.job_revision)),
+                job_content=revisions_by_key.get((item.job_id, item.job_revision)),
                 company_role=getattr(item, "company_role", ""),
             )
             for item in items

@@ -3,7 +3,8 @@ import uuid
 from django.db.models import QuerySet
 from django.utils import timezone
 
-from contexts.profiles.models import CandidateProfile, VisibilityGrant
+from contexts.identity.selectors import active_verified_user_ids
+from contexts.profiles.models import CandidateProfile, ProfileVisibility, VisibilityGrant
 
 
 def get_profile_for_user(user_id: uuid.UUID) -> CandidateProfile:
@@ -35,6 +36,12 @@ def application_profile_snapshot(user_id: uuid.UUID) -> dict[str, object]:
         .first()
     )
     return dict(data) if data is not None else {}
+
+
+def employer_discoverable_profiles() -> QuerySet[CandidateProfile]:
+    return CandidateProfile.objects.filter(
+        visibility__mode=ProfileVisibility.Mode.EMPLOYERS, user_id__in=active_verified_user_ids()
+    )
 
 
 def contact_grant_is_active(grant_id: uuid.UUID) -> bool:
@@ -82,3 +89,13 @@ def export_data(user_id: uuid.UUID) -> dict[str, object]:
             )
         ),
     }
+
+
+def has_task_assignment_grant(candidate_id: uuid.UUID, organization_id: uuid.UUID) -> bool:
+    return VisibilityGrant.objects.filter(
+        profile__user_id=candidate_id,
+        organization_id=organization_id,
+        purpose="employer_task_assignment",
+        expires_at__gt=timezone.now(),
+        revocation__isnull=True,
+    ).exists()

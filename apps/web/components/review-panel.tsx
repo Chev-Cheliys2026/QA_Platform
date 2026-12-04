@@ -9,6 +9,7 @@ import type { Locale } from "@/lib/i18n";
 
 type Assignment = {
   id: string; stage: string; report: Report; rubric: string; weights: Record<string, number>;
+  similarity: {report_id: string; score: number} | null;
   suggested_score: number; trace_supported: boolean; scored: boolean; appeal_reason: string | null;
 };
 type StaffItem = { id: string; state: string };
@@ -54,6 +55,10 @@ function ReviewForm({ item, locale }: { item: Assignment; locale: Locale }) {
       </dl>
       <p>{t("advisory")} {item.suggested_score}/100</p>
       <p>{t(item.trace_supported ? "traceSupported" : "traceMissing")}</p>
+      {item.similarity && <p className="privacy-note">
+        {t("similarityNotice")} <code className="s4-hash">{item.similarity.report_id}</code>
+        {" · "}{new Intl.NumberFormat(locale, { style: "percent" }).format(item.similarity.score / 100)}
+      </p>}
       <form className="claim-form s4-form" onSubmit={submit}>
         {!item.scored && (
           <>

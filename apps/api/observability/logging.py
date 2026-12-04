@@ -39,7 +39,14 @@ class JsonFormatter(logging.Formatter):
             "logger": record.name,
             "message": message,
         }
-        for key in ("trace_id", "method", "path", "status_code"):
+        for key in (
+            "trace_id",
+            "method",
+            "path",
+            "status_code",
+            "overdue_count",
+            "oldest_age_seconds",
+        ):
             if hasattr(record, key):
                 payload[key] = getattr(record, key)
         request = getattr(record, "request", None)

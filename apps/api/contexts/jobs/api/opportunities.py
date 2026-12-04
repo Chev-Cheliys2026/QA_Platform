@@ -62,7 +62,9 @@ class OpportunitiesView(AuthenticatedView):
         }
         rows = []
         for job in public_jobs():
-            explanation = coverage(job.content["required_skills"], evidence)
+            explanation = coverage(
+                job.content["required_skills"], evidence, job.content.get("required_skill_levels")
+            )
             job_languages = {value.strip().casefold() for value in job.content["languages"]}
             rows.append(
                 {

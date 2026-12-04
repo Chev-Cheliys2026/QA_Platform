@@ -1,8 +1,26 @@
 import uuid
+from datetime import datetime
+from typing import cast
 
-from django.db.models import QuerySet
+from django.db.models import Count, Min, QuerySet
 
-from contexts.labs.models import LabSession, LabTemplate
+from contexts.labs.models import LabCleanupRequest, LabSession, LabTemplate, LabTemplateVersion
+
+
+def overdue_cleanup_requests(now: datetime) -> QuerySet[LabCleanupRequest]:
+    return LabCleanupRequest.objects.filter(
+        state__in=[
+            LabCleanupRequest.State.PENDING,
+            LabCleanupRequest.State.RUNNING,
+            LabCleanupRequest.State.FAILED,
+        ],
+        deadline_at__lte=now,
+    )
+
+
+def overdue_cleanup(now: datetime) -> tuple[int, datetime | None]:
+    stats = overdue_cleanup_requests(now).aggregate(count=Count("pk"), oldest=Min("deadline_at"))
+    return int(stats["count"]), cast(datetime | None, stats["oldest"])
 
 
 def published_templates() -> QuerySet[LabTemplate]:
@@ -67,3 +85,46 @@ def export_data(user_id: uuid.UUID) -> dict[str, object]:
             )
         ),
     }
+
+
+def lab_skill_and_difficulty(version_id: uuid.UUID) -> tuple[str, str]:
+    version = LabTemplateVersion.objects.only("skill_slug", "difficulty").get(pk=version_id)
+    return version.skill_slug, version.difficulty
+
+
+def published_training_slugs(version_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+    return dict(
+        LabTemplateVersion.objects.filter(
+            id__in=version_ids, template__in=published_templates()
+        ).values_list("id", "template__slug")
+    )
+
+
+def lab_point_source(version_id: uuid.UUID) -> tuple[uuid.UUID, str, str]:
+    version = LabTemplateVersion.objects.select_related("template").get(pk=version_id)
+    return version.template_id, version.template.slug, version.difficulty
+
+
+def count_lab_templates(version_ids: list[uuid.UUID]) -> int:
+    return (
+        LabTemplateVersion.objects.filter(id__in=version_ids)
+        .order_by()
+        .values("template_id")
+        .distinct()
+        .count()
+    )
+
+
+def active_lab_sessions(user_id: uuid.UUID) -> QuerySet[LabSession]:
+    return (
+        LabSession.objects.filter(
+            user_id=user_id,
+            state__in=(
+                LabSession.State.PROVISIONING,
+                LabSession.State.RUNNING,
+                LabSession.State.PAUSED,
+            ),
+        )
+        .select_related("template_version")
+        .order_by("-created_at", "-id")
+    )

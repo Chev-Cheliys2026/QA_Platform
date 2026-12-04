@@ -2,9 +2,17 @@ from typing import Any
 
 from rest_framework import serializers
 
+from platform_api.skill_levels import SkillLevel
+
 
 class ApiSerializer(serializers.Serializer[Any]):
     pass
+
+
+class UnlockRuleSerializer(ApiSerializer):
+    minimum_level = serializers.IntegerField(allow_null=True)
+    skill_slug = serializers.SlugField(allow_null=True)
+    confirmed_level = serializers.ChoiceField(choices=SkillLevel.choices, allow_null=True)
 
 
 class LabTemplateSerializer(ApiSerializer):
@@ -14,6 +22,9 @@ class LabTemplateSerializer(ApiSerializer):
     version = serializers.CharField()
     build = serializers.CharField()
     is_training = serializers.BooleanField()
+    difficulty = serializers.ChoiceField(choices=SkillLevel.choices)
+    locked = serializers.BooleanField()
+    unlock_rule = UnlockRuleSerializer(allow_null=True)
 
 
 class LabSessionSerializer(ApiSerializer):

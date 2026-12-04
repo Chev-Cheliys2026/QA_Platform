@@ -3,6 +3,8 @@ import uuid
 from django.db import models
 from django.db.models import Q
 
+from platform_api.skill_levels import SkillLevel
+
 
 class TaxonomyVersion(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
@@ -73,10 +75,7 @@ class SkillPrerequisite(models.Model):
 
 
 class SkillClaim(models.Model):
-    class Level(models.TextChoices):
-        BEGINNER = "beginner", "Beginner"
-        INTERMEDIATE = "intermediate", "Intermediate"
-        ADVANCED = "advanced", "Advanced"
+    Level = SkillLevel
 
     class Source(models.TextChoices):
         SELF = "self", "Self-assessment"

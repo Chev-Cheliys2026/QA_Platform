@@ -4,6 +4,7 @@ from drf_spectacular.views import SpectacularAPIView
 from contexts.identity.api.data_deletion import MyDataDeletionView
 from contexts.notifications.api.views import NotificationPreferencesView
 from platform_api.data_export import MyDataExportView
+from platform_api.learning import MyLearningPointsView, MyLearningProgressView
 from platform_api.views import HealthView, ReadinessView
 
 urlpatterns = [
@@ -22,6 +23,10 @@ urlpatterns = [
         NotificationPreferencesView.as_view(),
         name="my-notification-preferences",
     ),
+    path(
+        "api/v1/me/learning-progress", MyLearningProgressView.as_view(), name="my-learning-progress"
+    ),
+    path("api/v1/me/learning-points", MyLearningPointsView.as_view(), name="my-learning-points"),
     path("api/v1/me/data-export", MyDataExportView.as_view(), name="my-data-export"),
     path("api/v1/me/data-deletion", MyDataDeletionView.as_view(), name="my-data-deletion"),
     path("api/v1/health", HealthView.as_view(), name="health"),

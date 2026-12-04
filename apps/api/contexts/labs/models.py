@@ -4,6 +4,9 @@ from typing import Any
 from django.db import models
 from django.db.models import Q
 
+from platform_api.lab_unlock_rules import validate_unlock_rule
+from platform_api.skill_levels import SkillLevel
+
 
 class LabTemplate(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid7, editable=False)
@@ -18,6 +21,11 @@ class LabTemplateVersion(models.Model):
     template = models.ForeignKey(LabTemplate, on_delete=models.PROTECT, related_name="versions")
     version = models.CharField(max_length=32)
     build = models.CharField(max_length=80)
+    skill_slug = models.SlugField(max_length=80, default="bug-reporting")
+    difficulty = models.CharField(
+        max_length=16, choices=SkillLevel.choices, default=SkillLevel.BEGINNER
+    )
+    unlock_rule = models.JSONField(default=dict, blank=True, validators=[validate_unlock_rule])
     defect_selection_count = models.PositiveSmallIntegerField(default=3)
     session_ttl_seconds = models.PositiveIntegerField()
     reset_limit = models.PositiveSmallIntegerField()

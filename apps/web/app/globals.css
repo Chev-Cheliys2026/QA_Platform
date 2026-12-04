@@ -446,3 +446,63 @@ a {
   margin: 0 0 0.75rem;
   white-space: pre-wrap;
 }
+
+.lab-card-task { display: grid; gap: 1.25rem; justify-content: stretch; }
+.lab-card-task > button { justify-self: start; }
+.lab-brief { border-top: 1px solid var(--line); padding-top: 1rem; }
+.lab-brief p, .lab-brief li { max-width: 70ch; }
+.lab-brief li + li { margin-top: .35rem; }
+
+.journey-dashboard { display: grid; gap: clamp(1.5rem, 4vw, 3rem); }
+.journey-hero {
+  padding: clamp(1.5rem, 5vw, 4rem);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: radial-gradient(ellipse at 90% 0%, color-mix(in srgb, var(--proof) 28%, transparent), transparent 65%), var(--surface);
+}
+.journey-hero h1 { font-size: clamp(2rem, 7vw, 4.75rem); margin: 0; line-height: 1.04; letter-spacing: -.04em; }
+.journey-hero p { max-width: 48ch; margin-block: 1rem 1.5rem; color: var(--fg-muted); }
+.journey-primary { display: inline-block; padding: .75rem 1rem; background: var(--proof); color: var(--bg-0); border-radius: .45rem; font-weight: 700; }
+.journey-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; }
+.journey-tile, .lab-catalog-card, .verification-path {
+  padding: clamp(1rem, 3vw, 1.5rem);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+}
+.journey-tile { display: grid; gap: .6rem; color: var(--fg); }
+.journey-tile span { color: var(--fg-muted); }
+.journey-tile:hover, .lab-catalog-card:focus-within { border-color: var(--proof); }
+.lab-catalog-grid { align-items: start; }
+.lab-catalog-card { display: grid; gap: 1rem; border-top: .25rem solid var(--proof); scroll-margin-top: 1rem; }
+.lab-catalog-card[data-tone="booking"] { border-top-color: var(--field); }
+.lab-catalog-card[data-tone="orders"] { border-top-color: var(--defect); }
+.lab-catalog-card h2, .lab-catalog-card header p { margin: 0; }
+.lab-catalog-card header p { color: var(--fg-muted); margin-top: .4rem; }
+.lab-catalog-card > button { justify-self: start; }
+.lab-catalog-card summary { cursor: pointer; min-height: 1.5rem; }
+.lab-session-action { border-color: var(--proof); border-radius: .75rem; }
+.lab-session-action p { max-width: 60ch; }
+.verification-path ol { display: grid; gap: .6rem; max-width: 65ch; }
+
+.wiki-page { display: grid; gap: 1rem; }
+.wiki-hero, .wiki-exercise {
+  border: 1px solid var(--line); border-radius: 1rem; padding: clamp(1rem, 4vw, 2.5rem);
+  background: radial-gradient(ellipse at 90% 0%, color-mix(in srgb, var(--field) 30%, transparent), transparent 66%), var(--surface);
+}
+.wiki-hero h1 { margin-block: 0; }
+.wiki-hero a { display: inline-block; padding-block: .6rem; }
+.wiki-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; list-style: none; padding: 0; }
+.wiki-grid a { display: grid; height: 100%; gap: .65rem; padding: 1.15rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--surface); }
+.wiki-grid a span { color: var(--fg-muted); }
+.wiki-grid a:hover { border-color: var(--proof); }
+.wiki-exercise { max-width: 50rem; }
+.wiki-exercise fieldset { min-inline-size: 0; }
+.wiki-exercise label { display: flex; align-items: center; gap: .6rem; padding: .6rem; min-height: 44px; }
+.wiki-exercise input { width: auto; }
+.wiki-exercise [role="status"] { min-height: 1.5em; }
+
+.task-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -92,12 +92,17 @@ def render_email(copy: EmailCopy, language: str, link: str) -> RenderedEmail:
 
 
 NOTICE_ROUTES = {
+    "employer_task.updated": "jobs/tasks",
     "assessment.finalized": "lab",
     "application.status_changed": "jobs/applications",
     "application.contact_requested": "jobs/applications",
 }
 NOTICE_COPY = {
     "uz-Latn-UZ": {
+        "employer_task.updated": (
+            "Ish beruvchi topshirig‘i yangilandi",
+            "Yangi holatni hisobingizda ko‘ring.",
+        ),
         "assessment.finalized": (
             "Tekshiruv yakunlandi",
             "Hisobingizda tekshiruv natijasini ko‘ring.",
@@ -112,6 +117,10 @@ NOTICE_COPY = {
         ),
     },
     "ru-UZ": {
+        "employer_task.updated": (
+            "Обновилось задание работодателя",
+            "Посмотрите новый статус в личном кабинете.",
+        ),
         "assessment.finalized": ("Проверка завершена", "Посмотрите итог проверки в аккаунте."),
         "application.status_changed": (
             "Статус отклика обновлён",
@@ -123,6 +132,10 @@ NOTICE_COPY = {
         ),
     },
     "en": {
+        "employer_task.updated": (
+            "An employer assignment was updated",
+            "Open your account to review the latest status.",
+        ),
         "assessment.finalized": ("Review complete", "View your review result in your account."),
         "application.status_changed": (
             "Application status updated",

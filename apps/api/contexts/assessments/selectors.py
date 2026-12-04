@@ -25,7 +25,10 @@ def reviewer_queue(actor: uuid.UUID) -> QuerySet[ReviewAssignment]:
             | Q(stage="appeal", version__submission__state="appealed")
         )
         .select_related(
-            "version__submission__rubric", "version__reproductioncheck", "assessmentscore"
+            "version__submission__rubric",
+            "version__reproductioncheck",
+            "version__similarity__matched_version",
+            "assessmentscore",
         )
         .order_by("created_at")
     )
@@ -112,3 +115,12 @@ def export_data(user_id: uuid.UUID) -> dict[str, object]:
             for version in versions
         ],
     }
+
+
+def submitted_lab_versions(user_id: uuid.UUID) -> list[uuid.UUID]:
+    return list(
+        Submission.objects.filter(owner_id=user_id, submitted_at__isnull=False)
+        .order_by()
+        .values_list("template_version_id", flat=True)
+        .distinct()
+    )

@@ -8,7 +8,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from contexts.identity.api.views import AuthenticatedView
-from contexts.identity.authentication import authenticated_user
+from contexts.identity.authentication import (
+    DigestSessionAuthentication,
+    authenticated_user,
+    optional_authenticated_user_id,
+)
 from contexts.identity.selectors import get_user_email_and_locale
 from contexts.labs.api.serializers import (
     LabLaunchResponseSerializer,
@@ -21,13 +25,14 @@ from contexts.labs.api.serializers import (
     LabTemplateSerializer,
     LabTraceSerializer,
 )
-from contexts.labs.models import LabSession, LabTemplate
-from contexts.labs.selectors import published_templates, session_for_user
+from contexts.labs.models import LabSession, LabTemplate, LabTemplateVersion
+from contexts.labs.selectors import active_lab_sessions, session_for_user
 from contexts.labs.services import (
     IdempotencyMismatchError,
     InvalidLabTokenError,
     InvalidTraceError,
     InvalidTransitionError,
+    LabLockedError,
     QuotaExceededError,
     ResetLimitError,
     create_session,
@@ -37,6 +42,7 @@ from contexts.labs.services import (
     reset_session,
     validate_access_token,
 )
+from contexts.labs.unlocks import effective_rule, entitlement_for
 from platform_api.problems import problem
 from platform_api.responses import privacy_headers
 
@@ -55,25 +61,38 @@ def session_payload(session: LabSession) -> dict[str, object]:
 
 
 class LabListView(APIView):
-    authentication_classes: list[type[Any]] = []
+    authentication_classes = [DigestSessionAuthentication]
     permission_classes: list[type[Any]] = []
 
     @extend_schema(responses={200: LabTemplateSerializer(many=True)})
     def get(self, request: Request) -> Response:
-        items = []
-        for template in published_templates():
-            version = template.versions.get(is_published=True)
-            items.append(
-                {
-                    "id": template.id,
-                    "slug": template.slug,
-                    "title_key": template.title_key,
-                    "version": version.version,
-                    "build": version.build,
-                    "is_training": template.is_training,
-                }
-            )
-        return Response(items)
+        versions = (
+            LabTemplateVersion.objects.filter(template__is_training=True, is_published=True)
+            .select_related("template")
+            .order_by("template__created_at", "template_id")
+        )
+        catalog = [
+            (version, effective_rule(version.unlock_rule, version.difficulty, version.skill_slug))
+            for version in versions
+        ]
+        entitlement = entitlement_for(
+            optional_authenticated_user_id(request), [rule for _, rule in catalog]
+        )
+        items = [
+            {
+                "id": version.template_id,
+                "slug": version.template.slug,
+                "title_key": version.template.title_key,
+                "version": version.version,
+                "build": version.build,
+                "difficulty": version.difficulty,
+                "is_training": version.template.is_training,
+                "locked": not entitlement.allows(rule),
+                "unlock_rule": rule.payload(),
+            }
+            for version, rule in catalog
+        ]
+        return privacy_headers(Response(LabTemplateSerializer(items, many=True).data))
 
 
 class LabSessionCreateView(AuthenticatedView):
@@ -97,6 +116,15 @@ class LabSessionCreateView(AuthenticatedView):
             )
         except LabTemplate.DoesNotExist:
             return problem(request, code="not_found", status_code=404, detail="Not found.")
+        except LabLockedError:
+            return privacy_headers(
+                problem(
+                    request,
+                    code="lab_locked",
+                    status_code=403,
+                    detail="Lab unlock requirements are not met.",
+                )
+            )
         except QuotaExceededError:
             return problem(
                 request, code="quota_exceeded", status_code=403, detail="Lab quota exceeded."
@@ -113,6 +141,14 @@ class LabSessionCreateView(AuthenticatedView):
             {"launch_action": settings.LAB_PUBLIC_LAUNCH_URL, "launch_token": launch_token}
         )
         return privacy_headers(Response(payload, status=201))
+
+
+class ActiveLabSessionsView(AuthenticatedView):
+    @extend_schema(responses={200: LabSessionSerializer(many=True)})
+    def get(self, request: Request) -> Response:
+        owner = authenticated_user(request).id
+        payload = [session_payload(session) for session in active_lab_sessions(owner)]
+        return privacy_headers(Response(payload))
 
 
 class LabSessionDetailView(AuthenticatedView):

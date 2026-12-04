@@ -93,61 +93,21 @@ def assert_concealed(context: BrowserContext, profile_id: str, display_name: str
     page.close()
 
 
-def check_home_fallbacks(browser: Browser) -> None:
-    mark("home without WebGL")
-    unavailable = browser.new_context(viewport={"width": 1280, "height": 800})
-    unavailable.add_init_script("""
-        const original = HTMLCanvasElement.prototype.getContext;
-        HTMLCanvasElement.prototype.getContext = function (type, ...args) {
-            if (type.startsWith("webgl")) return null;
-            return original.call(this, type, ...args);
-        };
-    """)
-    page = unavailable.new_page()
-    assert goto_ready(page, "/") == 200
-    assert page.locator(".home-scene").get_attribute("data-scene") == "static"
-    assert page.locator("main h1").is_visible()
-    assert page.locator(".home-chapter h2").count() == 3
-    mark("home keyboard demo without WebGL")
-    page.locator('.home-entry a[href="#defect"]').click()
-    page.locator('input[value="include"]').focus()
-    page.keyboard.press("Space")
-    page.keyboard.press("Tab")
-    assert page.locator(".home-demo button:focus").count() == 1
-    page.keyboard.press("Enter")
-    page.locator('.home-demo-result[data-correct="true"]').wait_for()
-    assert page.locator(".home-demo-result").inner_text()
-    mark("home to lab as guest")
-    page.locator(".home-intro a.home-primary").click()
-    page.wait_for_url("**/lab")
-    page.get_by_test_id("lab-start").click()
-    page.locator('.lab-actions a[href="/register"]').wait_for()
-    unavailable.close()
-
-    mark("home with reduced motion")
-    reduced = browser.new_context(
-        reduced_motion="reduce", viewport={"width": 1280, "height": 800}
-    )
-    page = reduced.new_page()
-    assert goto_ready(page, "/") == 200
-    assert page.locator(".home-scene").get_attribute("data-scene") == "static"
-    assert page.locator(".home-scene").evaluate("node => getComputedStyle(node).position") == "absolute"
-    assert page.locator(".home-intro a.home-primary").is_visible()
-    page.set_viewport_size({"width": 320, "height": 720})
-    assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
-    reduced.close()
-
-
-def check_animated_home(browser: Browser) -> None:
-    mark("home with WebGL")
-    context = browser.new_context(
-        reduced_motion="no-preference", viewport={"width": 1280, "height": 800}
-    )
+def check_guest_entry(browser: Browser) -> None:
+    mark("public landing and protected routes")
+    context = browser.new_context(viewport={"width": 320, "height": 720})
     page = context.new_page()
     assert goto_ready(page, "/") == 200
-    page.locator('.home-scene[data-scene="webgl"]').wait_for()
-    page.locator('.home-act-links a[href="#proof"]').click()
-    page.locator('.home-scene[data-phase="2"]').wait_for()
+    assert page.locator("main h1").is_visible()
+    assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+    assert page.locator("header nav a").evaluate_all("(links) => links.map(link => link.pathname)") == [
+        "/register", "/login",
+    ]
+    page.locator('main a[href="/register"]').click()
+    page.wait_for_url("**/register")
+    for path in ("/dashboard", "/learn", "/learn/wiki/requirements", "/lab", "/jobs", "/passport", "/account/profile", "/review"):
+        assert goto_ready(page, path) == 200
+        assert page.url == f"{BASE_URL}/login"
     context.close()
 
 
@@ -159,16 +119,10 @@ def run() -> None:
     email = f"privacy-{uuid.uuid4().hex[:12]}@example.invalid"
     display_name = "Privacy Demo Candidate"
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(
-            headless=True, args=["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
-        )
-        check_animated_home(browser)
-        check_home_fallbacks(browser)
+        browser = playwright.chromium.launch(headless=True)
+        check_guest_entry(browser)
         owner = browser.new_context()
         page = owner.new_page()
-        console_errors: list[str] = []
-        page.on("console", lambda message: console_errors.append(message.type) if message.type == "error" else None)
-
         mark("registration")
         goto_ready(page, "/register")
         page.locator('input[name="email"]').fill(email)
@@ -188,7 +142,57 @@ def run() -> None:
         page.locator('input[name="email"]').fill(email)
         page.locator('input[name="password"]').fill(PASSWORD)
         page.locator('form.auth-form button[type="submit"]').click()
-        page.locator('form.auth-form [role="status"]').wait_for()
+
+        page.wait_for_url("**/dashboard")
+        assert page.locator('header nav a[href="/lab"]').is_visible()
+        assert page.locator('header nav a[href="/review"]').count() == 0
+        assert goto_ready(page, "/review") == 404
+        assert goto_ready(page, "/admin/operations") == 404
+
+        console_errors: list[str] = []
+        page.on("console", lambda message: console_errors.append(message.type) if message.type == "error" else None)
+
+        mark("Uzbek introduction and reference links")
+        goto_ready(page, "/dashboard")
+        page.locator('main a[href="/learn"]').click()
+        page.wait_for_url("**/learn")
+        assert page.locator("main h1").inner_text() == "Boshlovchilar uchun QA amaliyoti"
+        for topic in ("requirements", "test-cases", "bug-reports"):
+            page.locator(f'main a[href="/learn/wiki/{topic}"]').click()
+            page.wait_for_url(f"**/learn/wiki/{topic}")
+            exercise = page.locator(".wiki-exercise")
+            for index in (1, 0):
+                exercise.get_by_role("radio").nth(index).focus()
+                page.keyboard.press("Space")
+                assert exercise.get_by_role("radio").nth(index).is_checked()
+                feedback = exercise.get_by_role("status").inner_text()
+                assert feedback
+                if index == 1:
+                    retry = feedback
+                else:
+                    assert feedback != retry
+        page.locator('main a[href="/lab#lab-shop-lab"]').click()
+        page.wait_for_url("**/lab#lab-shop-lab")
+        page.locator('[data-lab="shop-lab"] summary').click()
+        page.locator('.lab-brief a[href="/learn/wiki/bug-reports"]').wait_for()
+
+        mark("interactive HTTP lesson")
+        goto_ready(page, "/learn")
+        page.locator('main a[href="/learn/http-request"]').click()
+        page.wait_for_url("**/learn/http-request")
+        main = page.locator("main")
+        for label, code in (("Kitob topildi", 200), ("Kitob topilmadi", 404),
+                            ("Baza vaqtincha ishlamayapti", 503)):
+            radio = main.get_by_role("radio", name=label)
+            radio.focus()
+            page.keyboard.press("Space")
+            for name in ("So‘rov yuborish", "Keyingi qadam", "Keyingi qadam"):
+                button = main.get_by_role("button", name=name)
+                button.focus()
+                page.keyboard.press("Enter")
+            assert main.locator('[role="status"] code').inner_text() == f"HTTP {code}"
+            assert main.locator('[aria-current="step"]').inner_text() == "Brauzerga javob"
+            main.get_by_role("button", name="Qaytadan boshlash").click()
 
         mark("notification preferences")
         goto_ready(page, "/account/notifications")

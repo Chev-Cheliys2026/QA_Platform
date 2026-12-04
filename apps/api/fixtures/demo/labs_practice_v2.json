@@ -1,0 +1,186 @@
+[
+  {
+    "model": "labs.labtemplateversion",
+    "pk": "019a8000-0000-7000-8000-000000000531",
+    "fields": {
+      "template": "019a8000-0000-7000-8000-000000000511",
+      "version": "1.1.0",
+      "build": "booking-lab@1.1.0",
+      "difficulty": "beginner",
+      "defect_selection_count": 1,
+      "session_ttl_seconds": 1800,
+      "reset_limit": 2,
+      "is_published": true,
+      "published_at": "2026-12-03T00:00:00Z",
+      "created_at": "2026-12-03T00:00:00Z",
+      "skill_slug": "requirements-analysis"
+    }
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000532",
+    "fields": {
+      "template_version": "019a8000-0000-7000-8000-000000000531",
+      "code": "PRACTICE-1",
+      "behavior_key": "288efb0c9a47",
+      "oracle_id": "practice-private-reservation-boundary-1-v2",
+      "requirements_ref": "BOOKING-CANCEL-001",
+      "expected_state": {
+        "rule_holds": true
+      },
+      "trigger_signature": {
+        "event": "practice_rule_observed"
+      },
+      "severity_reference": "medium",
+      "accessibility_impact": "",
+      "grading_policy": {
+        "area": "booking",
+        "trace_required": true
+      },
+      "remediation": "Apply the inclusive 24-hour cutoff.",
+      "params_schema": {}
+    }
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000533",
+    "fields": {
+      "template_version": "019a8000-0000-7000-8000-000000000531",
+      "code": "PRACTICE-2",
+      "behavior_key": "1c763d2ae4b9",
+      "oracle_id": "practice-private-reservation-boundary-2-v2",
+      "requirements_ref": "BOOKING-CANCEL-002",
+      "expected_state": {
+        "rule_holds": true
+      },
+      "trigger_signature": {
+        "event": "practice_rule_observed"
+      },
+      "severity_reference": "medium",
+      "accessibility_impact": "",
+      "grading_policy": {
+        "area": "booking",
+        "trace_required": true
+      },
+      "remediation": "Reject cancellation less than 24 hours before booking.",
+      "params_schema": {}
+    }
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000534",
+    "fields": {
+      "template_version": "019a8000-0000-7000-8000-000000000531",
+      "code": "PRACTICE-3",
+      "behavior_key": "3a1be785c902",
+      "oracle_id": "practice-private-reservation-boundary-3-v2",
+      "requirements_ref": "BOOKING-CANCEL-003",
+      "expected_state": {
+        "rule_holds": true
+      },
+      "trigger_signature": {
+        "event": "practice_rule_observed"
+      },
+      "severity_reference": "medium",
+      "accessibility_impact": "",
+      "grading_policy": {
+        "area": "booking",
+        "trace_required": true
+      },
+      "remediation": "Allow cancellation more than 24 hours before booking.",
+      "params_schema": {}
+    }
+  },
+  {
+    "model": "labs.labtemplateversion",
+    "pk": "019a8000-0000-7000-8000-000000000541",
+    "fields": {
+      "template": "019a8000-0000-7000-8000-000000000521",
+      "version": "1.1.0",
+      "build": "orders-lab@1.1.0",
+      "difficulty": "beginner",
+      "defect_selection_count": 1,
+      "session_ttl_seconds": 1800,
+      "reset_limit": 2,
+      "is_published": true,
+      "published_at": "2026-12-03T00:00:00Z",
+      "created_at": "2026-12-03T00:00:00Z",
+      "skill_slug": "test-design"
+    }
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000542",
+    "fields": {
+      "template_version": "019a8000-0000-7000-8000-000000000541",
+      "code": "PRACTICE-1",
+      "behavior_key": "47c38f591ea2",
+      "oracle_id": "practice-private-dispatch-transition-1-v2",
+      "requirements_ref": "ORDER-STATE-001",
+      "expected_state": {
+        "rule_holds": true
+      },
+      "trigger_signature": {
+        "event": "practice_rule_observed"
+      },
+      "severity_reference": "medium",
+      "accessibility_impact": "",
+      "grading_policy": {
+        "area": "orders",
+        "trace_required": true
+      },
+      "remediation": "Reject shipping directly from ready.",
+      "params_schema": {}
+    }
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000543",
+    "fields": {
+      "template_version": "019a8000-0000-7000-8000-000000000541",
+      "code": "PRACTICE-2",
+      "behavior_key": "8bd73ca460e1",
+      "oracle_id": "practice-private-dispatch-transition-2-v2",
+      "requirements_ref": "ORDER-STATE-002",
+      "expected_state": {
+        "rule_holds": true
+      },
+      "trigger_signature": {
+        "event": "practice_rule_observed"
+      },
+      "severity_reference": "medium",
+      "accessibility_impact": "",
+      "grading_policy": {
+        "area": "orders",
+        "trace_required": true
+      },
+      "remediation": "Allow a ready order to be packed.",
+      "params_schema": {}
+    }
+  },
+  {
+    "model": "labs.labdefect",
+    "pk": "019a8000-0000-7000-8000-000000000544",
+    "fields": {
+      "template_version": "019a8000-0000-7000-8000-000000000541",
+      "code": "PRACTICE-3",
+      "behavior_key": "ac0e7d59b126",
+      "oracle_id": "practice-private-dispatch-transition-3-v2",
+      "requirements_ref": "ORDER-STATE-003",
+      "expected_state": {
+        "rule_holds": true
+      },
+      "trigger_signature": {
+        "event": "practice_rule_observed"
+      },
+      "severity_reference": "medium",
+      "accessibility_impact": "",
+      "grading_policy": {
+        "area": "orders",
+        "trace_required": true
+      },
+      "remediation": "Allow a packed order to be shipped.",
+      "params_schema": {}
+    }
+  }
+]

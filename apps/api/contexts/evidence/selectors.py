@@ -1,18 +1,26 @@
 import uuid
+from collections.abc import Iterator
+from datetime import datetime
+from typing import TypedDict
 
-from django.db.models import OuterRef, QuerySet, Subquery
+from django.db.models import Count, Model, OuterRef, QuerySet, Subquery
 from django.utils import timezone
 
-from contexts.evidence.models import Evidence, EvidenceVisibility
+from contexts.evidence.models import Evidence, EvidenceVisibility, IssuerType
 from contexts.evidence.services import integrity_valid
+from platform_api.skill_levels import level_rank
 
 
-def status(record: Evidence) -> str:
+def status(record: Evidence, *, now: datetime | None = None) -> str:
     if not integrity_valid(record):
         return "invalid"
     if hasattr(record, "revocation"):
         return "revoked"
-    return "expired" if record.valid_until <= timezone.now() else "active"
+    return (
+        "expired"
+        if record.valid_until <= (now if now is not None else timezone.now())
+        else "active"
+    )
 
 
 def records(*, published_only: bool = False) -> QuerySet[Evidence]:
@@ -21,6 +29,108 @@ def records(*, published_only: bool = False) -> QuerySet[Evidence]:
         is_published=Subquery(visibility.values("published")[:1])
     )
     return queryset.filter(is_published=True) if published_only else queryset
+
+
+def issuer_details(record: Evidence) -> dict[str, str | None]:
+    return {
+        "confirmed_level": record.confirmed_level,
+        "employer_task_title": record.employer_task_title or None,
+        "issuer_type": record.issuer_type,
+        "issuer_organization": str(record.issuer_organization)
+        if record.issuer_organization
+        else None,
+        "issuer_organization_name": record.issuer
+        if record.issuer_type == IssuerType.EMPLOYER
+        else None,
+    }
+
+
+class RecruitingEvidence(TypedDict):
+    id: uuid.UUID
+    subject_id: uuid.UUID
+    skill_slug: str
+    confirmed_level: str
+    issuer_type: str
+    issuer_organization: uuid.UUID | None
+    issuer_organization_name: str | None
+    valid_until: datetime
+    template_version_id: uuid.UUID | None
+    employer_task_title: str | None
+    employer_offer_id: uuid.UUID | None
+
+
+def recruiting_evidence(
+    subjects: QuerySet[Model, uuid.UUID], skills: list[str], *, now: datetime
+) -> Iterator[RecruitingEvidence]:
+    queryset = records(published_only=True).filter(
+        subject_id__in=subjects,
+        skill_slug__in=skills,
+        revocation__isnull=True,
+        valid_until__gt=now,
+        issued_at__lte=now,
+    )
+    for evidence in queryset.order_by("subject_id", "id").iterator(chunk_size=500):
+        if status(evidence, now=now) == "active":
+            yield {
+                "id": evidence.id,
+                "subject_id": evidence.subject_id,
+                "skill_slug": evidence.skill_slug,
+                "confirmed_level": evidence.confirmed_level,
+                "issuer_type": evidence.issuer_type,
+                "issuer_organization": evidence.issuer_organization,
+                "issuer_organization_name": (
+                    evidence.issuer if evidence.issuer_type == IssuerType.EMPLOYER else None
+                ),
+                "valid_until": evidence.valid_until,
+                "template_version_id": evidence.template_version_id,
+                "employer_task_title": evidence.employer_task_title or None,
+                "employer_offer_id": evidence.employer_offer_id,
+            }
+
+
+def high_volume_employers(
+    subjects: QuerySet[Model, uuid.UUID],
+    issuers: set[uuid.UUID],
+    *,
+    since: datetime,
+    now: datetime,
+    threshold: int,
+) -> set[uuid.UUID]:
+    if not issuers:
+        return set()
+    counts = (
+        records(published_only=True)
+        .filter(
+            issuer_type=IssuerType.EMPLOYER,
+            issuer_organization__in=issuers,
+            subject_id__in=subjects,
+            issued_at__gte=since,
+            issued_at__lte=now,
+        )
+        .order_by()
+        .values("issuer_organization")
+        .annotate(issued_count=Count("id"))
+        .filter(issued_count__gt=threshold)
+        .values_list("issuer_organization", flat=True)
+    )
+    return {issuer for issuer in counts if issuer is not None}
+
+
+def active_platform_levels(subject_id: uuid.UUID, skills: set[str]) -> dict[str, str]:
+    levels: dict[str, str] = {}
+    proofs = Evidence.objects.filter(
+        subject_id=subject_id,
+        issuer_type=IssuerType.PLATFORM,
+        skill_slug__in=skills,
+        valid_until__gt=timezone.now(),
+        revocation__isnull=True,
+    ).select_related("revocation")
+    for proof in proofs.iterator():
+        if status(proof) == "active" and level_rank(proof.confirmed_level) > level_rank(
+            levels.get(proof.skill_slug)
+        ):
+            levels[proof.skill_slug] = proof.confirmed_level
+    return levels
 
 
 def passport_evidence(subject_id: uuid.UUID, *, owner: bool) -> list[dict[str, object]]:
@@ -37,6 +147,7 @@ def passport_evidence(subject_id: uuid.UUID, *, owner: bool) -> list[dict[str, o
                 "id": record.id,
                 "skill_slug": record.skill_slug,
                 "issuer": record.issuer,
+                **issuer_details(record),
                 "issued_at": record.issued_at,
                 "valid_until": record.valid_until,
                 "status": state,
@@ -54,6 +165,8 @@ def application_evidence_snapshot(subject_id: uuid.UUID) -> list[dict[str, str]]
             "id": str(record.id),
             "skill_slug": record.skill_slug,
             "issuer": record.issuer,
+            "confirmed_level": record.confirmed_level,
+            "issuer_type": record.issuer_type,
             "issued_at": record.issued_at.isoformat(),
             "valid_until": record.valid_until.isoformat(),
         }
@@ -78,6 +191,11 @@ def export_data(user_id: uuid.UUID) -> dict[str, object]:
                 "issued_at",
                 "valid_until",
                 "source",
+                "confirmed_level",
+                "issuer_type",
+                "issuer_organization",
+                "employer_offer_id",
+                "employer_task_title",
                 "revocation__created_at",
             )
         ),

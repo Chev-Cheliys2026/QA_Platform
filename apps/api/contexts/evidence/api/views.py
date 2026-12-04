@@ -7,12 +7,13 @@ from rest_framework.views import APIView
 
 from contexts.evidence.api.serializers import (
     EvidenceVisibilitySerializer,
+    OrganizationRevocationSerializer,
     RevocationSerializer,
     VerifySerializer,
 )
 from contexts.evidence.models import Evidence
-from contexts.evidence.selectors import records, status
-from contexts.evidence.services import revoke, set_visibility
+from contexts.evidence.selectors import issuer_details, records, status
+from contexts.evidence.services import revoke, revoke_organization_evidence, set_visibility
 from contexts.identity.api.views import AuthenticatedView
 from contexts.identity.authentication import authenticated_user
 from contexts.skills.selectors import list_localized_skills
@@ -41,6 +42,7 @@ class VerifyView(APIView):
                     {
                         "skill": name,
                         "issuer": evidence.issuer,
+                        **issuer_details(evidence),
                         "issued_at": evidence.issued_at,
                         "valid_until": evidence.valid_until,
                         "status": status(evidence),
@@ -93,3 +95,21 @@ class RevokeView(AuthenticatedView):
         except Evidence.DoesNotExist:
             return concealed(request)
         return privacy_headers(Response(status=204))
+
+
+class RevokeOrganizationEvidenceView(AuthenticatedView):
+    @extend_schema(request=RevocationSerializer, responses={200: OrganizationRevocationSerializer})
+    def post(self, request: Request, organization_id: uuid.UUID) -> Response:
+        data = RevocationSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        try:
+            count = revoke_organization_evidence(
+                authenticated_user(request).id, organization_id, data.validated_data["reason"]
+            )
+        except PermissionError:
+            return privacy_headers(
+                problem(request, code="forbidden", status_code=403, detail="Forbidden.")
+            )
+        except Evidence.DoesNotExist:
+            return concealed(request)
+        return privacy_headers(Response({"revoked": count}))

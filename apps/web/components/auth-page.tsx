@@ -2,9 +2,10 @@ import { AuthPanel } from "@/components/auth-panel";
 import { currentLocale } from "@/components/site-shell";
 import { type MessageKey, translate } from "@/lib/i18n";
 
-type Mode = "register" | "login" | "verify" | "reset" | "invitation";
+type Mode = "register" | "resend" | "login" | "verify" | "reset" | "invitation";
 
 const titles: Record<Mode, MessageKey> = {
+  resend: "auth.resend.title",
   register: "auth.register.title",
   login: "auth.login.title",
   verify: "auth.verify.title",
@@ -21,6 +22,11 @@ export async function AuthPage({ mode }: Readonly<{ mode: Mode }>) {
       <p className="lede">{translate(locale, "auth.body")}</p>
       <AuthPanel
         labels={{
+          login: translate(locale, "nav.login"),
+          reset: translate(locale, "auth.reset.title"),
+          resend: translate(locale, "auth.resend.title"),
+          invalidToken: translate(locale, "auth.invalidToken"),
+          passwordChanged: translate(locale, "auth.passwordChanged"),
           email: translate(locale, "auth.email"),
           password: translate(locale, "auth.password"),
           newPassword: translate(locale, "auth.newPassword"),
@@ -29,6 +35,7 @@ export async function AuthPage({ mode }: Readonly<{ mode: Mode }>) {
           success: translate(locale, `auth.${mode}.success` as MessageKey),
           error: translate(locale, "auth.error"),
           consent: translate(locale, "auth.consent"),
+          secondFactor: translate(locale, "journey.secondFactor"),
           missingToken: translate(locale, "auth.missingToken"),
         }}
         locale={locale}

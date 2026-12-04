@@ -25,6 +25,7 @@ from contexts.labs.models import (
     LabTemplate,
     LabTraceEvent,
 )
+from contexts.labs.selectors import overdue_cleanup_requests
 from contexts.notifications.services import enqueue_event
 
 
@@ -33,6 +34,10 @@ class InvalidLabTokenError(Exception):
 
 
 class InvalidTransitionError(Exception):
+    pass
+
+
+class LabLockedError(Exception):
     pass
 
 
@@ -111,6 +116,9 @@ def _params_for(defect: LabDefect, rng: random.Random) -> dict[str, object]:
         "LD-13",
         "LD-14",
         "LD-15",
+        "PRACTICE-1",
+        "PRACTICE-2",
+        "PRACTICE-3",
     }:
         return {}
     raise ValueError("Unsupported defect")
@@ -128,6 +136,15 @@ def create_session(
         if existing.request_hash != request_hash or existing.user_id != user_id:
             raise IdempotencyMismatchError
         return existing, _signed_launch_token(existing.id)
+    template = LabTemplate.objects.get(id=template_id, is_training=True)
+    version = template.versions.filter(is_published=True).first()
+    if version is None:
+        raise LabTemplate.DoesNotExist
+    from contexts.labs.unlocks import effective_rule, entitlement_for
+
+    rule = effective_rule(version.unlock_rule, version.difficulty, version.skill_slug)
+    if not entitlement_for(user_id, [rule]).allows(rule):
+        raise LabLockedError
     active_states = [
         LabSession.State.PROVISIONING,
         LabSession.State.RUNNING,
@@ -138,10 +155,6 @@ def create_session(
         >= settings.LAB_ACTIVE_SESSION_LIMIT
     ):
         raise QuotaExceededError
-    template = LabTemplate.objects.get(id=template_id, is_training=True)
-    version = template.versions.filter(is_published=True).first()
-    if version is None:
-        raise LabTemplate.DoesNotExist
     seed = _seed_for(user_id, version.id, idempotency_key)
     launch_token = _signed_launch_token(uuid.uuid7())
     session_id = uuid.UUID(launch_token.split(".", 1)[0])
@@ -263,7 +276,11 @@ def finish_session(*, user_id: uuid.UUID, session_id: uuid.UUID) -> LabSession:
     session = LabSession.objects.select_for_update().get(id=session_id)
     if session.user_id != user_id:
         raise LabSession.DoesNotExist
-    if session.state not in (LabSession.State.RUNNING, LabSession.State.PAUSED):
+    if session.state not in (
+        LabSession.State.PROVISIONING,
+        LabSession.State.RUNNING,
+        LabSession.State.PAUSED,
+    ):
         raise InvalidTransitionError
     now = timezone.now()
     session.state = LabSession.State.FINISHED
@@ -325,16 +342,7 @@ def process_cleanup(cleanup_id: uuid.UUID, cleaner: RuntimeCleaner | None = None
 @transaction.atomic
 def reconcile_cleanup(now: datetime | None = None) -> int:
     current = now or timezone.now()
-    stale = list(
-        LabCleanupRequest.objects.filter(
-            state__in=[
-                LabCleanupRequest.State.PENDING,
-                LabCleanupRequest.State.RUNNING,
-                LabCleanupRequest.State.FAILED,
-            ],
-            deadline_at__lte=current,
-        ).select_related("session")
-    )
+    stale = list(overdue_cleanup_requests(current).select_related("session"))
     for cleanup in stale:
         LabSecurityAlert.objects.get_or_create(
             session=cleanup.session,

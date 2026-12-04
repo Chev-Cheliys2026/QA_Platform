@@ -127,6 +127,9 @@ def test_tc_lab_001_catalog_is_training_and_versioned(lab_fixture: LabTemplate) 
             "version": "1.0.0-s3",
             "build": "shop-lab@1.0.0-s3",
             "is_training": True,
+            "difficulty": "beginner",
+            "locked": False,
+            "unlock_rule": None,
         }
     ]
 
@@ -379,3 +382,19 @@ def test_tc_lab_seed_009_reproduces_object_access(lab_fixture: LabTemplate) -> N
     """TC-LAB-SEED-009 [LAB-004, LAB-005, LD-09]."""
     params = _seeded_session_with("LD-09", lab_fixture).defects.get(defect__code="LD-09").params
     assert params == {"neighbor_offset": 1}
+
+
+def test_owner_can_recover_and_finish_unopened_session(lab_fixture: LabTemplate) -> None:
+    owner = _client(_user("lab-recovery-owner@example.invalid"))
+    other = _client(_user("lab-recovery-other@example.invalid"))
+    active = "/api/v1/me/lab-sessions/active"
+    started = _start(owner, lab_fixture).json()
+    assert other.get(active).json() == []
+    response = owner.get(active)
+    assert response["Cache-Control"] == "private, no-store"
+    sessions = response.json()
+    assert [item["id"] for item in sessions] == [started["id"]]
+    assert "launch_token" not in sessions[0]
+    assert _post(owner, f"/api/v1/lab-sessions/{started['id']}/finish").status_code == 200
+    assert owner.get(active).json() == []
+    assert _start(owner, lab_fixture).status_code == 201

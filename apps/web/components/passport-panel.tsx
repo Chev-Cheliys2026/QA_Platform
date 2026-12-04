@@ -6,14 +6,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 
 import { assessmentLabel } from "@/components/report-panel";
+import { ConfirmedSkillLevels, EvidenceIssuer, type VerifiedSkill } from "@/components/confirmed-skill-levels";
 import type { Verification } from "@/components/verify-panel";
 import { apiRequest } from "@/lib/api";
-import type { Locale } from "@/lib/i18n";
+import { type Locale, translate } from "@/lib/i18n";
 
 type Skill = { id: string; slug: string; name: string };
 type Claim = Skill & { skill_id: string; level: string; source: string };
 type Evidence = Verification & { id: string; published: boolean; rubric_version: string; integrity_hash: string };
-type Passport = { claimed: Claim[]; course: Skill[]; verified: Skill[]; evidence: Evidence[] };
+type Passport = { claimed: Claim[]; course: Skill[]; verified: VerifiedSkill[]; evidence: Evidence[] };
 type Taxonomy = { version: string; skills: Skill[] };
 
 export function PassportPanel({ locale, labels }: Readonly<{ locale: Locale; labels: Record<string, string> }>) {
@@ -55,12 +56,18 @@ export function PassportPanel({ locale, labels }: Readonly<{ locale: Locale; lab
       <section className="passport-section"><h2>{labels.course} · {data.course.length}</h2><p>{labels.courseEmpty}</p></section>
       <section className="passport-section verified">
         <h2>{labels.verified} · {count}</h2>
+        {tab === "candidate" && (
+          <p><Link href="/jobs/opportunities">{translate(locale, "jobs.opportunities")}</Link></p>
+        )}
+        {tab === "candidate" && data.verified.length > 0 && (
+          <ConfirmedSkillLevels skills={data.verified} locale={locale} />
+        )}
         {evidence.length === 0 && <p>{labels.verifiedEmpty}</p>}
         {evidence.map((entry) => (
           <article className="skill-row" key={entry.id}>
             <div>
               <strong>{entry.skill}</strong>
-              <p>{t(`evidence_${entry.status}`)} · {entry.issuer} · {entry.rubric_version}</p>
+              <p>{t(`evidence_${entry.status}`)} · <EvidenceIssuer entry={entry} locale={locale} /> · {labels[entry.confirmed_level]}</p>
               <p>{t("issued")} <time dateTime={entry.issued_at}>{formatDate(entry.issued_at)}</time> · {t("validUntil")} <time dateTime={entry.valid_until}>{formatDate(entry.valid_until)}</time></p>
               {entry.published && <Link href={`/verify/${entry.id}`}>{t("verify")}</Link>}
               {tab === "candidate" && <details><summary>{t("integrity")}</summary><code className="s4-hash">{entry.integrity_hash}</code></details>}

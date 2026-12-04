@@ -34,10 +34,40 @@ type Submission = {
   result: { band: string; total: number; criteria: Record<string, number>; notes: string; reproduced: boolean } | null;
 };
 
+type SubmissionAvailability = Pick<Submission, "attempt_remaining" | "next_attempt_at">;
+
+const submissionsKey = ["submissions"] as const;
+
+export function useReportSubmissions() {
+  return useQuery({
+    queryKey: submissionsKey,
+    queryFn: () => apiRequest<Submission[]>("/me/submissions"),
+    refetchInterval: 15000,
+  });
+}
+
+export function SubmissionAvailabilityNotice({ locale, availability }: {
+  locale: Locale;
+  availability?: SubmissionAvailability;
+}) {
+  if (!availability) return null;
+  const t = (key: string) => assessmentLabel(locale, key);
+  if (availability.attempt_remaining === 0) {
+    return <p role="status">{t("attemptsExhausted")}</p>;
+  }
+  const next = availability.next_attempt_at;
+  if (!next) return null;
+  const date = new Intl.DateTimeFormat(locale, {
+    day: "numeric", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tashkent", timeZoneName: "short",
+  }).format(new Date(next));
+  return <p role="status">{t("nextAttempt")} <time dateTime={next}>{date}</time>. {t("draftWhileWaiting")}</p>;
+}
+
 type Session = { id: string; report_build: string };
 type Labels = (key: string) => string;
 
-const requirements = [
+const shopRequirements = [
   ["cart", "SHOP-CART-PRICE-001"],
   ["cart", "SHOP-CART-QTY-002"],
   ["catalog", "SHOP-FILTER-PRICE-004"],
@@ -45,16 +75,33 @@ const requirements = [
   ["orders", "SHOP-ORDER-AUTH-009"],
 ] as const;
 
+function requirementsFor(build: string): readonly (readonly [string, string])[] {
+  if (build.startsWith("booking-refunds-lab@")) {
+    return [["booking", "BOOKING-REFUND-001"], ["booking", "BOOKING-REFUND-002"], ["booking", "BOOKING-REFUND-003"]];
+  }
+  if (build.startsWith("booking-lab@1.1.0-")) {
+    return [["booking", "BOOKING-CANCEL-001"], ["booking", "BOOKING-CANCEL-002"], ["booking", "BOOKING-CANCEL-003"]];
+  }
+  if (build.startsWith("orders-lab@1.1.0-")) {
+    return [["orders", "ORDER-STATE-001"], ["orders", "ORDER-STATE-002"], ["orders", "ORDER-STATE-003"]];
+  }
+  if (build.startsWith("booking-lab@")) return [["booking", "BOOKING-CANCEL-001"]];
+  if (build.startsWith("orders-lab@")) return [["orders", "ORDER-STATE-001"]];
+  return shopRequirements;
+}
+
 const longFields = ["preconditions", "steps", "expected", "actual", "evidence_refs", "impact"] as const;
 
 export function assessmentLabel(locale: Locale, key: string): string {
   return translate(locale, `assessment.${key}` as MessageKey);
 }
 
-function ReportForm({ initial, build, t, busy, onSave, onCancel }: {
-  initial?: Report; build: string; t: Labels; busy: boolean;
+function ReportForm({ initial, build, t, locale, availability, busy, onSave, onCancel }: {
+  initial?: Report; build: string; t: Labels; locale: Locale;
+  availability?: SubmissionAvailability; busy: boolean;
   onSave: (report: Report) => void; onCancel: () => void;
 }) {
+  const requirements = requirementsFor(build);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -73,6 +120,7 @@ function ReportForm({ initial, build, t, busy, onSave, onCancel }: {
   return (
     <form className="claim-form s4-form" onSubmit={submit}>
       <p>{t("demo")}</p>
+      <SubmissionAvailabilityNotice locale={locale} availability={availability} />
       <label>{t("title")}<input name="title" defaultValue={initial?.title} maxLength={160} required /></label>
       <label>{t("environment")}<input name="environment" defaultValue={initial?.environment} maxLength={240} required /></label>
       <p>{t("build")} · {build}</p>
@@ -110,16 +158,13 @@ function ReportForm({ initial, build, t, busy, onSave, onCancel }: {
   );
 }
 
-export function ReportPanel({ locale, session }: { locale: Locale; session?: Session }) {
+export function ReportPanel({ locale, session, reports }: {
+  locale: Locale; session?: Session; reports: ReturnType<typeof useReportSubmissions>;
+}) {
   const t = (key: string) => assessmentLabel(locale, key);
   const client = useQueryClient();
   const [editing, setEditing] = useState<Submission | "new" | null>(null);
   const retryKey = useRef<{ body: string; key: string } | null>(null);
-  const reports = useQuery({
-    queryKey: ["submissions"],
-    queryFn: () => apiRequest<Submission[]>("/me/submissions"),
-    refetchInterval: 15000,
-  });
   const save = useMutation({
     mutationFn: (report: Report) => {
       const body = JSON.stringify(report);
@@ -137,20 +182,20 @@ export function ReportPanel({ locale, session }: { locale: Locale; session?: Ses
     onSuccess: () => {
       retryKey.current = null;
       setEditing(null);
-      return client.invalidateQueries({ queryKey: ["submissions"] });
+      return client.invalidateQueries({ queryKey: submissionsKey });
     },
   });
   const action = useMutation({
     mutationFn: ({ id, operation, data }: { id: string; operation: "submit" | "appeal"; data: object }) =>
       apiRequest(`/submissions/${id}/${operation}`, { method: "POST", body: JSON.stringify(data) }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["submissions"] }),
+    onSuccess: () => client.invalidateQueries({ queryKey: submissionsKey }),
+    onError: (error) => {
+      if (error.message === "quota_exceeded") void client.invalidateQueries({ queryKey: submissionsKey });
+    },
   });
   const error = (save.error ?? action.error ?? reports.error)?.message;
   const message = error && ["quota_exceeded", "unauthenticated", "validation_failed", "rate_limited", "conflict"].includes(error)
     ? error : "error";
-  const date = (value: string) => new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tashkent",
-  }).format(new Date(value));
 
   return (
     <section className="passport-section" aria-labelledby="submissions-heading">
@@ -162,7 +207,7 @@ export function ReportPanel({ locale, session }: { locale: Locale; session?: Ses
       {editing && (editing !== "new" || session) && (
         <ReportForm key={editing === "new" ? "new" : editing.id} initial={editing === "new" ? undefined : editing.report}
           build={editing === "new" ? session!.report_build : editing.report.build} t={t}
-          busy={save.isPending} onSave={(report) => save.mutate(report)} onCancel={() => setEditing(null)} />
+          locale={locale} availability={reports.data?.[0]} busy={save.isPending} onSave={(report) => save.mutate(report)} onCancel={() => setEditing(null)} />
       )}
       {reports.data?.length === 0 && <p>{t("empty")}</p>}
       {reports.data?.map((entry) => {
@@ -174,7 +219,7 @@ export function ReportPanel({ locale, session }: { locale: Locale; session?: Ses
             <h3>{entry.report.title}</h3>
             <p role="status">{t(entry.state)} · {t("version")} {entry.version}</p>
             <p>{t("remaining")} {entry.attempt_remaining}</p>
-            {delayed && entry.next_attempt_at && <p>{t("nextAttempt")} <time dateTime={entry.next_attempt_at}>{date(entry.next_attempt_at)}</time></p>}
+            {editable && <SubmissionAvailabilityNotice locale={locale} availability={entry} />}
             {entry.result && (
               <>
                 <p>{t(entry.result.band)} · {entry.result.total}/100 · {t(entry.result.reproduced ? "reproduced" : "notReproduced")}</p>

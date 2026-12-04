@@ -37,12 +37,19 @@ class SmtpEmailSender:
         message["Subject"] = email.subject
         message.set_content(email.text)
         message.add_alternative(email.html, subtype="html")
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as client:
-            if settings.SMTP_USE_TLS:
-                client.starttls(context=ssl.create_default_context())
-            if username:
-                client.login(username, password)
-            client.send_message(message)
+        try:
+            with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as client:
+                if settings.SMTP_USE_TLS:
+                    client.starttls(context=ssl.create_default_context())
+                if username:
+                    client.login(username, password)
+                client.send_message(message)
+        except smtplib.SMTPRecipientsRefused:
+            raise RuntimeError("smtp_recipient_rejected") from None
+        except smtplib.SMTPException, ssl.SSLError:
+            raise RuntimeError("smtp_protocol_failed") from None
+        except OSError:
+            raise RuntimeError("smtp_unavailable") from None
 
 
 def enqueue_auth_email(*, kind: str, token_record_id: uuid.UUID) -> OutboxEvent:
@@ -66,6 +73,7 @@ def enqueue_event(*, kind: str, aggregate_type: str, aggregate_id: uuid.UUID) ->
 
 
 NOTICE_PREFERENCES = {
+    "employer_task.updated": "application_updates",
     "assessment.finalized": "assessment_results",
     "application.status_changed": "application_updates",
     "application.contact_requested": "contact_requests",

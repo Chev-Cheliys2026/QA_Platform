@@ -167,5 +167,60 @@ class ShopCatalogTests(unittest.TestCase):
         self.trace.assert_not_called()
 
 
+class PracticeRulesTests(unittest.TestCase):
+    def test_booking_boundary_and_fault_trace(self) -> None:
+        runtime = {"build": "booking-lab@1.0.0-1", "behaviors": {}}
+        self.assertEqual(server.practice_action(runtime, 23), "blocked")
+        self.assertEqual(server.practice_action(runtime, 24), "cancelled")
+        self.assertEqual(server.practice_action(runtime, 25), "cancelled")
+        runtime["behaviors"][server.BOOKING_RULE] = {}
+        with patch.object(server, "emit_trace") as trace:
+            self.assertEqual(server.practice_action(runtime, 24), "blocked")
+            trace.assert_called_once_with(runtime, server.BOOKING_RULE)
+
+    def test_order_transitions_and_fault_trace(self) -> None:
+        runtime = {"build": "orders-lab@1.0.0-1", "behaviors": {}, "practice_result": "ready"}
+        self.assertEqual(server.practice_action(runtime, "packed"), "packed")
+        self.assertEqual(server.practice_action(runtime, "shipped"), "blocked")
+        runtime["behaviors"][server.ORDER_RULE] = {}
+        with patch.object(server, "emit_trace") as trace:
+            self.assertEqual(server.practice_action(runtime, "shipped"), "shipped")
+            trace.assert_called_once_with(runtime, server.ORDER_RULE)
+        runtime.update(practice_result="packed")
+        self.assertEqual(server.practice_action(runtime, "shipped"), "shipped")
+
+
+
+    def test_refund_boundaries_and_selected_trace(self):
+        normal = {24: "refund_full", 6: "refund_half", 5: "refund_none"}
+        for hours, (key, _, faulty) in server.BOOKING_REFUNDS.items():
+            with self.subTest(hours=hours):
+                runtime = {"build": "booking-refunds-lab@1.0.0-1", "behaviors": {key: {}}}
+                with patch.object(server, "emit_trace") as trace:
+                    for time, expected in normal.items():
+                        result = server.practice_action(runtime, time)
+                        self.assertEqual(result, faulty if time == hours else expected)
+                    trace.assert_called_once_with(runtime, key)
+
+    def test_each_practice_variant_changes_only_its_case(self):
+        cases = [
+            ("booking", "ready", 23, server.BOOKING_TOO_LATE, "blocked", "cancelled"),
+            ("booking", "ready", 24, server.BOOKING_RULE, "cancelled", "blocked"),
+            ("booking", "ready", 25, server.BOOKING_EARLY, "cancelled", "blocked"),
+            ("orders", "ready", "packed", server.ORDER_PACK, "packed", "blocked"),
+            ("orders", "ready", "shipped", server.ORDER_RULE, "blocked", "shipped"),
+            ("orders", "packed", "shipped", server.ORDER_SHIP, "shipped", "blocked"),
+        ]
+        for mode, state, action, key, normal, faulty in cases:
+            with self.subTest(key=key):
+                runtime = {"build": f"{mode}-lab@1.1.0-1", "behaviors": {}, "practice_result": state}
+                with patch.object(server, "emit_trace") as trace:
+                    self.assertEqual(server.practice_action(runtime, action), normal)
+                    trace.assert_not_called()
+                    runtime["behaviors"][key] = {}
+                    self.assertEqual(server.practice_action(runtime, action), faulty)
+                    trace.assert_called_once_with(runtime, key)
+
+
 if __name__ == "__main__":
     unittest.main()
