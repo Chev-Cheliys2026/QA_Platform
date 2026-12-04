@@ -51,7 +51,12 @@ def create_submission(
         session = report_session(session_id, actor)
     except ObjectDoesNotExist as exc:
         raise AssessmentError("not_found", 404) from exc
-    if session.template_version.template.slug not in {"shop-lab", "booking-lab", "orders-lab"}:
+    if session.template_version.template.slug not in {
+        "shop-lab",
+        "booking-lab",
+        "orders-lab",
+        "booking-refunds-lab",
+    }:
         raise AssessmentError()
     now = timezone.now()
     digest = hashlib.sha256(

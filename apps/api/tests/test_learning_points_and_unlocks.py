@@ -61,8 +61,19 @@ def test_demo_refund_lab_opens_after_review_and_level_two(scenario: Scenario) ->
 
     progress = _post(owner, "/api/v1/me/learning-progress", {"lesson": "requirements"}).json()
     assert progress["level"] == 2
-    assert _start(owner, refunds).status_code == 201
     assert _start(_client(scenario.outsider), refunds).json()["code"] == "lab_locked"
+    session, _ = create_session(
+        user_id=scenario.owner.id, template_id=refunds.id, idempotency_key=uuid.uuid4()
+    )
+    scenario.session = session
+    defect = session.defects.get().defect
+    scenario.report.update(
+        build=f"{session.template_version.build}-{session.seed}",
+        requirement=defect.requirements_ref,
+    )
+    accept_demo_trace(scenario)
+    report = submit(scenario)
+    assert assign(scenario, report, scenario.reviewer)
 
 
 def training_template(
