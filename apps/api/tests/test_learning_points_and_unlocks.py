@@ -1,4 +1,5 @@
 import uuid
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -6,8 +7,10 @@ from django.core.management import call_command
 from django.db import connections
 from django.db.migrations.executor import MigrationExecutor
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
+from contexts.assessments import services as assessments
 from contexts.assessments.rubric import WEIGHTS
 from contexts.evidence.models import Evidence
 from contexts.labs.models import LabDefect, LabTemplate, LabTemplateVersion
@@ -36,7 +39,9 @@ def finish_report(scenario: Scenario) -> Evidence:
 
 
 @override_settings(LAB_ACTIVE_SESSION_LIMIT=3)
-def test_demo_refund_lab_opens_after_review_and_level_two(scenario: Scenario) -> None:
+def test_demo_refund_lab_opens_after_review_and_level_two(
+    scenario: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
     call_command("seed_shop_lab", verbosity=0)
     call_command("seed_shop_lab", verbosity=0)
     beginner = LabTemplate.objects.get(slug="booking-lab")
@@ -72,7 +77,15 @@ def test_demo_refund_lab_opens_after_review_and_level_two(scenario: Scenario) ->
         requirement=defect.requirements_ref,
     )
     accept_demo_trace(scenario)
-    report = submit(scenario)
+    created = _post(owner, scenario.session_url, scenario.report, idempotency_key=uuid.uuid4())
+    assert created.status_code == 201
+    report = created.json()["id"]
+    submit_url = f"/api/v1/submissions/{report}/submit"
+    assert _post(owner, submit_url, {"version": 1}).json()["code"] == "quota_exceeded"
+
+    after_cooldown = timezone.now() + timedelta(hours=25)
+    monkeypatch.setattr(assessments, "timezone", SimpleNamespace(now=lambda: after_cooldown))
+    assert _post(owner, submit_url, {"version": 1}).status_code == 200
     assert assign(scenario, report, scenario.reviewer)
 
 
