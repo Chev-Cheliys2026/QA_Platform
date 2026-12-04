@@ -1,15 +1,20 @@
 import uuid
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from django.core.management import call_command
 from django.db import connections
 from django.db.migrations.executor import MigrationExecutor
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
+from contexts.assessments import services as assessments
 from contexts.assessments.rubric import WEIGHTS
 from contexts.evidence.models import Evidence
 from contexts.labs.models import LabDefect, LabTemplate, LabTemplateVersion
+from contexts.labs.services import create_session
 from contexts.platform.models import LearningPoint
 from contexts.platform.points import award_review_points
 from tests.test_assessments_s4 import Scenario, accept_demo_trace, assign, score, submit
@@ -31,6 +36,57 @@ def finish_report(scenario: Scenario) -> Evidence:
         == 204
     )
     return Evidence.objects.get(subject_id=scenario.owner.id)
+
+
+@override_settings(LAB_ACTIVE_SESSION_LIMIT=3)
+def test_demo_refund_lab_opens_after_review_and_level_two(
+    scenario: Scenario, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    call_command("seed_shop_lab", verbosity=0)
+    call_command("seed_shop_lab", verbosity=0)
+    beginner = LabTemplate.objects.get(slug="booking-lab")
+    refunds = LabTemplate.objects.get(slug="booking-refunds-lab")
+    owner = _client(scenario.owner)
+    assert _start(owner, refunds).json()["code"] == "lab_locked"
+
+    session, _ = create_session(
+        user_id=scenario.owner.id, template_id=beginner.id, idempotency_key=uuid.uuid4()
+    )
+    scenario.session = session
+    defect = session.defects.get().defect
+    scenario.report.update(
+        build=f"{session.template_version.build}-{session.seed}",
+        area=defect.grading_policy["area"],
+        requirement=defect.requirements_ref,
+    )
+    proof = finish_report(scenario)
+    assert proof.skill_slug == "requirements-analysis"
+    assert proof.confirmed_level == "beginner"
+    assert _start(owner, refunds).json()["code"] == "lab_locked"
+
+    progress = _post(owner, "/api/v1/me/learning-progress", {"lesson": "requirements"}).json()
+    assert progress["level"] == 2
+    assert _start(_client(scenario.outsider), refunds).json()["code"] == "lab_locked"
+    session, _ = create_session(
+        user_id=scenario.owner.id, template_id=refunds.id, idempotency_key=uuid.uuid4()
+    )
+    scenario.session = session
+    defect = session.defects.get().defect
+    scenario.report.update(
+        build=f"{session.template_version.build}-{session.seed}",
+        requirement=defect.requirements_ref,
+    )
+    accept_demo_trace(scenario)
+    created = _post(owner, scenario.session_url, scenario.report, idempotency_key=uuid.uuid4())
+    assert created.status_code == 201
+    report = created.json()["id"]
+    submit_url = f"/api/v1/submissions/{report}/submit"
+    assert _post(owner, submit_url, {"version": 1}).json()["code"] == "quota_exceeded"
+
+    after_cooldown = timezone.now() + timedelta(hours=25)
+    monkeypatch.setattr(assessments, "timezone", SimpleNamespace(now=lambda: after_cooldown))
+    assert _post(owner, submit_url, {"version": 1}).status_code == 200
+    assert assign(scenario, report, scenario.reviewer)
 
 
 def training_template(

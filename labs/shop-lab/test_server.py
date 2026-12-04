@@ -191,6 +191,17 @@ class PracticeRulesTests(unittest.TestCase):
 
 
 
+    def test_refund_boundaries_and_selected_trace(self):
+        normal = {24: "refund_full", 6: "refund_half", 5: "refund_none"}
+        for hours, (key, _, faulty) in server.BOOKING_REFUNDS.items():
+            with self.subTest(hours=hours):
+                runtime = {"build": "booking-refunds-lab@1.0.0-1", "behaviors": {key: {}}}
+                with patch.object(server, "emit_trace") as trace:
+                    for time, expected in normal.items():
+                        result = server.practice_action(runtime, time)
+                        self.assertEqual(result, faulty if time == hours else expected)
+                    trace.assert_called_once_with(runtime, key)
+
     def test_each_practice_variant_changes_only_its_case(self):
         cases = [
             ("booking", "ready", 23, server.BOOKING_TOO_LATE, "blocked", "cancelled"),

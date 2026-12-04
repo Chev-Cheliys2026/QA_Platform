@@ -46,6 +46,9 @@ const shopRequirements = [
 ] as const;
 
 function requirementsFor(build: string): readonly (readonly [string, string])[] {
+  if (build.startsWith("booking-refunds-lab@")) {
+    return [["booking", "BOOKING-REFUND-001"], ["booking", "BOOKING-REFUND-002"], ["booking", "BOOKING-REFUND-003"]];
+  }
   if (build.startsWith("booking-lab@1.1.0-")) {
     return [["booking", "BOOKING-CANCEL-001"], ["booking", "BOOKING-CANCEL-002"], ["booking", "BOOKING-CANCEL-003"]];
   }

@@ -36,6 +36,7 @@ function sessionRequestKey(): string {
 const labCards: Record<string, { skill: MessageKey; title?: MessageKey; brief?: MessageKey; tone: string }> = {
   "shop-lab": { skill: "journey.shop", tone: "shop" },
   "booking-lab": { skill: "journey.booking", title: "practice.booking.title", brief: "practice.booking.brief", tone: "booking" },
+  "booking-refunds-lab": { skill: "journey.booking", title: "practice.refunds.title", tone: "booking" },
   "orders-lab": { skill: "journey.orders", title: "practice.orders.title", brief: "practice.orders.brief", tone: "orders" },
 };
 const activeKey = ["active-lab-sessions"];
@@ -149,6 +150,17 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
               {card && <details>
                 <summary>{translate(locale, "journey.task")}</summary>
                 {lab.slug === "shop-lab" && <ShopLabBrief locale={locale} />}
+                {lab.slug === "booking-refunds-lab" && <>
+                  <p>{translate(locale, "practice.refunds.context")}</p>
+                  <ul>
+                    <li>{translate(locale, "practice.refunds.full")}</li>
+                    <li>{translate(locale, "practice.refunds.half")}</li>
+                    <li>{translate(locale, "practice.refunds.none")}</li>
+                  </ul>
+                  <p>{translate(locale, "practice.refunds.deliverable")}</p>
+                  <p><Link href="/learn/wiki/requirements">{translate(locale, "practice.refunds.wiki")}</Link></p>
+                  <p><Link href="/lab#lab-booking-lab">{translate(locale, "practice.booking.title")}</Link></p>
+                </>}
                 {card.brief && <p>{translate(locale, card.brief)}</p>}
               </details>}
               {lab.locked && lab.unlock_rule && (
