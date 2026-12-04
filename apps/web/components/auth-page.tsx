@@ -1,5 +1,8 @@
+import { cookies } from "next/headers";
+
 import { AuthPanel } from "@/components/auth-panel";
 import { currentLocale } from "@/components/site-shell";
+import { bookingDemoCompleted, bookingDemoCookie } from "@/lib/booking-demo";
 import { type MessageKey, translate } from "@/lib/i18n";
 
 type Mode = "register" | "resend" | "login" | "verify" | "reset" | "invitation";
@@ -15,11 +18,12 @@ const titles: Record<Mode, MessageKey> = {
 
 export async function AuthPage({ mode }: Readonly<{ mode: Mode }>) {
   const locale = await currentLocale();
+  const fromDemo = mode === "register" && (await cookies()).get(bookingDemoCookie)?.value === bookingDemoCompleted;
   return (
     <main className="page auth-page">
       <p className="eyebrow">{translate(locale, "auth.eyebrow")}</p>
       <h1 className="auth-title">{translate(locale, titles[mode])}</h1>
-      <p className="lede">{translate(locale, "auth.body")}</p>
+      <p className="lede">{translate(locale, fromDemo ? "home.booking.registerBody" : "auth.body")}</p>
       <AuthPanel
         labels={{
           login: translate(locale, "nav.login"),

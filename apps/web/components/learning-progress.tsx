@@ -99,7 +99,7 @@ const firstPracticeLinks = {
   passport: "/passport",
 } as const;
 
-export function FirstPracticePanel({ locale }: { locale: Locale }) {
+export function FirstPracticePanel({ locale, fromBookingDemo }: { locale: Locale; fromBookingDemo: boolean }) {
   const progress = useProgress();
   const reports = useReportSubmissions();
   if (progress.isError || reports.isError) {
@@ -117,7 +117,7 @@ export function FirstPracticePanel({ locale }: { locale: Locale }) {
   return (
     <section aria-labelledby="first-practice-title">
       <h2 id="first-practice-title">{translate(locale, "firstPractice.title")}</h2>
-      <p>{translate(locale, `firstPractice.${step}.body`)}</p>
+      <p>{translate(locale, fromBookingDemo && step === "lesson" ? "home.booking.resume" : `firstPractice.${step}.body`)}</p>
       <Link className="journey-primary" href={firstPracticeLinks[step]}>{translate(locale, `firstPractice.${step}.action`)}</Link>
       {step === "passport" && <p><Link href="/lab#submissions-heading">{translate(locale, "firstPractice.feedback.action")}</Link></p>}
     </section>
