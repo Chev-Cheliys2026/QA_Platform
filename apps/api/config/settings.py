@@ -162,6 +162,9 @@ CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/1")
 CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/2")
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 30
+OPS_OUTBOX_DELAY_SECONDS = int(os.getenv("OPS_OUTBOX_DELAY_SECONDS", "60"))
+if OPS_OUTBOX_DELAY_SECONDS < 1:
+    raise ImproperlyConfigured("OPS_OUTBOX_DELAY_SECONDS must be positive.")
 CELERY_IMPORTS = (
     "contexts.platform.tasks",
     "contexts.notifications.tasks",
@@ -172,6 +175,7 @@ CELERY_BEAT_SCHEDULE = {
         "task": "notifications.dispatch_pending_outbox",
         "schedule": 5.0,
     },
+    "observe-background-work": {"task": "platform.observe_background_work", "schedule": 30.0},
     "expire-lab-sessions": {"task": "labs.expire_sessions", "schedule": 10.0},
     "reconcile-lab-cleanup": {"task": "labs.reconcile_cleanup", "schedule": 10.0},
 }
@@ -227,6 +231,9 @@ LOGGING = {
     "formatters": {"json": {"()": "observability.logging.JsonFormatter"}},
     "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "json"}},
     "root": {"handlers": ["console"], "level": "INFO"},
+    "loggers": {
+        "qa_uz.operations": {"handlers": ["console"], "level": "INFO", "propagate": False},
+    },
 }
 
 ORG_DOCUMENT_CLAMD_HOST = os.getenv("ORG_DOCUMENT_CLAMD_HOST", "")

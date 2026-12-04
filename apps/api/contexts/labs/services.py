@@ -25,6 +25,7 @@ from contexts.labs.models import (
     LabTemplate,
     LabTraceEvent,
 )
+from contexts.labs.selectors import overdue_cleanup_requests
 from contexts.notifications.services import enqueue_event
 
 
@@ -341,16 +342,7 @@ def process_cleanup(cleanup_id: uuid.UUID, cleaner: RuntimeCleaner | None = None
 @transaction.atomic
 def reconcile_cleanup(now: datetime | None = None) -> int:
     current = now or timezone.now()
-    stale = list(
-        LabCleanupRequest.objects.filter(
-            state__in=[
-                LabCleanupRequest.State.PENDING,
-                LabCleanupRequest.State.RUNNING,
-                LabCleanupRequest.State.FAILED,
-            ],
-            deadline_at__lte=current,
-        ).select_related("session")
-    )
+    stale = list(overdue_cleanup_requests(current).select_related("session"))
     for cleanup in stale:
         LabSecurityAlert.objects.get_or_create(
             session=cleanup.session,

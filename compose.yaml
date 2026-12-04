@@ -5,6 +5,7 @@ x-api-environment: &api-environment
   REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
   CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/1}
   CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/2}
+  OPS_OUTBOX_DELAY_SECONDS: ${OPS_OUTBOX_DELAY_SECONDS:-60}
   DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-only-django-key-change-me}
   DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,api,app.localhost}
   DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
