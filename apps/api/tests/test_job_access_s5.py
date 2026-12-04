@@ -141,22 +141,28 @@ def test_qa_lead_evidence_context_tracks_publication_without_changing_snapshot(
     qa_client = _client(scenario.reviewer)
     private = qa_client.get(inbox).json()[0]
     entry = private["evidence_snapshot"][0]
-    assert entry["training_lab"] == "shop-lab"
+    context = private["evidence_context"][str(proof.id)]
+    assert context["training_lab"] == "shop-lab"
     assert entry["confirmed_level"] == "beginner"
-    assert not entry["verification_published"]
+    assert not context["verification_published"]
     assert private["relevance"]["required_levels"] == {"bug-reporting": "intermediate"}
     assert private["relevance"]["missing"] == ["bug-reporting"]
     assert private["contact_email"] is None
     assert APIClient().get(inbox).status_code == 401
     assert APIClient().get(public_url).status_code == 404
     assert _client(scenario.outsider).get(inbox).json() == []
-    assert _client(scenario.second).get(inbox).json()[0]["evidence_snapshot"] == []
+    observer = _client(scenario.second).get(inbox).json()[0]
+    assert observer["evidence_snapshot"] == []
+    assert observer["evidence_context"] == {}
     assert _put(candidate, visibility, {"published": True}).status_code == 204
-    shared = qa_client.get(inbox).json()[0]["evidence_snapshot"][0]
-    assert shared == {**entry, "verification_published": True}
+    shared = qa_client.get(inbox).json()[0]
+    assert shared["evidence_snapshot"] == [entry]
+    assert shared["evidence_context"][str(proof.id)] == {**context, "verification_published": True}
     public = APIClient().get(public_url).json()
     assert public["training_lab"] == "shop-lab"
     assert "report" not in public and "contact_email" not in public
     assert _put(candidate, visibility, {"published": False}).status_code == 204
-    assert qa_client.get(inbox).json()[0]["evidence_snapshot"][0] == entry
+    concealed = qa_client.get(inbox).json()[0]
+    assert concealed["evidence_snapshot"] == [entry]
+    assert concealed["evidence_context"][str(proof.id)] == context
     assert APIClient().get(public_url).status_code == 404

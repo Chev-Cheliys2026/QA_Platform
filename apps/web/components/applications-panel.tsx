@@ -21,8 +21,8 @@ type Application = {
   evidence_snapshot: {
     id: string; skill_slug: string; issuer: string; issuer_type?: "platform" | "employer";
     confirmed_level?: string; issued_at: string; valid_until: string;
-    training_lab?: string | null; verification_published?: boolean;
   }[];
+  evidence_context?: Record<string, { training_lab?: string | null; verification_published?: boolean }>;
   relevance: { confirmed: string[]; missing: string[]; required_levels?: Record<string, string> } | null;
   contact_status: string | null;
   contact_email: string | null;
@@ -131,8 +131,9 @@ function ApplicationCard({ item, candidate, locale, queryKey, skillName }: {
         <div className="application-evidence">
           <h3>{t("evidence")}</h3>
           <ul className="application-evidence-list">
-            {item.evidence_snapshot.map((entry) => (
-              <li key={entry.id}>
+            {item.evidence_snapshot.map((entry) => {
+              const context = item.evidence_context?.[entry.id];
+              return <li key={entry.id}>
                 <h4>{skillName(entry.skill_slug)}</h4>
                 {entry.confirmed_level && isSkillLevel(entry.confirmed_level) && (
                   <p>{translate(locale, `passport.${entry.confirmed_level}`)}</p>
@@ -140,15 +141,15 @@ function ApplicationCard({ item, candidate, locale, queryKey, skillName }: {
                 <p>{entry.issuer_type ? translate(locale, `assessment.issuer_${entry.issuer_type}`) : entry.issuer}
                   {entry.issuer_type === "employer" && <> · {entry.issuer}</>}
                 </p>
-                {entry.training_lab && <p>{t("trainingLab")} · {trainingLabTitle(locale, entry.training_lab)}</p>}
+                {context?.training_lab && <p>{t("trainingLab")} · {trainingLabTitle(locale, context.training_lab)}</p>}
                 <p>{t("snapshotValidUntil")} <time dateTime={entry.valid_until}>{shortDate.format(new Date(entry.valid_until))}</time></p>
-                {entry.verification_published && (
+                {context?.verification_published && (
                   <Link href={`/verify/${encodeURIComponent(entry.id)}`}>
                     {t("verifyEvidence")} <span className="sr-only">{skillName(entry.skill_slug)}</span>
                   </Link>
                 )}
-              </li>
-            ))}
+              </li>;
+            })}
           </ul>
         </div>
       )}

@@ -59,6 +59,7 @@ class ApplicationSerializer(serializers.Serializer[Any]):
     cover_letter = serializers.CharField(allow_blank=True)
     profile_snapshot = serializers.DictField()
     evidence_snapshot = serializers.ListField(child=serializers.DictField())
+    evidence_context = serializers.DictField(child=serializers.DictField())
     relevance = serializers.DictField(allow_null=True)
     contact_status = serializers.CharField(allow_null=True)
     contact_email = serializers.EmailField(allow_null=True)
@@ -111,9 +112,14 @@ def application_response(
         "history": sorted(application.events.all(), key=lambda event: event.version),
         "cover_letter": "" if hidden else application.cover_letter,
         "profile_snapshot": {} if hidden else application.profile_snapshot,
-        "evidence_snapshot": []
+        "evidence_snapshot": [] if hidden else application.evidence_snapshot,
+        "evidence_context": {}
         if hidden
-        else [{**entry, **current.get(entry["id"], {})} for entry in application.evidence_snapshot],
+        else {
+            entry["id"]: current[entry["id"]]
+            for entry in application.evidence_snapshot
+            if entry["id"] in current
+        },
         "relevance": None
         if hidden or job_content is None
         else {

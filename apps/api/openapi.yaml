@@ -2762,6 +2762,11 @@ components:
           items:
             type: object
             additionalProperties: {}
+        evidence_context:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: {}
         relevance:
           type:
           - object
@@ -2785,6 +2790,7 @@ components:
       - contact_status
       - cover_letter
       - created_at
+      - evidence_context
       - evidence_snapshot
       - history
       - id
