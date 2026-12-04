@@ -117,7 +117,7 @@ def check_guest_entry(browser: Browser) -> None:
     expect(demo.locator('[data-result="paid"]')).to_be_visible()
     registration.click()
     page.wait_for_url("**/register")
-    for path in ("/dashboard", "/learn", "/learn/wiki/requirements", "/lab", "/jobs", "/passport", "/account/profile", "/review"):
+    for path in ("/dashboard", "/learn", "/learn/wiki/requirements", "/lab", "/lab/booking", "/jobs", "/passport", "/account/profile", "/review"):
         assert goto_ready(page, path) == 200
         assert page.url == f"{BASE_URL}/login"
     context.close()
@@ -205,6 +205,19 @@ def run() -> None:
             assert main.locator('[role="status"] code').inner_text() == f"HTTP {code}"
             assert main.locator('[aria-current="step"]').inner_text() == "Brauzerga javob"
             main.get_by_role("button", name="Qaytadan boshlash").click()
+
+        mark("booking practice workspace")
+        goto_ready(page, "/dashboard")
+        next_step = page.locator('section[aria-labelledby="first-practice-title"] a.journey-primary')
+        expect(next_step).to_have_attribute("href", "/learn/wiki/requirements")
+        next_step.click()
+        page.locator('main a[href="/lab/booking"]').click()
+        page.wait_for_url("**/lab/booking")
+        expect(page.locator('section[aria-labelledby="booking-brief"]')).to_be_visible()
+        expect(page.locator('section[aria-labelledby="booking-stand"]').get_by_test_id("lab-start")).to_be_enabled()
+        expect(page.locator("#submissions-heading")).to_be_visible()
+        page.locator('main a[href="/learn/wiki/requirements"]').click()
+        page.wait_for_url("**/learn/wiki/requirements")
 
         mark("notification preferences")
         goto_ready(page, "/account/notifications")

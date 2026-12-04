@@ -10,7 +10,7 @@ import { LabUnlockRequirements } from "@/components/lab-unlock-requirements";
 import { useReportSubmissions } from "@/components/report-panel";
 import { type LabCatalogEntry, labCatalogKey } from "@/lib/lab-unlocks";
 import { dictionaries, type Locale, type MessageKey, translate } from "@/lib/i18n";
-import { firstPracticeStep, learningTopics } from "@/lib/learning";
+import { bookingPracticePath, firstPracticeStep, learningTopics } from "@/lib/learning";
 
 const path = "/me/learning-progress";
 const queryKey = ["personal-learning-progress"];
@@ -92,10 +92,10 @@ function useProgress() {
 
 const firstPracticeLinks = {
   lesson: "/learn/wiki/requirements",
-  practice: "/lab#lab-booking-lab",
-  draft: "/lab#submissions-heading",
-  review: "/lab#submissions-heading",
-  feedback: "/lab#submissions-heading",
+  practice: bookingPracticePath,
+  draft: `${bookingPracticePath}#submissions-heading`,
+  review: `${bookingPracticePath}#submissions-heading`,
+  feedback: `${bookingPracticePath}#submissions-heading`,
   passport: "/passport",
 } as const;
 
@@ -119,7 +119,7 @@ export function FirstPracticePanel({ locale, fromBookingDemo }: { locale: Locale
       <h2 id="first-practice-title">{translate(locale, "firstPractice.title")}</h2>
       <p>{translate(locale, fromBookingDemo && step === "lesson" ? "home.booking.resume" : `firstPractice.${step}.body`)}</p>
       <Link className="journey-primary" href={firstPracticeLinks[step]}>{translate(locale, `firstPractice.${step}.action`)}</Link>
-      {step === "passport" && <p><Link href="/lab#submissions-heading">{translate(locale, "firstPractice.feedback.action")}</Link></p>}
+      {step === "passport" && <p><Link href={`${bookingPracticePath}#submissions-heading`}>{translate(locale, "firstPractice.feedback.action")}</Link></p>}
     </section>
   );
 }

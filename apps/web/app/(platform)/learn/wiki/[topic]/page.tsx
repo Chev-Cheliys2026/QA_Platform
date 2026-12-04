@@ -5,7 +5,7 @@ import { WikiExercise } from "@/components/wiki-exercise";
 import { CompleteLesson } from "@/components/learning-progress";
 import { currentLocale } from "@/components/site-shell";
 import { translate } from "@/lib/i18n";
-import { learningTopics } from "@/lib/learning";
+import { bookingPracticePath, learningTopics } from "@/lib/learning";
 
 export default async function ReferenceArticle({ params }: { params: Promise<{ topic: string }> }) {
   const { topic } = await params;
@@ -21,13 +21,14 @@ export default async function ReferenceArticle({ params }: { params: Promise<{ t
       <p className="lede">{t(`learn.${current}.body`)}</p>
       <WikiExercise key={current} locale={locale} topic={current} />
       <CompleteLesson locale={locale} lesson={current} />
-      {current === "requirements" && <>
-        <p>{t("firstPractice.wikiTransfer")}</p>
-        <ul>
-          <li><Link href="/lab#lab-booking-lab">{t("practice.booking.title")}</Link></li>
-          <li><Link href="/lab#lab-booking-refunds-lab">{t("practice.refunds.title")}</Link></li>
-        </ul>
-      </>}
+      {current === "requirements" && (
+        <section className="verification-path" aria-labelledby="wiki-practice">
+          <h2 id="wiki-practice">{t("practice.booking.title")}</h2>
+          <p>{t("firstPractice.wikiTransfer")}</p>
+          <Link className="journey-primary" href={bookingPracticePath}>{t("firstPractice.practice.action")}</Link>
+          <p><Link href="/lab#lab-booking-refunds-lab">{t("practice.refunds.title")}</Link></p>
+        </section>
+      )}
       <p>{next ? (
         <Link href={`/learn/wiki/${next}`}>{t(`learn.${next}.title`)}</Link>
       ) : (

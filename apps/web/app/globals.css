@@ -506,3 +506,60 @@ a {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.booking-workspace {
+  max-width: 90rem;
+  margin-inline: auto;
+  padding-top: clamp(2rem, 5vw, 4.5rem);
+}
+.booking-workspace header > a,
+.booking-workspace-panel > a {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+.booking-workspace .title { max-width: 22ch; font-size: clamp(2rem, 5vw, 4rem); }
+.booking-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 1rem;
+  align-items: start;
+  margin-top: 2rem;
+}
+.booking-workspace-steps { display: grid; gap: 1rem; min-width: 0; }
+.booking-workspace-panel,
+.booking-workspace-steps > .passport-section {
+  min-width: 0;
+  margin: 0;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid var(--line);
+  border-radius: .8rem;
+  background: color-mix(in srgb, var(--bg-1) 55%, var(--bg-0));
+  overflow-wrap: anywhere;
+}
+.booking-workspace-panel h2, .booking-workspace-steps > .passport-section > h2 {
+  margin: 0 0 .75rem;
+  font-size: 1.25rem;
+  font-weight: 750;
+}
+.booking-workspace-panel h3 { margin-top: 1rem; font-weight: 700; }
+.booking-workspace-panel p { margin-bottom: .65rem; color: var(--fg-muted); }
+.booking-workspace-steps button {
+  padding: .6rem .9rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--fg-muted);
+  border-radius: .45rem;
+  cursor: pointer;
+}
+.booking-workspace-steps button:disabled { cursor: default; opacity: .65; }
+.booking-workspace-steps button.journey-primary { border-color: var(--proof); }
+.booking-workspace-steps button.journey-primary:hover:not(:disabled) { background: var(--fg); }
+.booking-workspace-panel .lab-session { padding: .75rem 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.booking-workspace-panel .lab-session h3, .booking-workspace-panel .lab-session p { margin: 0; }
+.lab-catalog-card > .journey-primary { justify-self: start; }
+
+@media (max-width: 830px) {
+  .booking-workspace-grid { grid-template-columns: minmax(0, 1fr); }
+}

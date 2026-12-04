@@ -10,6 +10,7 @@ import { ReportPanel, SubmissionAvailabilityNotice, useReportSubmissions } from 
 import { type Locale, type MessageKey, translate } from "@/lib/i18n";
 import { type LabCatalogEntry, labCatalogKey } from "@/lib/lab-unlocks";
 import { LabUnlockRequirements } from "@/components/lab-unlock-requirements";
+import { bookingLabSlug, bookingPracticePath, isBookingBuild } from "@/lib/learning";
 
 type Session = {
   id: string;
@@ -41,7 +42,9 @@ const labCards: Record<string, { skill: MessageKey; title?: MessageKey; brief?: 
 };
 const activeKey = ["active-lab-sessions"];
 
-export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, string>; locale: Locale }>) {
+export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale; bookingWorkspace?: boolean }) {
+  const t = (key: MessageKey) => translate(locale, key);
+  const label = (key: string) => t(`lab.${key}` as MessageKey);
   const [selected, setSelected] = useState<Session>();
   const sessionArea = useRef<HTMLElement>(null);
   const query = useQueryClient();
@@ -59,16 +62,24 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
   });
   const reports = useReportSubmissions();
   const catalog = labs.data;
-  const current = active.data?.find((item) => item.id === selected?.id) ?? active.data?.[0];
+  const current = active.data?.find((item) => item.id === selected?.id)
+    ?? (bookingWorkspace ? active.data?.find(({ build }) => isBookingBuild(build)) : undefined)
+    ?? active.data?.[0];
   const session = current && selected?.id === current.id ? { ...selected, ...current } : current;
   const selectedId = selected?.id;
+  const bookingLab = catalog?.find(({ slug }) => slug === bookingLabSlug);
+  const otherSession = bookingWorkspace && session && !isBookingBuild(session.build);
+  const reportSession = session ?? selected;
+  const reportBuild = bookingWorkspace ? isBookingBuild : undefined;
 
   useEffect(() => {
     const target = window.location.hash.slice(1);
-    if (catalog && (target === "submissions-heading" || catalog.some(({ slug }) => target === `lab-${slug}`))) {
-      document.getElementById(target)?.scrollIntoView();
+    if (catalog && active.isSuccess && (target === "submissions-heading" || catalog.some(({ slug }) => target === `lab-${slug}`))) {
+      const section = document.getElementById(target);
+      section?.scrollIntoView();
+      if (target === "submissions-heading") section?.focus({ preventScroll: true });
     }
-  }, [catalog]);
+  }, [catalog, active.isSuccess]);
 
   useEffect(() => {
     if (selectedId) {
@@ -105,42 +116,89 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
       return query.invalidateQueries({ queryKey: activeKey });
     },
   });
-  if (labs.isPending || active.isPending) return <p role="status">{labels.loading}</p>;
-  if (labs.isError || active.isError) return <p role="alert">{labels.error}{" "}
+  if (labs.isPending || active.isPending) return <p role="status">{label("loading")}</p>;
+  if (labs.isError || active.isError) return <p role="alert">{label("error")}{" "}
     <button type="button" onClick={() => { void labs.refetch(); void active.refetch(); }}>
       {translate(locale, "progress.retry")}
     </button>
   </p>;
-  if (!catalog?.length && !session) return <p className="empty-state">{labels.empty}</p>;
+  if (!bookingWorkspace && !catalog?.length && !session) return <p className="empty-state">{label("empty")}</p>;
   const launchable = session?.state === "provisioning" && session.launch_action && session.launch_token;
   const signInRequired = start.error?.message === "unauthenticated";
 
+  const SessionHeading = bookingWorkspace ? "h3" : "h2";
+  const sessionControls = session && !otherSession && (
+    <section className="lab-session lab-session-action" ref={sessionArea} tabIndex={-1}>
+      <SessionHeading>{label("session")}</SessionHeading>
+      <p>{label("state")}: {label(session.state)}</p>
+      <p>{label("expires")}: <time dateTime={session.expires_at}>{new Date(session.expires_at).toLocaleString(locale)}</time></p>
+      <p>{label("resets")}: {session.reset_count}/{session.reset_limit}</p>
+      <p>{translate(locale, launchable ? "journey.launchHelp" : "journey.recovered")}</p>
+      {launchable && (
+        <form action={session.launch_action} method="post" target="_blank" rel="noopener">
+          <input name="launch_token" type="hidden" value={session.launch_token} />
+          <button className={bookingWorkspace ? "journey-primary" : undefined} data-testid="lab-open" type="submit">{label("open")}</button>
+        </form>
+      )}
+      <div className="lab-actions">
+        <button disabled={reset.isPending || !["running", "paused"].includes(session.state)}
+          onClick={() => reset.mutate(session.id)} type="button">{label("reset")}</button>
+        <button disabled={finish.isPending} onClick={() => finish.mutate(session.id)} type="button">{label("finish")}</button>
+      </div>
+    </section>
+  );
+  const reportPanel = <ReportPanel
+    locale={locale}
+    session={reportSession && (!reportBuild || reportBuild(reportSession.report_build)) ? reportSession : undefined}
+    reports={reports}
+    filterBuild={reportBuild}
+  />;
+  const errors = <>
+      {signInRequired && <div className="lab-actions">
+        <p role="alert">{label("signInRequired")}</p>
+        <Link href="/login">{label("signIn")}</Link>
+        <Link href="/register">{label("register")}</Link>
+      </div>}
+      {start.error?.message === "lab_locked" && <p role="alert">{t("lab.unlockRequirements")}</p>}
+      {((start.isError && !signInRequired && start.error.message !== "lab_locked") || reset.isError || finish.isError) && <p role="alert">{label("error")}</p>}
+  </>;
+
+  if (bookingWorkspace) {
+    return (
+      <div className="booking-workspace-grid">
+        <section className="booking-workspace-panel" aria-labelledby="booking-brief">
+          <h2 id="booking-brief">{t("journey.task")}</h2>
+          <p>{t("practice.booking.brief")}</p>
+          <h3>{t("workspace.deliverable")}</h3>
+          <p>{t("workspace.criteria")}</p>
+          <Link href="/learn/wiki/requirements">{t("workspace.wiki")}</Link>
+        </section>
+        <div className="booking-workspace-steps">
+          <section className="booking-workspace-panel" aria-labelledby="booking-stand">
+            <h2 id="booking-stand">{t("workspace.stand")}</h2>
+            {otherSession ? <p role="status">{t("workspace.otherSession")} <Link href="/lab">{t("journey.catalogTitle")}</Link></p> : sessionControls}
+            {!session && bookingLab && (
+              <button className="journey-primary" data-testid="lab-start" disabled={bookingLab.locked || start.isPending}
+                onClick={() => start.mutate(bookingLab.id)} type="button">
+                {bookingLab.locked ? t("lab.locked") : label(start.isPending ? "starting" : "start")}
+              </button>
+            )}
+            {!bookingLab && !session && <p role="status">{label("empty")}</p>}
+            {errors}
+          </section>
+          {reportPanel}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <section className="lab-control">
-      {session && (
-        <section className="lab-session lab-session-action" ref={sessionArea} tabIndex={-1}>
-          <h2>{labels.session}</h2>
-          <p>{labels.state}: {labels[session.state] ?? session.state}</p>
-          <p>{labels.expires}: <time dateTime={session.expires_at}>{new Date(session.expires_at).toLocaleString(locale)}</time></p>
-          <p>{labels.resets}: {session.reset_count}/{session.reset_limit}</p>
-          <p>{translate(locale, launchable ? "journey.launchHelp" : "journey.recovered")}</p>
-          {launchable && (
-            <form action={session.launch_action} method="post" target="_blank" rel="noopener">
-              <input name="launch_token" type="hidden" value={session.launch_token} />
-              <button data-testid="lab-open" type="submit">{labels.open}</button>
-            </form>
-          )}
-          <div className="lab-actions">
-            <button disabled={reset.isPending || !["running", "paused"].includes(session.state)}
-              onClick={() => reset.mutate(session.id)} type="button">{labels.reset}</button>
-            <button disabled={finish.isPending} onClick={() => finish.mutate(session.id)} type="button">{labels.finish}</button>
-          </div>
-        </section>
-      )}
+      {sessionControls}
       <div className="journey-grid lab-catalog-grid">
         {catalog?.map((lab) => {
           const card = labCards[lab.slug];
-          const title = card?.title ? translate(locale, card.title) : lab.slug === "shop-lab" ? labels.shopTitle : lab.slug;
+          const title = card?.title ? translate(locale, card.title) : lab.slug === "shop-lab" ? label("shopTitle") : lab.slug;
           return (
             <article className="lab-catalog-card" data-tone={card?.tone} data-lab={lab.slug} id={`lab-${lab.slug}`} key={lab.id}>
               <header>
@@ -160,7 +218,7 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
                   </ul>
                   <p>{translate(locale, "practice.refunds.deliverable")}</p>
                   <p><Link href="/learn/wiki/requirements">{translate(locale, "practice.refunds.wiki")}</Link></p>
-                  <p><Link href="/lab#lab-booking-lab">{translate(locale, "practice.booking.title")}</Link></p>
+                  <p><Link href={bookingPracticePath}>{translate(locale, "practice.booking.title")}</Link></p>
                 </>}
                 {card.brief && <p>{translate(locale, card.brief)}</p>}
               </details>}
@@ -178,23 +236,20 @@ export function LabPanel({ labels, locale }: Readonly<{ labels: Record<string, s
                 <p>{translate(locale, "practice.refunds.submissionRule")}</p>
                 <SubmissionAvailabilityNotice locale={locale} availability={reports.data?.[0]} />
               </div>}
-              <button data-testid="lab-start" disabled={lab.locked || start.isPending || Boolean(session)}
-                onClick={() => start.mutate(lab.id)} type="button">
-                {lab.locked ? translate(locale, "lab.locked") :
-                  start.isPending && start.variables === lab.id ? labels.starting : labels.start}
-              </button>
+              {lab.slug === bookingLabSlug ? (
+                <Link className="journey-primary" href={bookingPracticePath}>{t("firstPractice.practice.action")}</Link>
+              ) : (
+                <button data-testid="lab-start" disabled={lab.locked || start.isPending || Boolean(session)}
+                  onClick={() => start.mutate(lab.id)} type="button">
+                  {lab.locked ? t("lab.locked") : start.isPending && start.variables === lab.id ? label("starting") : label("start")}
+                </button>
+              )}
             </article>
           );
         })}
       </div>
-      <ReportPanel locale={locale} session={session ?? selected} reports={reports} />
-      {signInRequired && <div className="lab-actions">
-        <p role="alert">{labels.signInRequired}</p>
-        <Link href="/login">{labels.signIn}</Link>
-        <Link href="/register">{labels.register}</Link>
-      </div>}
-      {start.error?.message === "lab_locked" && <p role="alert">{translate(locale, "lab.unlockRequirements")}</p>}
-      {((start.isError && !signInRequired && start.error.message !== "lab_locked") || reset.isError || finish.isError) && <p role="alert">{labels.error}</p>}
+      {reportPanel}
+      {errors}
     </section>
   );
 }
