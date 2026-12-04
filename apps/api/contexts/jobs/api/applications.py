@@ -8,6 +8,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from contexts.evidence.selectors import application_evidence_context
 from contexts.identity.api.views import AuthenticatedView
 from contexts.identity.authentication import authenticated_user
 from contexts.identity.selectors import get_user_email_and_locale
@@ -64,12 +65,17 @@ class ApplicationSerializer(serializers.Serializer[Any]):
     can_request_contact = serializers.BooleanField()
 
 
+def hides_candidate_details(application: Application, role: str) -> bool:
+    return application.status == Application.Status.WITHDRAWN or role == JobAccess.Role.OBSERVER
+
+
 def application_response(
     application: Application,
     *,
     candidate: bool,
     job_content: dict[str, Any] | None = None,
     company_role: str = "",
+    evidence_context: dict[str, dict[str, object]] | None = None,
 ) -> dict[str, Any]:
     status = Application.Status(application.status)
     allowed = []
@@ -80,9 +86,8 @@ def application_response(
             if candidate
             else [NEXT[status], Application.Status.REJECTED]
         )
-    hidden = not candidate and (
-        status == Application.Status.WITHDRAWN or company_role == JobAccess.Role.OBSERVER
-    )
+    hidden = not candidate and hides_candidate_details(application, company_role)
+    current = evidence_context or {}
     try:
         contact = application.contact_request
     except ObjectDoesNotExist:
@@ -106,14 +111,19 @@ def application_response(
         "history": sorted(application.events.all(), key=lambda event: event.version),
         "cover_letter": "" if hidden else application.cover_letter,
         "profile_snapshot": {} if hidden else application.profile_snapshot,
-        "evidence_snapshot": [] if hidden else application.evidence_snapshot,
+        "evidence_snapshot": []
+        if hidden
+        else [{**entry, **current.get(entry["id"], {})} for entry in application.evidence_snapshot],
         "relevance": None
         if hidden or job_content is None
-        else coverage(
-            job_content["required_skills"],
-            application.evidence_snapshot,
-            job_content.get("required_skill_levels"),
-        ),
+        else {
+            **coverage(
+                job_content["required_skills"],
+                application.evidence_snapshot,
+                job_content.get("required_skill_levels"),
+            ),
+            "required_levels": job_content.get("required_skill_levels") or {},
+        },
         "contact_status": None if company_role == JobAccess.Role.OBSERVER else contact_status,
         "contact_email": email,
         "can_request_contact": can_manage and not hidden and contact is None,
@@ -170,12 +180,21 @@ class EmployerApplicationsView(AuthenticatedView):
             revision__in={item.job_revision for item in items},
         ).values_list("job_id", "revision", "content")
         revisions_by_key = {(job_id, rev): entry for job_id, rev, entry in revisions}
+        evidence_context = application_evidence_context(
+            {
+                entry["id"]
+                for item in items
+                if not hides_candidate_details(item, getattr(item, "company_role", ""))
+                for entry in item.evidence_snapshot
+            }
+        )
         data = [
             application_response(
                 item,
                 candidate=False,
                 job_content=revisions_by_key.get((item.job_id, item.job_revision)),
                 company_role=getattr(item, "company_role", ""),
+                evidence_context=evidence_context,
             )
             for item in items
         ]

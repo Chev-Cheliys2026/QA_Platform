@@ -1,5 +1,9 @@
-import { type Locale, translate } from "@/lib/i18n";
+import { dictionaries, type Locale, translate } from "@/lib/i18n";
 import type { SkillLevel } from "@/lib/skill-levels";
+
+export function trainingLabTitle(locale: Locale, slug: string) {
+  return dictionaries[locale][`progress.source.${slug}`] ?? slug;
+}
 
 export type VerifiedSkill = {
   id: string;

@@ -5462,6 +5462,10 @@ components:
           - 'null'
         skill:
           type: string
+        training_lab:
+          type:
+          - string
+          - 'null'
         issuer:
           type: string
         issued_at:
@@ -5482,6 +5486,7 @@ components:
       - issuer_type
       - skill
       - status
+      - training_lab
       - valid_until
     Visibility:
       type: object

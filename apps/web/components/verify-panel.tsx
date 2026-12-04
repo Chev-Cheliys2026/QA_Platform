@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { EvidenceIssuer, type EvidenceIssuerDetails } from "@/components/confirmed-skill-levels";
+import { EvidenceIssuer, trainingLabTitle, type EvidenceIssuerDetails } from "@/components/confirmed-skill-levels";
 import { assessmentLabel } from "@/components/report-panel";
 import { apiRequest } from "@/lib/api";
 import { type Locale, translate } from "@/lib/i18n";
@@ -10,6 +10,7 @@ import type { SkillLevel } from "@/lib/skill-levels";
 
 export type Verification = EvidenceIssuerDetails & {
   skill: string;
+  training_lab?: string | null;
   confirmed_level: SkillLevel;
   issued_at: string;
   valid_until: string;
@@ -45,10 +46,15 @@ export function VerifyPanel({
     <article className="passport-section">
       <h2>{data.skill}</h2>
       <p role="status">{t(`evidence_${data.status}`)}</p>
+      <p>{translate(locale, `verification.${data.status}`)}</p>
       <dl className="s4-details">
         <dt>{t("issuer")}</dt><dd id={data.employer_task_title ? "employer-task" : undefined}><EvidenceIssuer entry={data} locale={locale} /></dd>
         <dt>{translate(locale, "assessment.confirmedLevel")}</dt>
         <dd>{translate(locale, `passport.${data.confirmed_level}`)}</dd>
+        {data.training_lab && <>
+          <dt>{translate(locale, "applications.trainingLab")}</dt>
+          <dd>{trainingLabTitle(locale, data.training_lab)}</dd>
+        </>}
         <dt>{t("issued")}</dt><dd><time dateTime={data.issued_at}>{date(data.issued_at)}</time></dd>
         <dt>{t("validUntil")}</dt><dd><time dateTime={data.valid_until}>{date(data.valid_until)}</time></dd>
       </dl>

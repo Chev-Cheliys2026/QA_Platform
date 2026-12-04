@@ -583,3 +583,23 @@ a {
 .review-outcome dl > div { display: flex; gap: .75rem; }
 .review-links { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin-block: .75rem 0; }
 .review-links a:not(.journey-primary) { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: underline; }
+
+.application-evidence { display: grid; gap: .5rem; margin-block: 1rem; }
+.application-evidence h3, .application-evidence h4 { font-weight: 750; }
+.application-evidence-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: .75rem;
+  list-style: none;
+  padding: 0;
+}
+.application-evidence-list > li {
+  display: grid;
+  align-content: start;
+  gap: .25rem;
+  padding: .9rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+}
+.application-evidence-list p { color: var(--fg-muted); }
+.application-evidence-list a { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: underline; }

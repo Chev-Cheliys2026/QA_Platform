@@ -4,9 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 
+import { trainingLabTitle } from "@/components/confirmed-skill-levels";
 import { apiRequest } from "@/lib/api";
 import { translate, type Locale, type MessageKey } from "@/lib/i18n";
 import { useJobSkills } from "@/lib/job-skills";
+import { isSkillLevel } from "@/lib/skill-levels";
 
 type Application = {
   id: string;
@@ -16,8 +18,12 @@ type Application = {
   allowed_statuses: string[];
   cover_letter: string;
   profile_snapshot: { display_name?: string; city?: string };
-  evidence_snapshot: { id: string; skill_slug: string; issuer: string; issued_at: string; valid_until: string }[];
-  relevance: { confirmed: string[]; missing: string[] } | null;
+  evidence_snapshot: {
+    id: string; skill_slug: string; issuer: string; issuer_type?: "platform" | "employer";
+    confirmed_level?: string; issued_at: string; valid_until: string;
+    training_lab?: string | null; verification_published?: boolean;
+  }[];
+  relevance: { confirmed: string[]; missing: string[]; required_levels?: Record<string, string> } | null;
   contact_status: string | null;
   contact_email: string | null;
   can_request_contact: boolean;
@@ -95,7 +101,9 @@ function ApplicationCard({ item, candidate, locale, queryKey, skillName }: {
     } : { method: "POST" }),
     onSettled: () => client.invalidateQueries({ queryKey }),
   });
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tashkent" });
+  const shortDate = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Asia/Tashkent" });
+  const relevance = item.relevance;
   return (
     <article className="passport-section s4-hash">
       <h2>{item.job_title}</h2>
@@ -104,14 +112,46 @@ function ApplicationCard({ item, candidate, locale, queryKey, skillName }: {
       {item.profile_snapshot.display_name && <p>{item.profile_snapshot.display_name}</p>}
       {item.profile_snapshot.city && <p>{item.profile_snapshot.city}</p>}
       {item.cover_letter && <p>{t("cover")} — {item.cover_letter}</p>}
-      {item.relevance && <>
-        <p>{t("snapshotCoverage")} {item.relevance.confirmed.length}/{item.relevance.confirmed.length + item.relevance.missing.length}</p>
-        {item.relevance.missing.length > 0 && <p>{t("missing")} — {item.relevance.missing.map(skillName).join(", ")}</p>}
-      </>}
-      {item.evidence_snapshot.length > 0 && <>
-        <h3>{t("evidence")}</h3>
-        <ul>{item.evidence_snapshot.map((entry) => <li key={entry.id}>{skillName(entry.skill_slug)} · {entry.issuer} · {entry.id} · {date.format(new Date(entry.issued_at))}–{date.format(new Date(entry.valid_until))}</li>)}</ul>
-      </>}
+      {relevance && relevance.confirmed.length + relevance.missing.length > 0 && (
+        <div className="application-evidence">
+          <h3>{t("snapshotCoverage")}</h3>
+          <ul>
+            {(["confirmed", "missing"] as const).flatMap((state) => relevance[state].map((slug) => {
+              const level = relevance.required_levels?.[slug];
+              return <li key={slug}>
+                <strong>{skillName(slug)}</strong>
+                {level && isSkillLevel(level) && <> · {translate(locale, `passport.${level}`)}</>}
+                {" · "}{t(state === "confirmed" ? "requirementMet" : "requirementMissing")}
+              </li>;
+            }))}
+          </ul>
+        </div>
+      )}
+      {item.evidence_snapshot.length > 0 && (
+        <div className="application-evidence">
+          <h3>{t("evidence")}</h3>
+          <ul className="application-evidence-list">
+            {item.evidence_snapshot.map((entry) => (
+              <li key={entry.id}>
+                <h4>{skillName(entry.skill_slug)}</h4>
+                {entry.confirmed_level && isSkillLevel(entry.confirmed_level) && (
+                  <p>{translate(locale, `passport.${entry.confirmed_level}`)}</p>
+                )}
+                <p>{entry.issuer_type ? translate(locale, `assessment.issuer_${entry.issuer_type}`) : entry.issuer}
+                  {entry.issuer_type === "employer" && <> · {entry.issuer}</>}
+                </p>
+                {entry.training_lab && <p>{t("trainingLab")} · {trainingLabTitle(locale, entry.training_lab)}</p>}
+                <p>{t("snapshotValidUntil")} <time dateTime={entry.valid_until}>{shortDate.format(new Date(entry.valid_until))}</time></p>
+                {entry.verification_published && (
+                  <Link href={`/verify/${encodeURIComponent(entry.id)}`}>
+                    {t("verifyEvidence")} <span className="sr-only">{skillName(entry.skill_slug)}</span>
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="account-actions">
         {item.allowed_statuses.map((target) => <button key={target} type="button"
           disabled={mutation.isPending} onClick={() => mutation.mutate(target)}>
