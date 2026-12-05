@@ -7,9 +7,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiRequest } from "@/lib/api";
 import { LabUnlockRequirements } from "@/components/lab-unlock-requirements";
+import { useReportSubmissions } from "@/components/report-panel";
 import { type LabCatalogEntry, labCatalogKey } from "@/lib/lab-unlocks";
 import { dictionaries, type Locale, type MessageKey, translate } from "@/lib/i18n";
-import { learningTopics } from "@/lib/learning";
+import { firstPracticeStep, learningTopics } from "@/lib/learning";
 
 const path = "/me/learning-progress";
 const queryKey = ["personal-learning-progress"];
@@ -87,6 +88,40 @@ function useProgress() {
     queryFn: () => apiRequest<Progress>(path),
     retry: false,
   });
+}
+
+const firstPracticeLinks = {
+  lesson: "/learn/wiki/requirements",
+  practice: "/lab#lab-booking-lab",
+  draft: "/lab#submissions-heading",
+  review: "/lab#submissions-heading",
+  feedback: "/lab#submissions-heading",
+  passport: "/passport",
+} as const;
+
+export function FirstPracticePanel({ locale }: { locale: Locale }) {
+  const progress = useProgress();
+  const reports = useReportSubmissions();
+  if (progress.isError || reports.isError) {
+    return <div role="alert">
+      <p>{translate(locale, "progress.error")}</p>
+      <button type="button" onClick={() => { void progress.refetch(); void reports.refetch(); }}>
+        {translate(locale, "progress.retry")}
+      </button>
+    </div>;
+  }
+  if (!progress.data || !reports.data) {
+    return <p role="status">{translate(locale, "progress.loading")}</p>;
+  }
+  const step = firstPracticeStep(progress.data.lessons, reports.data);
+  return (
+    <section aria-labelledby="first-practice-title">
+      <h2 id="first-practice-title">{translate(locale, "firstPractice.title")}</h2>
+      <p>{translate(locale, `firstPractice.${step}.body`)}</p>
+      <Link className="journey-primary" href={firstPracticeLinks[step]}>{translate(locale, `firstPractice.${step}.action`)}</Link>
+      {step === "passport" && <p><Link href="/lab#submissions-heading">{translate(locale, "firstPractice.feedback.action")}</Link></p>}
+    </section>
+  );
 }
 
 export function LearningProgressPanel({ locale }: { locale: Locale }) {

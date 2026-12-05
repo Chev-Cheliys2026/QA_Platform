@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { LearningProgressPanel } from "@/components/learning-progress";
+import { FirstPracticePanel, LearningProgressPanel } from "@/components/learning-progress";
 import { currentLocale } from "@/components/site-shell";
 import { translate } from "@/lib/i18n";
 
@@ -18,7 +18,7 @@ export default async function DashboardPage() {
       <header className="journey-hero">
         <h1>{t("journey.welcome")}</h1>
         <p>{t("journey.intro")}</p>
-        <Link className="journey-primary" href="/lab">{t("journey.pickLab")}</Link>
+        <FirstPracticePanel locale={locale} />
       </header>
       <section aria-labelledby="journey-next">
         <h2 id="journey-next">{t("journey.next")}</h2>
