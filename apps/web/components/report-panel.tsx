@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { apiRequest } from "@/lib/api";
 import { type Locale, type MessageKey, translate } from "@/lib/i18n";
@@ -102,6 +102,8 @@ function ReportForm({ initial, build, t, locale, availability, busy, onSave, onC
   onSave: (report: Report) => void; onCancel: () => void;
 }) {
   const requirements = requirementsFor(build);
+  const titleInput = useRef<HTMLInputElement>(null);
+  useEffect(() => { titleInput.current?.focus(); }, []);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -121,7 +123,7 @@ function ReportForm({ initial, build, t, locale, availability, busy, onSave, onC
     <form className="claim-form s4-form" onSubmit={submit}>
       <p>{t("demo")}</p>
       <SubmissionAvailabilityNotice locale={locale} availability={availability} />
-      <label>{t("title")}<input name="title" defaultValue={initial?.title} maxLength={160} required /></label>
+      <label>{t("title")}<input name="title" ref={titleInput} defaultValue={initial?.title} maxLength={160} required /></label>
       <label>{t("environment")}<input name="environment" defaultValue={initial?.environment} maxLength={240} required /></label>
       <p>{t("build")} · {build}</p>
       <label>{t("requirement")}
@@ -158,8 +160,9 @@ function ReportForm({ initial, build, t, locale, availability, busy, onSave, onC
   );
 }
 
-export function ReportPanel({ locale, session, reports }: {
+export function ReportPanel({ locale, session, reports, filterBuild }: {
   locale: Locale; session?: Session; reports: ReturnType<typeof useReportSubmissions>;
+  filterBuild?: (build: string) => boolean;
 }) {
   const t = (key: string) => assessmentLabel(locale, key);
   const client = useQueryClient();
@@ -197,9 +200,14 @@ export function ReportPanel({ locale, session, reports }: {
   const message = error && ["quota_exceeded", "unauthenticated", "validation_failed", "rate_limited", "conflict"].includes(error)
     ? error : "error";
 
+  const shownReports = filterBuild
+    ? reports.data?.filter(({ report }) => filterBuild(report.build))
+    : reports.data;
+
   return (
     <section className="passport-section" aria-labelledby="submissions-heading">
-      <h2 id="submissions-heading">{t("reports")}</h2>
+      <h2 id="submissions-heading" tabIndex={-1}>{t("reports")}</h2>
+      {save.isSuccess && !editing && <p role="status">{translate(locale, "workspace.saved")}</p>}
       {reports.isPending && <p role="status">{t("loading")}</p>}
       {error && <p role="alert">{t(message)}</p>}
       {reports.isError && <button type="button" onClick={() => void reports.refetch()}>{t("retry")}</button>}
@@ -209,8 +217,8 @@ export function ReportPanel({ locale, session, reports }: {
           build={editing === "new" ? session!.report_build : editing.report.build} t={t}
           locale={locale} availability={reports.data?.[0]} busy={save.isPending} onSave={(report) => save.mutate(report)} onCancel={() => setEditing(null)} />
       )}
-      {reports.data?.length === 0 && <p>{t("empty")}</p>}
-      {reports.data?.map((entry) => {
+      {shownReports?.length === 0 && !editing && <p>{t("empty")}</p>}
+      {shownReports?.map((entry) => {
         const editable = entry.state === "draft" || entry.state === "needs_revision";
         const queued = entry.state === "needs_revision" && entry.result !== null;
         const delayed = entry.next_attempt_at !== null;

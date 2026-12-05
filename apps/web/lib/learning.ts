@@ -1,5 +1,12 @@
 export const learningTopics = ["requirements", "test-cases", "bug-reports"] as const;
 
+export const bookingPracticePath = "/lab/booking";
+export const bookingLabSlug = "booking-lab";
+
+export function isBookingBuild(build: string) {
+  return build.startsWith(`${bookingLabSlug}@`);
+}
+
 type JourneyReport = {
   state: string;
   report: { build: string };
@@ -7,7 +14,7 @@ type JourneyReport = {
 };
 
 export function firstPracticeStep(lessons: readonly string[], reports: readonly JourneyReport[]) {
-  const report = reports.find((item) => item.report.build.startsWith("booking-lab@"));
+  const report = reports.find((item) => isBookingBuild(item.report.build));
   switch (report?.state) {
     case "draft":
       return "draft";
