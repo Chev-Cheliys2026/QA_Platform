@@ -1,7 +1,9 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 
 import { FirstPracticePanel, LearningProgressPanel } from "@/components/learning-progress";
 import { currentLocale } from "@/components/site-shell";
+import { bookingDemoCompleted, bookingDemoCookie } from "@/lib/booking-demo";
 import { translate } from "@/lib/i18n";
 
 const actions = [
@@ -11,14 +13,15 @@ const actions = [
 ] as const;
 
 export default async function DashboardPage() {
-  const locale = await currentLocale();
+  const [locale, cookieStore] = await Promise.all([currentLocale(), cookies()]);
+  const fromBookingDemo = cookieStore.get(bookingDemoCookie)?.value === bookingDemoCompleted;
   const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
   return (
     <main className="page journey-dashboard">
       <header className="journey-hero">
         <h1>{t("journey.welcome")}</h1>
         <p>{t("journey.intro")}</p>
-        <FirstPracticePanel locale={locale} />
+        <FirstPracticePanel locale={locale} fromBookingDemo={fromBookingDemo} />
       </header>
       <section aria-labelledby="journey-next">
         <h2 id="journey-next">{t("journey.next")}</h2>

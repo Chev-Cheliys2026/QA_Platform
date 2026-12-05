@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-from playwright.sync_api import Browser, BrowserContext, Page, sync_playwright
+from playwright.sync_api import Browser, BrowserContext, Page, expect, sync_playwright
 
 BASE_URL = os.getenv("E2E_BASE_URL", "http://localhost:3000")
 MAILPIT_API_URL = os.getenv("MAILPIT_API_URL", "http://localhost:8025")
@@ -103,7 +103,19 @@ def check_guest_entry(browser: Browser) -> None:
     assert page.locator("header nav a").evaluate_all("(links) => links.map(link => link.pathname)") == [
         "/register", "/login",
     ]
-    page.locator('main a[href="/register"]').click()
+    demo = page.locator("#booking-demo")
+    registration = demo.locator('a[href="/register"]')
+    expect(registration).to_have_count(0)
+    page.locator('main a[href="#booking-demo"]').click()
+    page.wait_for_url("**/#booking-demo")
+    checks = demo.get_by_role("button")
+    expect(checks).to_have_count(2)
+    checks.nth(0).click()
+    expect(demo.locator('[data-result="free"]')).to_be_visible()
+    expect(registration).to_have_count(0)
+    checks.nth(1).click()
+    expect(demo.locator('[data-result="paid"]')).to_be_visible()
+    registration.click()
     page.wait_for_url("**/register")
     for path in ("/dashboard", "/learn", "/learn/wiki/requirements", "/lab", "/jobs", "/passport", "/account/profile", "/review"):
         assert goto_ready(page, path) == 200
