@@ -563,3 +563,23 @@ a {
 @media (max-width: 830px) {
   .booking-workspace-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.review-outcome {
+  display: grid;
+  gap: .65rem;
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-inline-start: .25rem solid var(--fg-muted);
+  border-radius: .5rem;
+  overflow-wrap: anywhere;
+}
+.review-outcome[data-band="needs_revision"] { border-inline-start-color: var(--warn); }
+.review-outcome[data-band="pass"], .review-outcome[data-band="excellent"] { border-inline-start-color: var(--proof); }
+.review-outcome h4, .review-outcome h5 { margin: 0; font-weight: 750; }
+.review-outcome p { margin: 0; color: var(--fg-muted); }
+.review-notes { white-space: pre-wrap; }
+.review-outcome summary { min-height: 1.75rem; cursor: pointer; }
+.review-outcome dl > div { display: flex; gap: .75rem; }
+.review-links { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin-block: .75rem 0; }
+.review-links a:not(.journey-primary) { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: underline; }

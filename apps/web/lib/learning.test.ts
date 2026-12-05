@@ -21,8 +21,9 @@ describe("first booking practice", () => {
     expect(firstPracticeStep([], [{ state, report: booking, result: null }])).toBe("review");
   });
 
-  it("routes a returned or failed report to feedback and a passed report to the passport", () => {
-    expect(firstPracticeStep([], [{ state: "needs_revision", report: booking, result: null }])).toBe("feedback");
+  it("distinguishes a return for revision, a failed review and a pass", () => {
+    expect(firstPracticeStep([], [{ state: "needs_revision", report: booking, result: { band: "needs_revision" } }])).toBe("revision");
+    expect(firstPracticeStep([], [{ state: "needs_revision", report: booking, result: null }])).toBe("revisionDraft");
     expect(firstPracticeStep([], [{ state: "finalized", report: booking, result: { band: "fail" } }])).toBe("feedback");
     expect(firstPracticeStep([], [{ state: "finalized", report: booking, result: { band: "pass" } }])).toBe("passport");
   });

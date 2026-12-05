@@ -2,6 +2,9 @@ export const learningTopics = ["requirements", "test-cases", "bug-reports"] as c
 
 export const bookingPracticePath = "/lab/booking";
 export const bookingLabSlug = "booking-lab";
+export const refundsLabSlug = "booking-refunds-lab";
+export const refundsLabPath = `/lab#lab-${refundsLabSlug}`;
+export const bookingReportsPath = `${bookingPracticePath}#submissions-heading`;
 
 export function isBookingBuild(build: string) {
   return build.startsWith(`${bookingLabSlug}@`);
@@ -24,7 +27,7 @@ export function firstPracticeStep(lessons: readonly string[], reports: readonly 
     case "appealed":
       return "review";
     case "needs_revision":
-      return "feedback";
+      return report.result ? "revision" : "revisionDraft";
     case "finalized":
       return report.result?.band === "pass" || report.result?.band === "excellent"
         ? "passport" : "feedback";

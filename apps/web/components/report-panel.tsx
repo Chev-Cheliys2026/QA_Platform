@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { apiRequest } from "@/lib/api";
 import { type Locale, type MessageKey, translate } from "@/lib/i18n";
+import { isBookingBuild, refundsLabPath } from "@/lib/learning";
 
 export type Report = {
   title: string;
@@ -160,9 +162,10 @@ function ReportForm({ initial, build, t, locale, availability, busy, onSave, onC
   );
 }
 
-export function ReportPanel({ locale, session, reports, filterBuild }: {
+export function ReportPanel({ locale, session, reports, filterBuild, refundsAvailable = false }: {
   locale: Locale; session?: Session; reports: ReturnType<typeof useReportSubmissions>;
   filterBuild?: (build: string) => boolean;
+  refundsAvailable?: boolean;
 }) {
   const t = (key: string) => assessmentLabel(locale, key);
   const client = useQueryClient();
@@ -212,15 +215,17 @@ export function ReportPanel({ locale, session, reports, filterBuild }: {
       {error && <p role="alert">{t(message)}</p>}
       {reports.isError && <button type="button" onClick={() => void reports.refetch()}>{t("retry")}</button>}
       {session && !editing && <button type="button" onClick={() => { save.reset(); setEditing("new"); }}>{t("new")}</button>}
-      {editing && (editing !== "new" || session) && (
-        <ReportForm key={editing === "new" ? "new" : editing.id} initial={editing === "new" ? undefined : editing.report}
-          build={editing === "new" ? session!.report_build : editing.report.build} t={t}
+      {editing === "new" && session && (
+        <ReportForm build={session.report_build} t={t}
           locale={locale} availability={reports.data?.[0]} busy={save.isPending} onSave={(report) => save.mutate(report)} onCancel={() => setEditing(null)} />
       )}
       {shownReports?.length === 0 && !editing && <p>{t("empty")}</p>}
       {shownReports?.map((entry) => {
         const editable = entry.state === "draft" || entry.state === "needs_revision";
-        const queued = entry.state === "needs_revision" && entry.result !== null;
+        const revision = entry.state === "needs_revision";
+        const queued = revision && entry.result !== null;
+        const editingThis = editing !== null && editing !== "new" && editing.id === entry.id;
+        const passed = entry.state === "finalized" && (entry.result?.band === "pass" || entry.result?.band === "excellent");
         const delayed = entry.next_attempt_at !== null;
         return (
           <article key={entry.id} className="passport-section">
@@ -229,19 +234,37 @@ export function ReportPanel({ locale, session, reports, filterBuild }: {
             <p>{t("remaining")} {entry.attempt_remaining}</p>
             {editable && <SubmissionAvailabilityNotice locale={locale} availability={entry} />}
             {entry.result && (
-              <>
-                <p>{t(entry.result.band)} · {entry.result.total}/100 · {t(entry.result.reproduced ? "reproduced" : "notReproduced")}</p>
-                <dl>{Object.entries(entry.result.criteria).map(([key, value]) => <div key={key}><dt>{t(key)}</dt><dd>{value}</dd></div>)}</dl>
-                <p>{entry.result.notes}</p>
-              </>
+              <div className="review-outcome" data-band={entry.result.band}>
+                <h4>{t(entry.result.band)}</h4>
+                <p>{entry.result.total}/100 · {t(entry.result.reproduced ? "reproduced" : "notReproduced")}</p>
+                {entry.result.notes && <div>
+                  <h5>{t("notes")}</h5>
+                  <p className="review-notes">{entry.result.notes}</p>
+                </div>}
+                <details>
+                  <summary>{translate(locale, "reviewOutcome.criteria")}</summary>
+                  <dl>{Object.entries(entry.result.criteria).map(([key, value]) => <div key={key}><dt>{t(key)}</dt><dd>{value}</dd></div>)}</dl>
+                </details>
+                {passed && isBookingBuild(entry.report.build) && <div className="review-links">
+                  {refundsAvailable && <Link className="journey-primary" href={refundsLabPath}>{translate(locale, "firstPractice.refunds.action")}</Link>}
+                  <Link href="/passport">{translate(locale, "firstPractice.passport.action")}</Link>
+                </div>}
+              </div>
             )}
-            {editable && (
+            {editingThis && (
+              <ReportForm key={editing.id} initial={editing.report} build={editing.report.build} t={t}
+                locale={locale} busy={save.isPending} onSave={(report) => save.mutate(report)} onCancel={() => setEditing(null)} />
+            )}
+            {editable && !editing && (
               <div className="lab-actions">
-                <button type="button" onClick={() => { save.reset(); setEditing(entry); }}>{t("edit")}</button>
+                <button className={revision ? "journey-primary" : undefined} type="button" onClick={() => { save.reset(); setEditing(entry); }}>
+                  {revision ? translate(locale, "reviewOutcome.revise") : t("edit")}
+                </button>
                 <button type="button" disabled={Boolean(delayed) || queued || entry.attempt_remaining === 0 || action.isPending}
                   onClick={() => action.mutate({ id: entry.id, operation: "submit", data: { version: entry.version } })}>{t("submit")}</button>
               </div>
             )}
+            {queued && <p>{translate(locale, "reviewOutcome.revisionHint")}</p>}
             {entry.can_appeal && (
               <form className="claim-form s4-form" onSubmit={(event) => {
                 event.preventDefault();

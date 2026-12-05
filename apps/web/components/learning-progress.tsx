@@ -10,7 +10,7 @@ import { LabUnlockRequirements } from "@/components/lab-unlock-requirements";
 import { useReportSubmissions } from "@/components/report-panel";
 import { type LabCatalogEntry, labCatalogKey } from "@/lib/lab-unlocks";
 import { dictionaries, type Locale, type MessageKey, translate } from "@/lib/i18n";
-import { bookingPracticePath, firstPracticeStep, learningTopics } from "@/lib/learning";
+import { bookingPracticePath, bookingReportsPath, firstPracticeStep, learningTopics, refundsLabPath, refundsLabSlug } from "@/lib/learning";
 
 const path = "/me/learning-progress";
 const queryKey = ["personal-learning-progress"];
@@ -93,15 +93,23 @@ function useProgress() {
 const firstPracticeLinks = {
   lesson: "/learn/wiki/requirements",
   practice: bookingPracticePath,
-  draft: `${bookingPracticePath}#submissions-heading`,
-  review: `${bookingPracticePath}#submissions-heading`,
-  feedback: `${bookingPracticePath}#submissions-heading`,
+  draft: bookingReportsPath,
+  review: bookingReportsPath,
+  feedback: bookingReportsPath,
+  revision: bookingReportsPath,
+  revisionDraft: bookingReportsPath,
   passport: "/passport",
 } as const;
 
 export function FirstPracticePanel({ locale, fromBookingDemo }: { locale: Locale; fromBookingDemo: boolean }) {
   const progress = useProgress();
   const reports = useReportSubmissions();
+  const step = progress.data && reports.data ? firstPracticeStep(progress.data.lessons, reports.data) : null;
+  const catalog = useQuery({
+    queryKey: labCatalogKey,
+    queryFn: () => apiRequest<LabCatalogEntry[]>("/labs"),
+    enabled: step === "passport",
+  });
   if (progress.isError || reports.isError) {
     return <div role="alert">
       <p>{translate(locale, "progress.error")}</p>
@@ -110,16 +118,23 @@ export function FirstPracticePanel({ locale, fromBookingDemo }: { locale: Locale
       </button>
     </div>;
   }
-  if (!progress.data || !reports.data) {
+  if (!step) {
     return <p role="status">{translate(locale, "progress.loading")}</p>;
   }
-  const step = firstPracticeStep(progress.data.lessons, reports.data);
+  const refundsAvailable = step === "passport" && catalog.data?.some(({ slug, locked }) => slug === refundsLabSlug && !locked);
+  const mainAction = refundsAvailable ? "firstPractice.refunds" : `firstPractice.${step}` as const;
+  const body = fromBookingDemo && step === "lesson" ? "home.booking.resume" : `${mainAction}.body` as const;
   return (
     <section aria-labelledby="first-practice-title">
       <h2 id="first-practice-title">{translate(locale, "firstPractice.title")}</h2>
-      <p>{translate(locale, fromBookingDemo && step === "lesson" ? "home.booking.resume" : `firstPractice.${step}.body`)}</p>
-      <Link className="journey-primary" href={firstPracticeLinks[step]}>{translate(locale, `firstPractice.${step}.action`)}</Link>
-      {step === "passport" && <p><Link href={`${bookingPracticePath}#submissions-heading`}>{translate(locale, "firstPractice.feedback.action")}</Link></p>}
+      <p>{translate(locale, body)}</p>
+      <Link className="journey-primary" href={refundsAvailable ? refundsLabPath : firstPracticeLinks[step]}>
+        {translate(locale, `${mainAction}.action`)}
+      </Link>
+      {step === "passport" && <div className="review-links">
+        {refundsAvailable && <Link href="/passport">{translate(locale, "firstPractice.passport.action")}</Link>}
+        <Link href={bookingReportsPath}>{translate(locale, "firstPractice.feedback.action")}</Link>
+      </div>}
     </section>
   );
 }
