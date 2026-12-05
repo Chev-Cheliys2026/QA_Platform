@@ -16,6 +16,7 @@ from contexts.evidence.selectors import issuer_details, records, status
 from contexts.evidence.services import revoke, revoke_organization_evidence, set_visibility
 from contexts.identity.api.views import AuthenticatedView
 from contexts.identity.authentication import authenticated_user
+from contexts.labs.selectors import published_training_slugs
 from contexts.skills.selectors import list_localized_skills
 from platform_api.problems import problem
 from platform_api.responses import privacy_headers
@@ -36,11 +37,16 @@ class VerifyView(APIView):
             (skill.name for skill in skills if skill.slug == evidence.skill_slug),
             evidence.skill_slug,
         )
+        version_id = evidence.template_version_id
+        training_lab = (
+            published_training_slugs({version_id}).get(version_id) if version_id else None
+        )
         response = privacy_headers(
             Response(
                 VerifySerializer(
                     {
                         "skill": name,
+                        "training_lab": training_lab,
                         "issuer": evidence.issuer,
                         **issuer_details(evidence),
                         "issued_at": evidence.issued_at,

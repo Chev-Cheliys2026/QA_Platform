@@ -2762,6 +2762,11 @@ components:
           items:
             type: object
             additionalProperties: {}
+        evidence_context:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: {}
         relevance:
           type:
           - object
@@ -2785,6 +2790,7 @@ components:
       - contact_status
       - cover_letter
       - created_at
+      - evidence_context
       - evidence_snapshot
       - history
       - id
@@ -5462,6 +5468,10 @@ components:
           - 'null'
         skill:
           type: string
+        training_lab:
+          type:
+          - string
+          - 'null'
         issuer:
           type: string
         issued_at:
@@ -5482,6 +5492,7 @@ components:
       - issuer_type
       - skill
       - status
+      - training_lab
       - valid_until
     Visibility:
       type: object

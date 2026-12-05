@@ -28,6 +28,7 @@ class EvidenceSerializer(EvidenceIssuerSerializer):
 
 class VerifySerializer(EvidenceIssuerSerializer):
     skill = serializers.CharField()
+    training_lab = serializers.CharField(allow_null=True)
     issuer = serializers.CharField()
     issued_at = serializers.DateTimeField()
     valid_until = serializers.DateTimeField()

@@ -305,6 +305,7 @@ def test_tc_evd_005_issue_verify_revoke_and_appeal(scenario: Scenario) -> None:
     assert result.status_code == 200
     assert set(result.json()) == {
         "skill",
+        "training_lab",
         "issuer",
         "issued_at",
         "valid_until",
@@ -315,6 +316,7 @@ def test_tc_evd_005_issue_verify_revoke_and_appeal(scenario: Scenario) -> None:
         "issuer_organization_name",
         "employer_task_title",
     }
+    assert result.json()["training_lab"] == "shop-lab"
     assert result.json()["confirmed_level"] == "beginner"
     assert result.json()["issuer_type"] == "platform"
     assert result.json()["issuer_organization_name"] is None

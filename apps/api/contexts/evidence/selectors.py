@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from contexts.evidence.models import Evidence, EvidenceVisibility, IssuerType
 from contexts.evidence.services import integrity_valid
+from contexts.labs.selectors import published_training_slugs
 from platform_api.skill_levels import level_rank
 
 
@@ -173,6 +174,24 @@ def application_evidence_snapshot(subject_id: uuid.UUID) -> list[dict[str, str]]
         for record in records().filter(subject_id=subject_id).order_by("id")
         if status(record) == "active"
     ]
+
+
+def application_evidence_context(evidence_ids: set[str]) -> dict[str, dict[str, object]]:
+    if not evidence_ids:
+        return {}
+    evidence = list(records().filter(pk__in=evidence_ids))
+    labs = published_training_slugs(
+        {record.template_version_id for record in evidence if record.template_version_id}
+    )
+    return {
+        str(record.id): {
+            "training_lab": labs.get(record.template_version_id)
+            if record.template_version_id
+            else None,
+            "verification_published": bool(getattr(record, "is_published", False)),
+        }
+        for record in evidence
+    }
 
 
 def export_data(user_id: uuid.UUID) -> dict[str, object]:
