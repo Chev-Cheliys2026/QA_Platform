@@ -5,7 +5,7 @@ import uuid
 
 from playwright.sync_api import Browser, Page, Playwright, expect, sync_playwright
 
-from test_lab_isolation import APP_URL, PASSWORD, mail, verification_token
+from test_lab_isolation import APP_URL, PASSWORD, verification_token
 
 
 def launch_browser(playwright: Playwright) -> Browser:
@@ -26,7 +26,6 @@ def login(page: Page, email: str) -> None:
 
 
 def submit_booking_report(page: Page, email: str) -> tuple[str, str]:
-    mail("/api/v1/messages", "DELETE")
     page.goto(APP_URL)
     demo = page.locator("#booking-demo")
     demo.get_by_role("button").nth(0).click()
@@ -37,7 +36,7 @@ def submit_booking_report(page: Page, email: str) -> tuple[str, str]:
     page.locator(".consent-check input").check()
     page.locator('form button[type="submit"]').click()
     page.locator("form [role=status]").wait_for()
-    token = verification_token()
+    token = verification_token(email)
     page.goto(f"{APP_URL}/verify-email#token={token}")
     page.locator('form button[type="submit"]').click()
     page.locator("form [role=status]").wait_for()
