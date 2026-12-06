@@ -140,8 +140,17 @@ jobs:
       - name: Verify the first booking journey
         run: |
           booking_email="booking-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.invalid"
-          docker compose --profile checks run --rm -e BOOKING_E2E_EMAIL="$booking_email" lab-e2e python test_booking_journey.py
+          mkdir -p "$RUNNER_TEMP/booking-screenshots"
+          docker compose --profile checks run --rm -e BOOKING_E2E_EMAIL="$booking_email" \
+            -e BOOKING_SCREENSHOTS=/screenshots -v "$RUNNER_TEMP/booking-screenshots:/screenshots" \
+            lab-e2e python test_booking_journey.py
           docker compose exec -T -e BOOKING_E2E_EMAIL="$booking_email" api python manage.py shell < scripts/verify_booking_journey_trace.py
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: booking-screenshots
+          path: ${{ runner.temp }}/booking-screenshots
+          if-no-files-found: ignore
       - name: Verify review outcomes and QA Lead evidence
         run: |
           booking_email="booking-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.invalid"

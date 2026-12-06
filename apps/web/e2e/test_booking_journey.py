@@ -2,10 +2,12 @@
 
 import os
 import uuid
+from pathlib import Path
 
 from playwright.sync_api import Browser, Page, Playwright, expect, sync_playwright
 
 from test_lab_isolation import APP_URL, PASSWORD, verification_token
+from visual_snapshots import capture
 
 
 def launch_browser(playwright: Playwright) -> Browser:
@@ -25,11 +27,15 @@ def login(page: Page, email: str) -> None:
     page.wait_for_url("**/dashboard")
 
 
-def submit_booking_report(page: Page, email: str) -> tuple[str, str]:
+def submit_booking_report(
+    page: Page, email: str, screenshots: Path | None = None
+) -> tuple[str, str]:
     page.goto(APP_URL)
     demo = page.locator("#booking-demo")
     demo.get_by_role("button").nth(0).click()
     demo.get_by_role("button").nth(1).click()
+    if screenshots:
+        capture(page, screenshots, "landing-demo", "#booking-demo")
     demo.locator('a[href="/register"]').click()
     page.locator('[name="email"]').fill(email)
     page.locator('[name="password"]').fill(PASSWORD)
@@ -61,6 +67,9 @@ def submit_booking_report(page: Page, email: str) -> tuple[str, str]:
     assert page.locator("#booking-brief").bounding_box()["x"] < run_check.bounding_box()["x"]
     page.set_viewport_size({"width": 360, "height": 800})
 
+    if screenshots:
+        capture(page, screenshots, "booking-task")
+
     for hours in (23, 24, 25):
         page.locator(f'input[name="booking-hours"][value="{hours}"]').check()
         with page.expect_response(lambda response: response.url.endswith("/booking-check")) as check:
@@ -84,6 +93,8 @@ def submit_booking_report(page: Page, email: str) -> tuple[str, str]:
 
     page.goto(f"{APP_URL}/dashboard")
     expect(next_step).to_have_attribute("href", "/lab/booking#submissions-heading")
+    if screenshots:
+        capture(page, screenshots, "dashboard-draft", 'section[aria-labelledby="first-practice-title"]')
     next_step.click()
     page.wait_for_url("**/lab/booking#submissions-heading")
     draft = page.locator("article").filter(has=page.get_by_role("heading", name=title, exact=True))
@@ -101,7 +112,8 @@ def run() -> None:
     with sync_playwright() as playwright:
         browser = launch_browser(playwright)
         page = browser.new_page(viewport={"width": 360, "height": 800})
-        submit_booking_report(page, email)
+        output = os.getenv("BOOKING_SCREENSHOTS")
+        submit_booking_report(page, email, Path(output) if output else None)
         print("Booking journey passed from landing to a submitted report.", flush=True)
         browser.close()
 
