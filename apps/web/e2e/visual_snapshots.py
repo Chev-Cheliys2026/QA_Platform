@@ -1,0 +1,72 @@
+"""Capture and compare booking journey screenshots (UX-003)."""
+
+import argparse
+from pathlib import Path
+
+from PIL import Image, ImageChops
+from playwright.sync_api import Page, expect
+
+VIEWPORTS = {"phone": (360, 800), "desktop": (1440, 900)}
+STATES = ("landing-demo", "booking-task", "dashboard-draft")
+CHANNEL_TOLERANCE = 24
+CHANGED_PIXEL_LIMIT = 0.003
+
+
+def capture(page: Page, output: Path, state: str, selector: str | None = None) -> None:
+    output.mkdir(parents=True, exist_ok=True)
+    original_viewport = page.viewport_size
+    for device, (width, height) in VIEWPORTS.items():
+        page.set_viewport_size({"width": width, "height": height})
+        page.mouse.move(0, 0)
+        page.evaluate("document.fonts.ready")
+        target = page.locator(selector) if selector else page
+        if selector:
+            expect(page.locator(selector)).to_be_visible()
+        else:
+            page.evaluate("window.scrollTo(0, 0)")
+        assert page.evaluate("document.documentElement.scrollWidth === innerWidth"), (
+            f"{state}-{device} has horizontal overflow"
+        )
+        target.screenshot(
+            path=output / f"{state}-{device}.png",
+            animations="disabled",
+            caret="hide",
+            scale="css",
+        )
+    if original_viewport:
+        page.set_viewport_size(original_viewport)
+
+
+def compare(actual_dir: Path, baseline_dir: Path) -> None:
+    failures = []
+    for state in STATES:
+        for device in VIEWPORTS:
+            name = f"{state}-{device}"
+            with (
+                Image.open(actual_dir / f"{name}.png") as actual_png,
+                Image.open(baseline_dir / f"{name}.png") as baseline_png,
+            ):
+                actual, baseline = actual_png.convert("RGB"), baseline_png.convert("RGB")
+            if actual.size != baseline.size:
+                failures.append(f"{name}: expected size {baseline.size}, got {actual.size}")
+                continue
+            red, green, blue = ImageChops.difference(actual, baseline).split()
+            difference = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+            changed = difference.point(lambda value: 255 if value > CHANNEL_TOLERANCE else 0)
+            count = changed.histogram()[255]
+            ratio = count / (actual.width * actual.height)
+            print(f"{name}: {ratio:.2%} of pixels changed", flush=True)
+            if ratio > CHANGED_PIXEL_LIMIT:
+                highlighted = Image.composite(Image.new("RGB", actual.size, "#ff3344"), actual, changed)
+                highlighted.save(actual_dir / f"{name}-diff.png")
+                failures.append(f"{name}: {ratio:.2%} exceeds {CHANGED_PIXEL_LIMIT:.2%}")
+    if failures:
+        raise SystemExit("\n".join(failures))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("actual", type=Path)
+    parser.add_argument("baseline", type=Path)
+    arguments = parser.parse_args()
+    compare(arguments.actual, arguments.baseline)
