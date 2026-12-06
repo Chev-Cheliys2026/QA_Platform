@@ -15,6 +15,8 @@ from contexts.identity.authentication import (
 )
 from contexts.identity.selectors import get_user_email_and_locale
 from contexts.labs.api.serializers import (
+    BookingCheckInputSerializer,
+    BookingCheckResultSerializer,
     LabLaunchResponseSerializer,
     LabLaunchSerializer,
     LabResetSerializer,
@@ -28,6 +30,7 @@ from contexts.labs.api.serializers import (
 from contexts.labs.models import LabSession, LabTemplate, LabTemplateVersion
 from contexts.labs.selectors import active_lab_sessions, session_for_user
 from contexts.labs.services import (
+    BookingCheckUnavailableError,
     IdempotencyMismatchError,
     InvalidLabTokenError,
     InvalidTraceError,
@@ -40,6 +43,7 @@ from contexts.labs.services import (
     finish_session,
     record_trace,
     reset_session,
+    run_booking_check,
     validate_access_token,
 )
 from contexts.labs.unlocks import effective_rule, entitlement_for
@@ -161,6 +165,49 @@ class LabSessionDetailView(AuthenticatedView):
                 problem(request, code="not_found", status_code=404, detail="Not found.")
             )
         return privacy_headers(Response(session_payload(session)))
+
+
+class BookingCheckView(AuthenticatedView):
+    @extend_schema(
+        request=BookingCheckInputSerializer, responses={200: BookingCheckResultSerializer}
+    )
+    def post(self, request: Request, session_id: uuid.UUID) -> Response:
+        serializer = BookingCheckInputSerializer(data=request.data)
+        if not serializer.is_valid():
+            return privacy_headers(
+                problem(
+                    request,
+                    code="validation_failed",
+                    status_code=422,
+                    detail="Invalid booking time.",
+                )
+            )
+        try:
+            result = run_booking_check(
+                user_id=authenticated_user(request).id,
+                session_id=session_id,
+                hours=serializer.validated_data["hours"],
+            )
+        except LabSession.DoesNotExist:
+            return privacy_headers(
+                problem(request, code="not_found", status_code=404, detail="Not found.")
+            )
+        except InvalidTransitionError:
+            return privacy_headers(
+                problem(
+                    request, code="invalid_transition", status_code=409, detail="Lab session ended."
+                )
+            )
+        except BookingCheckUnavailableError:
+            return privacy_headers(
+                problem(
+                    request,
+                    code="booking_check_unavailable",
+                    status_code=503,
+                    detail="Booking lab is temporarily unavailable.",
+                )
+            )
+        return privacy_headers(Response({"result": result}))
 
 
 class LabSessionResetView(AuthenticatedView):

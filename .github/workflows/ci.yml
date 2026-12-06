@@ -137,6 +137,11 @@ jobs:
           docker compose run --rm --no-deps shop-lab python -m unittest -v test_server.py
           docker compose --profile checks run --build --rm lab-e2e
           python scripts/scan_lab_leaks.py
+      - name: Verify the first booking journey
+        run: |
+          booking_email="booking-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.invalid"
+          docker compose --profile checks run --rm -e BOOKING_E2E_EMAIL="$booking_email" lab-e2e python test_booking_journey.py
+          docker compose exec -T -e BOOKING_E2E_EMAIL="$booking_email" api python manage.py shell < scripts/verify_booking_journey_trace.py
       - name: Verify lab cleanup survives worker death
         run: sh scripts/chaos_lab_cleanup.sh
       - if: always()

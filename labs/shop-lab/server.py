@@ -385,29 +385,65 @@ class ShopLabHandler(BaseHTTPRequestHandler):
         except (ValueError, RuntimeError):
             self._json(422, {"code": "validation_failed"})
 
+    def _launch_runtime(self, token: str) -> dict[str, Any]:
+        launched = api_json("/internal/lab-launch", {"launch_token": token})
+        access_token = str(launched["access_token"])
+        runtime = {
+            "session_id": str(launched["session_id"]),
+            "access_token": access_token,
+            "build": launched["build"],
+            "expires_at": launched["expires_at"],
+            "locale": launched["locale"],
+            "trace_lock": threading.Lock(),
+            "behaviors": {item["key"]: item["params"] for item in launched["behaviors"]},
+            **fresh_state(),
+        }
+        with LOCK:
+            RUNTIMES[access_token] = runtime
+        return runtime
+
+    def _booking_check(self) -> None:
+        if not hmac.compare_digest(self.headers.get("X-Lab-Internal-Key", ""), INTERNAL_KEY):
+            self._json(404, {"code": "not_found"})
+            return
+        try:
+            payload = self._body()
+            hours = payload.get("hours")
+            if type(hours) is not int or hours not in (23, 24, 25):
+                raise ValueError("invalid_booking_time")
+            session_id = str(uuid.UUID(str(payload.get("session_id"))))
+            with LOCK:
+                runtime = next((item for item in RUNTIMES.values() if item["session_id"] == session_id), None)
+                if runtime is None:
+                    token = str(payload.get("launch_token", ""))
+                    if token.split(".", 1)[0] != session_id:
+                        raise PermissionError("session_missing")
+                    runtime = self._launch_runtime(token)
+                if practice_mode(runtime["build"]) != "booking":
+                    raise PermissionError("session_missing")
+                sync_runtime(runtime)
+                result = practice_action(runtime, hours)
+                if result != "blocked":
+                    runtime["practice_result"] = result
+            self._json(200, {"result": result})
+        except (PermissionError, urllib.error.URLError, RuntimeError):
+            self._json(409, {"code": "session_unavailable"})
+        except ValueError:
+            self._json(422, {"code": "validation_failed"})
+
     def do_POST(self) -> None:
+        if self.path == "/internal/booking-check":
+            self._booking_check()
+            return
         if self.path == "/launch":
             length = min(int(self.headers.get("Content-Length", "0")), 2048)
             form = parse_qs(self.rfile.read(length).decode())
-            token = form.get("launch_token", [""])[0]
             try:
-                launched = api_json("/internal/lab-launch", {"launch_token": token})
+                runtime = self._launch_runtime(form.get("launch_token", [""])[0])
             except urllib.error.URLError:
                 self._json(400, {"code": "invalid_token"})
                 return
-            access_token = str(launched["access_token"])
-            runtime = {
-                "session_id": str(launched["session_id"]),
-                "access_token": access_token,
-                "build": launched["build"],
-                "expires_at": launched["expires_at"],
-                "locale": launched["locale"],
-                "trace_lock": threading.Lock(),
-                "behaviors": {item["key"]: item["params"] for item in launched["behaviors"]},
-                **fresh_state(),
-            }
-            with LOCK:
-                RUNTIMES[access_token] = runtime
+            access_token = runtime["access_token"]
             self.send_response(303)
             mode = practice_mode(runtime["build"])
             path = {"booking": "/booking", "orders": "/orders-practice", "refunds": "/booking-refunds"}

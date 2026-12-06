@@ -85,3 +85,11 @@ class LabRuntimeStateResponseSerializer(ApiSerializer):
     state = serializers.CharField()
     reset_count = serializers.IntegerField()
     expires_at = serializers.DateTimeField()
+
+
+class BookingCheckInputSerializer(serializers.Serializer[Any]):
+    hours = serializers.ChoiceField(choices=[23, 24, 25])
+
+
+class BookingCheckResultSerializer(serializers.Serializer[Any]):
+    result = serializers.ChoiceField(choices=["cancelled", "blocked"])

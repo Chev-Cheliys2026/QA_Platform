@@ -25,7 +25,7 @@ from contexts.labs.models import (
     LabTemplate,
     LabTraceEvent,
 )
-from contexts.labs.selectors import overdue_cleanup_requests
+from contexts.labs.selectors import overdue_cleanup_requests, session_for_user
 from contexts.notifications.services import enqueue_event
 
 
@@ -86,6 +86,42 @@ def _signed_launch_token(session_id: uuid.UUID) -> str:
         settings.LAB_TOKEN_KEY.encode(), message.encode(), hashlib.sha256
     ).hexdigest()
     return f"{message}.{signature}"
+
+
+class BookingCheckUnavailableError(Exception):
+    pass
+
+
+def run_booking_check(*, user_id: uuid.UUID, session_id: uuid.UUID, hours: int) -> str:
+    session = session_for_user(session_id, user_id)
+    if session.template_version.template.slug != "booking-lab":
+        raise LabSession.DoesNotExist
+    if session.ttl_expires_at <= timezone.now() or session.state not in (
+        LabSession.State.PROVISIONING,
+        LabSession.State.RUNNING,
+        LabSession.State.PAUSED,
+    ):
+        raise InvalidTransitionError
+    payload: dict[str, object] = {"session_id": str(session_id), "hours": hours}
+    if session.state == LabSession.State.PROVISIONING:
+        payload["launch_token"] = _signed_launch_token(session_id)
+    request = urllib.request.Request(
+        f"{settings.LAB_INTERNAL_BASE_URL}/internal/booking-check",
+        method="POST",
+        data=json.dumps(payload).encode(),
+        headers={
+            "Content-Type": "application/json",
+            "X-Lab-Internal-Key": settings.LAB_INTERNAL_KEY,
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=18) as response:
+            result = json.load(response).get("result")
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+        raise BookingCheckUnavailableError from exc
+    if result not in ("cancelled", "blocked"):
+        raise BookingCheckUnavailableError
+    return str(result)
 
 
 def _seed_for(user_id: uuid.UUID, version_id: uuid.UUID, key: uuid.UUID) -> int:

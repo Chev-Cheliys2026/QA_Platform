@@ -214,7 +214,7 @@ def run() -> None:
         page.locator('main a[href="/lab/booking"]').click()
         page.wait_for_url("**/lab/booking")
         expect(page.locator('section[aria-labelledby="booking-brief"]')).to_be_visible()
-        expect(page.locator('section[aria-labelledby="booking-stand"]').get_by_test_id("lab-start")).to_be_enabled()
+        expect(page.locator('section[aria-labelledby="booking-stand"]').get_by_test_id("booking-run")).to_be_enabled()
         expect(page.locator("#submissions-heading")).to_be_visible()
         page.locator('main a[href="/learn/wiki/requirements"]').click()
         page.wait_for_url("**/learn/wiki/requirements")

@@ -35,6 +35,7 @@
 | `rate_limited` | 429 | Лимит исчерпан, есть `Retry-After` |
 | `quota_exceeded` | 403 | Квота (сессии лаба, пересдачи) |
 | `lab_locked` | 403 | Не выполнены условия открытия лаборатории |
+| `booking_check_unavailable` | 503 | Учебный стенд бронирования не вернул результат |
 | `session_expired` | 410 | Сессия лаба истекла |
 | `gate_not_reproduced` | 422 | Дефект не воспроизведён |
 | `org_not_verified` | 403 | Организация без верификации |
@@ -55,7 +56,7 @@ POST создания сессии лаба, отправки, отклика, �
 | Профиль | `GET/PATCH /me/profile`, `GET/PUT /me/visibility`, `GET/POST /me/visibility-grants`, `POST /me/visibility-grants/{id}/revoke`, `GET /candidates/{public_id}` |
 | Навыки | `GET /skills`, `GET/POST /me/claims`, `DELETE /me/claims/{id}` |
 | Согласия | `GET /legal/documents`, `POST /me/consents`, `POST /me/data-requests` |
-| Лабы | `GET /labs`, `POST /labs/{id}/sessions`, `GET /lab-sessions/{id}`, `POST /lab-sessions/{id}/reset`, `POST /lab-sessions/{id}/finish` |
+| Лабы | `GET /labs`, `POST /labs/{id}/sessions`, `GET /lab-sessions/{id}`, `POST /lab-sessions/{id}/booking-check`, `POST /lab-sessions/{id}/reset`, `POST /lab-sessions/{id}/finish` |
 | Отправки | `POST /lab-sessions/{id}/submissions`, `PATCH /submissions/{id}`, `POST /submissions/{id}/submit`, `POST /submissions/{id}/appeal` |
 | Паспорт | `GET /me/passport`, `GET /candidates/{public_id}/passport`, `GET /me/opportunities`, `GET /verify/{evidence_id}` (публичный) |
 | Вакансии | `GET /jobs`, `GET /jobs/{id}`, `POST /jobs/{id}/applications`, `GET /me/applications`, `POST /applications/{id}/withdraw` |

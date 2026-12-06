@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { apiRequest } from "@/lib/api";
+import { BookingWorkbench } from "@/components/booking-workbench";
 import { ShopLabBrief } from "@/components/shop-lab-brief";
-import { ReportPanel, SubmissionAvailabilityNotice, useReportSubmissions } from "@/components/report-panel";
+import { ReportPanel, SubmissionAvailabilityNotice, useReportSubmissions, type Report } from "@/components/report-panel";
 import { type Locale, type MessageKey, translate } from "@/lib/i18n";
 import { type LabCatalogEntry, labCatalogKey } from "@/lib/lab-unlocks";
 import { LabUnlockRequirements } from "@/components/lab-unlock-requirements";
@@ -46,6 +47,8 @@ export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale;
   const t = (key: MessageKey) => translate(locale, key);
   const label = (key: string) => t(`lab.${key}` as MessageKey);
   const [selected, setSelected] = useState<Session>();
+  const [prepared, setPrepared] = useState<Report>();
+  const [observationVersion, setObservationVersion] = useState(0);
   const sessionArea = useRef<HTMLElement>(null);
   const query = useQueryClient();
   const labs = useQuery({ queryKey: labCatalogKey, queryFn: () => apiRequest<LabCatalogEntry[]>("/labs") });
@@ -87,11 +90,11 @@ export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale;
   }, [catalog, active.isSuccess]);
 
   useEffect(() => {
-    if (selectedId) {
+    if (selectedId && !bookingWorkspace) {
       sessionArea.current?.scrollIntoView({ block: "nearest" });
       sessionArea.current?.focus({ preventScroll: true });
     }
-  }, [selectedId]);
+  }, [selectedId, bookingWorkspace]);
 
   const start = useMutation({
     mutationFn: (id: string) =>
@@ -109,15 +112,21 @@ export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale;
       if (error.message === "lab_locked") void query.invalidateQueries({ queryKey: labCatalogKey });
     },
   });
+  function clearObservations() {
+    setPrepared(undefined);
+    setObservationVersion((version) => version + 1);
+  }
+
   const reset = useMutation({
     mutationFn: (id: string) => apiRequest<Reset>(`/lab-sessions/${id}/reset`, { method: "POST" }),
-    onSuccess: () => query.invalidateQueries({ queryKey: activeKey }),
+    onSuccess: () => { clearObservations(); return query.invalidateQueries({ queryKey: activeKey }); },
   });
   const finish = useMutation({
     mutationFn: (id: string) => apiRequest<Session>(`/lab-sessions/${id}/finish`, { method: "POST" }),
     onSuccess: (value) => {
       query.setQueryData<Session[]>(activeKey, (items) => items?.filter(({ id }) => id !== value.id));
       setSelected(value);
+      clearObservations();
       return query.invalidateQueries({ queryKey: activeKey });
     },
   });
@@ -128,7 +137,7 @@ export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale;
     </button>
   </p>;
   if (!bookingWorkspace && !catalog?.length && !session) return <p className="empty-state">{label("empty")}</p>;
-  const launchable = session?.state === "provisioning" && session.launch_action && session.launch_token;
+  const launchable = !bookingWorkspace && session?.state === "provisioning" && session.launch_action && session.launch_token;
   const signInRequired = start.error?.message === "unauthenticated";
 
   const SessionHeading = bookingWorkspace ? "h3" : "h2";
@@ -138,7 +147,7 @@ export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale;
       <p>{label("state")}: {label(session.state)}</p>
       <p>{label("expires")}: <time dateTime={session.expires_at}>{new Date(session.expires_at).toLocaleString(locale)}</time></p>
       <p>{label("resets")}: {session.reset_count}/{session.reset_limit}</p>
-      <p>{translate(locale, launchable ? "journey.launchHelp" : "journey.recovered")}</p>
+      {!bookingWorkspace && <p>{translate(locale, launchable ? "journey.launchHelp" : "journey.recovered")}</p>}
       {launchable && (
         <form action={session.launch_action} method="post" target="_blank" rel="noopener">
           <input name="launch_token" type="hidden" value={session.launch_token} />
@@ -156,6 +165,8 @@ export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale;
     locale={locale}
     session={reportSession && (!reportBuild || reportBuild(reportSession.report_build)) ? reportSession : undefined}
     reports={reports}
+    prepared={prepared?.build === reportSession?.report_build ? prepared : undefined}
+    onDraftClose={() => setPrepared(undefined)}
     filterBuild={reportBuild}
     refundsAvailable={bookingWorkspace && Boolean(catalog?.some(({ slug, locked }) => slug === refundsLabSlug && !locked))}
   />;
@@ -172,27 +183,19 @@ export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale;
   if (bookingWorkspace) {
     return (
       <div className="booking-workspace-grid">
-        <section className="booking-workspace-panel" aria-labelledby="booking-brief">
-          <h2 id="booking-brief">{t("journey.task")}</h2>
-          <p>{t("practice.booking.brief")}</p>
-          <h3>{t("workspace.deliverable")}</h3>
-          <p>{t("workspace.criteria")}</p>
+        <section className="booking-workspace-panel booking-rule-panel" aria-labelledby="booking-brief">
+          <h2 id="booking-brief">{t("workbench.ruleTitle")}</h2>
+          <p>{t("workbench.rule")}</p>
           <Link href="/learn/wiki/requirements">{t("workspace.wiki")}</Link>
         </section>
         <div className="booking-workspace-steps">
-          <section className="booking-workspace-panel" aria-labelledby="booking-stand">
-            <h2 id="booking-stand">{t("workspace.stand")}</h2>
-            {otherSession ? <p role="status">{t("workspace.otherSession")} <Link href="/lab">{t("journey.catalogTitle")}</Link></p> : sessionControls}
-            {!session && bookingLab && (
-              <button className="journey-primary" data-testid="lab-start" disabled={bookingLab.locked || start.isPending}
-                onClick={() => start.mutate(bookingLab.id)} type="button">
-                {bookingLab.locked ? t("lab.locked") : label(start.isPending ? "starting" : "start")}
-              </button>
-            )}
-            {!bookingLab && !session && <p role="status">{label("empty")}</p>}
-            {errors}
-          </section>
+          {otherSession ? <p role="status">{t("workspace.otherSession")} <Link href="/lab">{t("journey.catalogTitle")}</Link></p> : bookingLab && !bookingLab.locked ? (
+            <BookingWorkbench key={observationVersion} locale={locale} onDraft={setPrepared}
+              getSession={async () => session ?? await start.mutateAsync(bookingLab.id)} />
+          ) : <p role="status">{bookingLab?.locked ? t("lab.locked") : label("empty")}</p>}
+          {errors}
           {reportPanel}
+          {sessionControls}
         </div>
       </div>
     );

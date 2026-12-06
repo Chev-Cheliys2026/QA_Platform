@@ -98,9 +98,9 @@ export function assessmentLabel(locale: Locale, key: string): string {
   return translate(locale, `assessment.${key}` as MessageKey);
 }
 
-function ReportForm({ initial, build, t, locale, availability, busy, onSave, onCancel }: {
+function ReportForm({ initial, build, t, locale, availability, busy, onSave, onCancel, fromObservation = false }: {
   initial?: Report; build: string; t: Labels; locale: Locale;
-  availability?: SubmissionAvailability; busy: boolean;
+  availability?: SubmissionAvailability; busy: boolean; fromObservation?: boolean;
   onSave: (report: Report) => void; onCancel: () => void;
 }) {
   const requirements = requirementsFor(build);
@@ -121,11 +121,7 @@ function ReportForm({ initial, build, t, locale, availability, busy, onSave, onC
     });
   }
 
-  return (
-    <form className="claim-form s4-form" onSubmit={submit}>
-      <p>{t("demo")}</p>
-      <SubmissionAvailabilityNotice locale={locale} availability={availability} />
-      <label>{t("title")}<input name="title" ref={titleInput} defaultValue={initial?.title} maxLength={160} required /></label>
+  const metadata = <>
       <label>{t("environment")}<input name="environment" defaultValue={initial?.environment} maxLength={240} required /></label>
       <p>{t("build")} · {build}</p>
       <label>{t("requirement")}
@@ -144,6 +140,19 @@ function ReportForm({ initial, build, t, locale, availability, busy, onSave, onC
           {["always", "sometimes", "once"].map((value) => <option key={value} value={value}>{t(value)}</option>)}
         </select>
       </label>
+  </>;
+
+  return (
+    <form className="claim-form s4-form" onSubmit={submit}>
+      <p>{t("demo")}</p>
+      <SubmissionAvailabilityNotice locale={locale} availability={availability} />
+      <label>{t("title")}<input name="title" ref={titleInput} defaultValue={initial?.title} maxLength={160} required /></label>
+      {fromObservation ? (
+        <details className="report-metadata">
+          <summary>{translate(locale, "workbench.reportDetails")}</summary>
+          {metadata}
+        </details>
+      ) : metadata}
       {longFields.map((field) => {
         const value = initial?.[field];
         return (
@@ -162,14 +171,21 @@ function ReportForm({ initial, build, t, locale, availability, busy, onSave, onC
   );
 }
 
-export function ReportPanel({ locale, session, reports, filterBuild, refundsAvailable = false }: {
+export function ReportPanel({ locale, session, reports, filterBuild, refundsAvailable = false, prepared, onDraftClose }: {
   locale: Locale; session?: Session; reports: ReturnType<typeof useReportSubmissions>;
   filterBuild?: (build: string) => boolean;
   refundsAvailable?: boolean;
+  prepared?: Report;
+  onDraftClose?: () => void;
 }) {
   const t = (key: string) => assessmentLabel(locale, key);
   const client = useQueryClient();
-  const [editing, setEditing] = useState<Submission | "new" | null>(null);
+  const [editor, setEditing] = useState<Submission | "new" | null>(null);
+  const editing = editor ?? (prepared ? "new" : null);
+  function closeEditor() {
+    setEditing(null);
+    onDraftClose?.();
+  }
   const retryKey = useRef<{ body: string; key: string } | null>(null);
   const save = useMutation({
     mutationFn: (report: Report) => {
@@ -187,7 +203,7 @@ export function ReportPanel({ locale, session, reports, filterBuild, refundsAvai
     },
     onSuccess: () => {
       retryKey.current = null;
-      setEditing(null);
+      closeEditor();
       return client.invalidateQueries({ queryKey: submissionsKey });
     },
   });
@@ -216,8 +232,8 @@ export function ReportPanel({ locale, session, reports, filterBuild, refundsAvai
       {reports.isError && <button type="button" onClick={() => void reports.refetch()}>{t("retry")}</button>}
       {session && !editing && <button type="button" onClick={() => { save.reset(); setEditing("new"); }}>{t("new")}</button>}
       {editing === "new" && session && (
-        <ReportForm build={session.report_build} t={t}
-          locale={locale} availability={reports.data?.[0]} busy={save.isPending} onSave={(report) => save.mutate(report)} onCancel={() => setEditing(null)} />
+        <ReportForm key={prepared?.requirement ?? "new"} initial={prepared} fromObservation={Boolean(prepared)} build={session.report_build} t={t}
+          locale={locale} availability={reports.data?.[0]} busy={save.isPending} onSave={(report) => save.mutate(report)} onCancel={closeEditor} />
       )}
       {shownReports?.length === 0 && !editing && <p>{t("empty")}</p>}
       {shownReports?.map((entry) => {
@@ -253,7 +269,7 @@ export function ReportPanel({ locale, session, reports, filterBuild, refundsAvai
             )}
             {editingThis && (
               <ReportForm key={editing.id} initial={editing.report} build={editing.report.build} t={t}
-                locale={locale} busy={save.isPending} onSave={(report) => save.mutate(report)} onCancel={() => setEditing(null)} />
+                locale={locale} busy={save.isPending} onSave={(report) => save.mutate(report)} onCancel={closeEditor} />
             )}
             {editable && !editing && (
               <div className="lab-actions">
