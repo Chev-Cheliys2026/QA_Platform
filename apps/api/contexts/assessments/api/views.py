@@ -51,6 +51,7 @@ def report_response(
     assessment = current_assessment(report)
     remaining, next_attempt = attempt_limits(report.owner_id)
     result = None
+    revision_feedback = None
     if assessment and assessment.version_id == version.pk:
         score = assessment.score
         result = {
@@ -60,6 +61,8 @@ def report_response(
             "notes": score.notes,
             "reproduced": assessment.gate_reproduced,
         }
+    elif assessment and report.state == "needs_revision":
+        revision_feedback = assessment.score.notes
     return {
         "id": report.id,
         "state": report.state,
@@ -69,6 +72,7 @@ def report_response(
         "attempt_remaining": remaining,
         "next_attempt_at": next_attempt,
         "result": result,
+        "revision_feedback": revision_feedback,
         "can_appeal": result is not None
         and report.state in ("needs_revision", "finalized")
         and not Appeal.objects.filter(submission=report).exists(),

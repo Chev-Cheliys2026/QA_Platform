@@ -142,6 +142,11 @@ jobs:
           booking_email="booking-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.invalid"
           docker compose --profile checks run --rm -e BOOKING_E2E_EMAIL="$booking_email" lab-e2e python test_booking_journey.py
           docker compose exec -T -e BOOKING_E2E_EMAIL="$booking_email" api python manage.py shell < scripts/verify_booking_journey_trace.py
+      - name: Verify review outcomes and QA Lead evidence
+        run: |
+          booking_email="booking-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.invalid"
+          actors="$(docker compose exec -T api python manage.py shell -v 0 < apps/api/fixtures/seed_booking_review_actors.py)"
+          printf '%s' "$actors" | docker compose --profile checks run --rm -T -e BOOKING_E2E_EMAIL="$booking_email" lab-e2e python test_booking_review.py
       - name: Verify lab cleanup survives worker death
         run: sh scripts/chaos_lab_cleanup.sh
       - if: always()
