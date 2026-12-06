@@ -147,6 +147,33 @@ def apply(candidate: Page, job_id: str, title: str, motivation: str) -> None:
     assert applied.value.status == 201
 
 
+def verify_application_layout(lead: Page, job_title: str) -> None:
+    vacancy = lead.get_by_role("region", name=job_title, exact=True)
+    cards = vacancy.get_by_role("article")
+    expect(cards).to_have_count(2)
+    names = vacancy.get_by_role("heading", level=3)
+    expect(names).to_have_count(2)
+    labels = names.all_text_contents()
+    assert len(set(labels)) == 2, labels
+    history = cards.first.locator("details.application-history")
+    history.locator("summary").click()
+    expect(history.locator("time").first).to_be_visible()
+    history.locator("summary").click()
+
+    for width, height in ((1440, 900), (360, 800)):
+        lead.set_viewport_size({"width": width, "height": height})
+        lead.evaluate("scrollTo(0, 0)")
+        assert lead.evaluate("document.documentElement.scrollWidth === innerWidth")
+        first, second = (card.bounding_box() for card in cards.all())
+        assert first is not None and second is not None
+        if width == 1440:
+            assert first["y"] == second["y"] and first["x"] < second["x"]
+            expect(vacancy.locator('[data-coverage="confirmed"]')).to_be_in_viewport()
+            expect(vacancy.locator('[data-coverage="missing"]')).to_be_in_viewport()
+        else:
+            assert first["x"] == second["x"] and first["y"] < second["y"]
+
+
 def verify_qa_lead(browser: Browser, accepted: Page, returned: Page, actors: dict[str, str]) -> None:
     accepted_note = "Men bandlov chegarasini sinab ko‘rdim."
     returned_note = "Men hisobot dalillarini qayta ishlayapman."
@@ -164,6 +191,7 @@ def verify_qa_lead(browser: Browser, accepted: Page, returned: Page, actors: dic
     expect(lead.locator('main a[href^="mailto:"]')).to_have_count(0)
     expect(lead.get_by_role("button", name="Kontaktni so‘rash", exact=True)).to_have_count(0)
     expect(confirmed.locator('a[href^="/verify/"]')).to_have_count(0)
+    verify_application_layout(lead, actors["job_title"])
 
     outsider = actor_page(browser, actors["outsider"])
     outsider.goto(inbox)

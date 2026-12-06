@@ -658,6 +658,7 @@
   "jobs.noPreference": "Без предпочтения",
   "jobs.preferredLanguages": "Языки через запятую",
   "jobs.updateMap": "Обновить карту",
+  "applications.unnamedApplication": "Отклик без имени",
   "applications.snapshotCoverage": "Покрытие на момент отклика",
   "applications.missing": "Недостающие навыки",
   "applications.requestContact": "Запросить контакт",
