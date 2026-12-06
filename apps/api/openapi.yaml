@@ -986,6 +986,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/LabSession'
           description: ''
+  /api/v1/lab-sessions/{session_id}/booking-check:
+    post:
+      operationId: lab_sessions_booking_check_create
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - lab-sessions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingCheckInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BookingCheckInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BookingCheckInput'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingCheckResult'
+          description: ''
   /api/v1/lab-sessions/{session_id}/finish:
     post:
       operationId: lab_sessions_finish_create
@@ -2943,6 +2976,20 @@ components:
     BlankEnum:
       enum:
       - ''
+    BookingCheckInput:
+      type: object
+      properties:
+        hours:
+          $ref: '#/components/schemas/HoursEnum'
+      required:
+      - hours
+    BookingCheckResult:
+      type: object
+      properties:
+        result:
+          $ref: '#/components/schemas/ResultEnum'
+      required:
+      - result
     CandidateMatch:
       type: object
       properties:
@@ -3399,6 +3446,16 @@ components:
         reason:
           type: string
           maxLength: 120
+    HoursEnum:
+      enum:
+      - 23
+      - 24
+      - 25
+      type: integer
+      description: |-
+        * `23` - 23
+        * `24` - 24
+        * `25` - 25
     InvitationAccept:
       type: object
       properties:
@@ -4993,6 +5050,14 @@ components:
       - notes
       - reproduced
       - total
+    ResultEnum:
+      enum:
+      - cancelled
+      - blocked
+      type: string
+      description: |-
+        * `cancelled` - cancelled
+        * `blocked` - blocked
     Review:
       type: object
       properties:

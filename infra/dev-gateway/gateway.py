@@ -15,7 +15,8 @@ class GatewayHandler(BaseHTTPRequestHandler):
     def _proxy(self) -> None:
         hostname = self.headers.get("Host", "").split(":", 1)[0].casefold()
         target = TARGETS.get(hostname)
-        if target is None:
+        parsed = urlsplit(self.path)
+        if target is None or (hostname == "lab.localhost" and parsed.path.startswith("/internal/")):
             self.send_error(404)
             return
         length = int(self.headers.get("Content-Length", "0"))
@@ -28,7 +29,6 @@ class GatewayHandler(BaseHTTPRequestHandler):
         headers["Host"] = hostname
         headers["X-Forwarded-Host"] = hostname
         headers["X-Forwarded-Proto"] = "http"
-        parsed = urlsplit(self.path)
         upstream_path = parsed.path or "/"
         if parsed.query:
             upstream_path = f"{upstream_path}?{parsed.query}"
