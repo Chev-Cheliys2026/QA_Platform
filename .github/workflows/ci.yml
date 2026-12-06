@@ -145,6 +145,12 @@ jobs:
             -e BOOKING_SCREENSHOTS=/screenshots -v "$RUNNER_TEMP/booking-screenshots:/screenshots" \
             lab-e2e python test_booking_journey.py
           docker compose exec -T -e BOOKING_E2E_EMAIL="$booking_email" api python manage.py shell < scripts/verify_booking_journey_trace.py
+      - name: Compare booking screenshots with baselines
+        run: |
+          docker compose --profile checks run --rm \
+            -v "$RUNNER_TEMP/booking-screenshots:/screenshots" \
+            -v "$GITHUB_WORKSPACE/apps/web/e2e/visual-baselines:/baselines:ro" \
+            lab-e2e python visual_snapshots.py /screenshots /baselines
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
