@@ -12,6 +12,7 @@ import { isSkillLevel } from "@/lib/skill-levels";
 
 type Application = {
   id: string;
+  job_id: string;
   job_title: string;
   status: string;
   version: number;
@@ -78,9 +79,10 @@ export function ApplyForm({ jobId, locale }: { jobId: string; locale: Locale }) 
   );
 }
 
-function ApplicationCard({ item, candidate, locale, queryKey, skillName }: {
+function ApplicationCard({ item, candidate, jobTitle, locale, queryKey, skillName }: {
   item: Application;
   candidate: boolean;
+  jobTitle?: string;
   locale: Locale;
   queryKey: string[];
   skillName: (slug: string) => string;
@@ -104,24 +106,34 @@ function ApplicationCard({ item, candidate, locale, queryKey, skillName }: {
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tashkent" });
   const shortDate = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Asia/Tashkent" });
   const relevance = item.relevance;
+  const name = item.profile_snapshot.display_name;
+  const Title = candidate ? "h2" : "h3";
+  const SectionTitle = candidate ? "h3" : "h4";
+  const SkillTitle = candidate ? "h4" : "h5";
+  const history = <ol>{item.history.map((entry) => <li key={entry.version}>
+    <time dateTime={entry.created_at}>{date.format(new Date(entry.created_at))}</time> · {status(entry.status)}
+  </li>)}</ol>;
   return (
     <article className="passport-section s4-hash">
-      <h2>{item.job_title}</h2>
+      <Title>{candidate ? item.job_title : name || `${t("unnamedApplication")} · ${item.id.slice(-8)}`}</Title>
+      {!candidate && item.job_title !== jobTitle && <p>{item.job_title}</p>}
       <p role="status">{status(item.status)}</p>
       {!candidate && item.status === "withdrawn" && <p>{t("withdrawalNotice")}</p>}
-      {item.profile_snapshot.display_name && <p>{item.profile_snapshot.display_name}</p>}
+      {candidate && name && <p>{name}</p>}
       {item.profile_snapshot.city && <p>{item.profile_snapshot.city}</p>}
-      {item.cover_letter && <p>{t("cover")} — {item.cover_letter}</p>}
+      {candidate && item.cover_letter && <p>{t("cover")} — {item.cover_letter}</p>}
       {relevance && relevance.confirmed.length + relevance.missing.length > 0 && (
         <div className="application-evidence">
-          <h3>{t("snapshotCoverage")}</h3>
+          <SectionTitle>{t("snapshotCoverage")}</SectionTitle>
           <ul>
             {(["confirmed", "missing"] as const).flatMap((state) => relevance[state].map((slug) => {
               const level = relevance.required_levels?.[slug];
-              return <li key={slug}>
+              return <li key={slug} className="application-requirement">
                 <strong>{skillName(slug)}</strong>
                 {level && isSkillLevel(level) && <> · {translate(locale, `passport.${level}`)}</>}
-                {" · "}{t(state === "confirmed" ? "requirementMet" : "requirementMissing")}
+                <span data-coverage={state}>
+                  {t(state === "confirmed" ? "requirementMet" : "requirementMissing")}
+                </span>
               </li>;
             }))}
           </ul>
@@ -129,12 +141,12 @@ function ApplicationCard({ item, candidate, locale, queryKey, skillName }: {
       )}
       {item.evidence_snapshot.length > 0 && (
         <div className="application-evidence">
-          <h3>{t("evidence")}</h3>
+          <SectionTitle>{t("evidence")}</SectionTitle>
           <ul className="application-evidence-list">
             {item.evidence_snapshot.map((entry) => {
               const context = item.evidence_context?.[entry.id];
               return <li key={entry.id}>
-                <h4>{skillName(entry.skill_slug)}</h4>
+                <SkillTitle>{skillName(entry.skill_slug)}</SkillTitle>
                 {entry.confirmed_level && isSkillLevel(entry.confirmed_level) && (
                   <p>{translate(locale, `passport.${entry.confirmed_level}`)}</p>
                 )}
@@ -153,6 +165,7 @@ function ApplicationCard({ item, candidate, locale, queryKey, skillName }: {
           </ul>
         </div>
       )}
+      {!candidate && item.cover_letter && <p>{t("cover")} — {item.cover_letter}</p>}
       <div className="account-actions">
         {item.allowed_statuses.map((target) => <button key={target} type="button"
           disabled={mutation.isPending} onClick={() => mutation.mutate(target)}>
@@ -171,10 +184,12 @@ function ApplicationCard({ item, candidate, locale, queryKey, skillName }: {
       {candidate && item.contact_status === "approved" &&
         <button type="button" disabled={contact.isPending} onClick={() => contact.mutate("revoked")}>{t("revokeContact")}</button>}
       {contact.isError && <p role="alert">{requestError(contact.error, t)}</p>}
-      <h3>{t("history")}</h3>
-      <ol>{item.history.map((entry) => <li key={entry.version}>
-        <time dateTime={entry.created_at}>{date.format(new Date(entry.created_at))}</time> · {status(entry.status)}
-      </li>)}</ol>
+      {candidate ? <><SectionTitle>{t("history")}</SectionTitle>{history}</> : (
+        <details className="application-history">
+          <summary>{t("history")}</summary>
+          {history}
+        </details>
+      )}
     </article>
   );
 }
@@ -190,6 +205,14 @@ export function ApplicationsPanel({ candidate, locale }: { candidate: boolean; l
     retry: false,
     refetchInterval: 15000,
   });
+  const vacancies = new Map<string, Application[]>();
+  if (!candidate) {
+    for (const item of list.data ?? []) {
+      const group = vacancies.get(item.job_id);
+      if (group) group.push(item);
+      else vacancies.set(item.job_id, [item]);
+    }
+  }
   return (
     <main className="page">
       <h1 className="title">{t(candidate ? "mine" : "inbox")}</h1>
@@ -200,8 +223,17 @@ export function ApplicationsPanel({ candidate, locale }: { candidate: boolean; l
       {list.isPending && <p role="status">{t("loading")}</p>}
       {list.isError && <p role="alert">{requestError(list.error, t)}</p>}
       {list.isSuccess && list.data.length === 0 && <p>{t("empty")}</p>}
-      {list.isSuccess && list.data.map((item) => <ApplicationCard key={item.id} item={item}
-        candidate={candidate} locale={locale} queryKey={queryKey} skillName={skillName} />)}
+      {candidate && list.data?.map((item) => <ApplicationCard key={item.id} item={item}
+        candidate locale={locale} queryKey={queryKey} skillName={skillName} />)}
+      {Array.from(vacancies, ([jobId, items]) => (
+        <section key={jobId} aria-labelledby={`applications-${jobId}`} className="application-vacancy">
+          <h2 id={`applications-${jobId}`}>{items[0].job_title}</h2>
+          <div className="application-candidates">
+            {items.map((item) => <ApplicationCard key={item.id} item={item} jobTitle={items[0].job_title}
+              candidate={false} locale={locale} queryKey={queryKey} skillName={skillName} />)}
+          </div>
+        </section>
+      ))}
     </main>
   );
 }

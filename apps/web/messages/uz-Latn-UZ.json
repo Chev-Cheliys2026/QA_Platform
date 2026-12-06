@@ -658,6 +658,7 @@
   "jobs.noPreference": "Afzallik yo‘q",
   "jobs.preferredLanguages": "Tillar, vergul bilan ajrating",
   "jobs.updateMap": "Xaritani yangilash",
+  "applications.unnamedApplication": "Ismsiz ariza",
   "applications.snapshotCoverage": "Ariza vaqtidagi qamrov",
   "applications.missing": "Yetishmayotgan ko‘nikmalar",
   "applications.requestContact": "Kontaktni so‘rash",
