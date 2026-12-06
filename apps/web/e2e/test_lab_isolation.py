@@ -19,14 +19,17 @@ def mail(path: str, method: str = "GET") -> dict[str, object]:
         return json.loads(body) if method == "GET" and body else {}
 
 
-def verification_token() -> str:
+def verification_token(email: str) -> str:
     for _ in range(30):
         messages = mail("/api/v1/messages").get("messages")
-        if isinstance(messages, list) and messages:
-            message = mail(f"/api/v1/message/{messages[0]['ID']}")
-            match = re.search(r"#token=([^\s]+)", str(message.get("Text", "")))
-            if match:
-                return match.group(1)
+        if isinstance(messages, list):
+            for entry in messages:
+                if not any(recipient["Address"] == email for recipient in entry["To"]):
+                    continue
+                message = mail(f"/api/v1/message/{entry['ID']}")
+                match = re.search(r"#token=([^\s]+)", str(message.get("Text", "")))
+                if match:
+                    return match.group(1)
         time.sleep(1)
     raise AssertionError("verification delivery timeout")
 
@@ -48,7 +51,7 @@ def run() -> None:
         page.locator(".consent-check input").check()
         page.locator('button[type="submit"]').click()
         page.locator('[role="status"]').wait_for()
-        token = verification_token()
+        token = verification_token(email)
         page.goto(f"{APP_URL}/verify-email#token={token}")
         page.locator('button[type="submit"]').click()
         page.locator('[role="status"]').wait_for()

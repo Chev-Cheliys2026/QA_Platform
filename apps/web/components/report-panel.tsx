@@ -33,6 +33,7 @@ type Submission = {
   attempt_remaining: number;
   next_attempt_at: string | null;
   can_appeal: boolean;
+  revision_feedback: string | null;
   result: { band: string; total: number; criteria: Record<string, number>; notes: string; reproduced: boolean } | null;
 };
 
@@ -249,6 +250,12 @@ export function ReportPanel({ locale, session, reports, filterBuild, refundsAvai
             <p role="status">{t(entry.state)} · {t("version")} {entry.version}</p>
             <p>{t("remaining")} {entry.attempt_remaining}</p>
             {editable && <SubmissionAvailabilityNotice locale={locale} availability={entry} />}
+            {entry.revision_feedback && (
+              <div className="review-outcome" data-band="needs_revision">
+                <h4>{t("notes")}</h4>
+                <p className="review-notes">{entry.revision_feedback}</p>
+              </div>
+            )}
             {entry.result && (
               <div className="review-outcome" data-band={entry.result.band}>
                 <h4>{t(entry.result.band)}</h4>

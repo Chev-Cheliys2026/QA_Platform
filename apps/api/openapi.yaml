@@ -5232,6 +5232,10 @@ components:
           oneOf:
           - $ref: '#/components/schemas/Result'
           - type: 'null'
+        revision_feedback:
+          type:
+          - string
+          - 'null'
         can_appeal:
           type: boolean
       required:
@@ -5241,6 +5245,7 @@ components:
       - next_attempt_at
       - report
       - result
+      - revision_feedback
       - rubric
       - state
       - version

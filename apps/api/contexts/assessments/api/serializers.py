@@ -74,6 +74,7 @@ class SubmissionSerializer(CreatedSubmissionSerializer):
     attempt_remaining = serializers.IntegerField()
     next_attempt_at = serializers.DateTimeField(allow_null=True)
     result = ResultSerializer(allow_null=True)
+    revision_feedback = serializers.CharField(allow_null=True)
     can_appeal = serializers.BooleanField()
 
 
