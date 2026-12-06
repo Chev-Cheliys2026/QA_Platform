@@ -36,7 +36,7 @@ def test_booking_check_is_scoped_to_own_active_booking(monkeypatch: pytest.Monke
             return b'{"result":"blocked","private_field":"concealed"}'
 
     def respond(request: Request, **kwargs: Any) -> LabResponse:
-        assert request.data is not None
+        assert isinstance(request.data, bytes)
         calls.append(json.loads(request.data))
         return LabResponse()
 
