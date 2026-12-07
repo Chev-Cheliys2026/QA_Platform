@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { assessmentLabel } from "@/components/report-panel";
 import { ConfirmedSkillLevels, EvidenceIssuer, type VerifiedSkill } from "@/components/confirmed-skill-levels";
@@ -41,6 +41,15 @@ export function PassportPanel({ locale, labels }: Readonly<{ locale: Locale; lab
     const data = new FormData(event.currentTarget);
     addClaim.mutate({ skill_id: data.get("skillId"), level: data.get("level"), source: data.get("source") });
   }
+  const verified = useRef<HTMLElement>(null);
+  const loaded = passport.isSuccess && taxonomy.isSuccess;
+  useEffect(() => {
+    if (loaded && window.location.hash === "#verified-skills") {
+      verified.current?.focus({ preventScroll: true });
+      verified.current?.scrollIntoView();
+    }
+  }, [loaded]);
+
   if (passport.isPending || taxonomy.isPending) return <p role="status">{labels.loading}</p>;
   if (passport.isError || taxonomy.isError) return <p role="alert">{labels.error}</p>;
   const data = passport.data ?? { claimed: [], course: [], verified: [], evidence: [] };
@@ -54,7 +63,7 @@ export function PassportPanel({ locale, labels }: Readonly<{ locale: Locale; lab
       {tab === "employer" && <p className="privacy-note">{labels.employerExplanation}</p>}
       <section className="passport-section"><h2>{labels.claimed} · {data.claimed.length}</h2>{data.claimed.length ? data.claimed.map((claim) => <article className="skill-row" key={claim.id}><div><strong>{claim.name}</strong><p>{labels[claim.level]} · {labels[claim.source]}</p></div>{tab === "candidate" && <button onClick={() => removeClaim.mutate(claim.id)} type="button">{labels.remove}</button>}</article>) : <p>{labels.empty}</p>}</section>
       <section className="passport-section"><h2>{labels.course} · {data.course.length}</h2><p>{labels.courseEmpty}</p></section>
-      <section className="passport-section verified">
+      <section id="verified-skills" className="passport-section verified" ref={verified} tabIndex={-1}>
         <h2>{labels.verified} · {count}</h2>
         {tab === "candidate" && (
           <p><Link href="/jobs/opportunities">{translate(locale, "jobs.opportunities")}</Link></p>

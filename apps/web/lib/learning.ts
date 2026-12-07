@@ -1,5 +1,7 @@
 export const learningTopics = ["requirements", "test-cases", "bug-reports"] as const;
 
+export const requirementsLessonPath = "/learn/wiki/requirements";
+export const verifiedSkillsPath = "/passport#verified-skills";
 export const bookingPracticePath = "/lab/booking";
 export const bookingLabSlug = "booking-lab";
 export const refundsLabSlug = "booking-refunds-lab";
@@ -16,7 +18,9 @@ type JourneyReport = {
   result: { band: string } | null;
 };
 
-export function firstPracticeStep(lessons: readonly string[], reports: readonly JourneyReport[]) {
+export function firstPracticeStep(
+  lessons: readonly string[], reports: readonly JourneyReport[], startedRequirements = false,
+) {
   const report = reports.find((item) => isBookingBuild(item.report.build));
   switch (report?.state) {
     case "draft":
@@ -32,6 +36,7 @@ export function firstPracticeStep(lessons: readonly string[], reports: readonly 
       return report.result?.band === "pass" || report.result?.band === "excellent"
         ? "passport" : "feedback";
     default:
-      return lessons.includes("requirements") ? "practice" : "lesson";
+      if (lessons.includes("requirements")) return "practice";
+      return startedRequirements ? "lessonInProgress" : "lesson";
   }
 }

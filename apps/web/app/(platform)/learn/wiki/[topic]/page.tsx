@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { PlatformPageHeader } from "@/components/platform-page-header";
+import { rememberRequirementsVisit } from "./actions";
 import { WikiExercise } from "@/components/wiki-exercise";
 import { CompleteLesson } from "@/components/learning-progress";
 import { currentLocale } from "@/components/site-shell";
@@ -16,11 +18,11 @@ export default async function ReferenceArticle({ params }: { params: Promise<{ t
   const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
   return (
     <main className="page wiki-page">
-      <p className="eyebrow">{t("learn.wiki")}</p>
-      <h1 className="title">{t(`learn.${current}.title`)}</h1>
-      <p className="lede">{t(`learn.${current}.body`)}</p>
+      <PlatformPageHeader locale={locale} title={t(`learn.${current}.title`)}
+        description={t(`learn.${current}.body`)} parent={{ href: "/learn", label: "shell.learn" }} />
       <WikiExercise key={current} locale={locale} topic={current} />
-      <CompleteLesson locale={locale} lesson={current} />
+      <CompleteLesson locale={locale} lesson={current}
+        onStart={current === "requirements" ? rememberRequirementsVisit : undefined} />
       {current === "requirements" && (
         <section className="verification-path" aria-labelledby="wiki-practice">
           <h2 id="wiki-practice">{t("practice.booking.title")}</h2>
