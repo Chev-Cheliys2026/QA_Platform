@@ -42,8 +42,12 @@ class GatewayHandler(BaseHTTPRequestHandler):
                 if key.casefold() not in HOP_BY_HOP and key.casefold() != "content-length":
                     self.send_header(key, value)
             self.send_header("Content-Length", str(len(payload)))
-            self.end_headers()
-            self.wfile.write(payload)
+            try:
+                self.end_headers()
+                self.wfile.write(payload)
+            except (BrokenPipeError, ConnectionResetError):
+                # The browser cancelled after the upstream response was ready.
+                self.close_connection = True
         finally:
             connection.close()
 
