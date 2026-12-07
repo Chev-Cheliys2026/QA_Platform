@@ -16,14 +16,21 @@ const titles: Record<Mode, MessageKey> = {
   invitation: "auth.invitation.title",
 };
 
+const demoDescriptions: Partial<Record<Mode, MessageKey>> = {
+  register: "home.booking.registerBody",
+  verify: "home.booking.verifyBody",
+  login: "home.booking.loginBody",
+};
+
 export async function AuthPage({ mode }: Readonly<{ mode: Mode }>) {
   const locale = await currentLocale();
-  const fromDemo = mode === "register" && (await cookies()).get(bookingDemoCookie)?.value === bookingDemoCompleted;
+  const fromDemo = (await cookies()).get(bookingDemoCookie)?.value === bookingDemoCompleted;
+  const description = (fromDemo ? demoDescriptions[mode] : undefined) ?? "auth.body";
   return (
     <main className="page auth-page">
       <p className="eyebrow">{translate(locale, "auth.eyebrow")}</p>
       <h1 className="auth-title">{translate(locale, titles[mode])}</h1>
-      <p className="lede">{translate(locale, fromDemo ? "home.booking.registerBody" : "auth.body")}</p>
+      <p className="lede" id="auth-intro">{translate(locale, description)}</p>
       <AuthPanel
         labels={{
           login: translate(locale, "nav.login"),
