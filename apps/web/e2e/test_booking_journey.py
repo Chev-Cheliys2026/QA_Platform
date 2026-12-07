@@ -129,6 +129,8 @@ def verify_guest_mission(page: Page, screenshots: Path | None) -> Locator:
 
     expect(professional).to_have_attribute("aria-pressed", "true")
     expect(register).to_have_count(0)
+    if screenshots:
+        capture(page, screenshots, "landing-start")
     before.get_by_role("button").press("Space")
     expect(before).to_have_attribute("data-result", "free")
     assert not any(cookie["name"] == "qa_uz_booking_demo" for cookie in page.context.cookies())
@@ -173,12 +175,25 @@ def verify_guest_mission(page: Page, screenshots: Path | None) -> Locator:
     assert page.evaluate("fetch('/api/v1/me/passport').then(response => response.status)") == 401
     assert not any(cookie["name"] == "qa_uz_session" for cookie in page.context.cookies())
     page.remove_listener("request", capture_write)
+    if screenshots:
+        tab = page.context.new_page()
+        tab.goto(APP_URL)
+        expect(tab.locator('#booking-demo a[href="/register"]')).to_be_visible()
+        tab.close()
     return register
 
 
-def register_from_mission(page: Page, email: str, register: Locator) -> None:
+def register_from_mission(
+    page: Page, email: str, register: Locator, screenshots: Path | None
+) -> None:
     register.click()
     expect(page.locator("#auth-intro")).to_contain_text("Talablarni tahlil qilish")
+    if screenshots:
+        capture(page, screenshots, "register-mission")
+        page.go_back()
+        expect(register).to_be_visible()
+        register.click()
+        expect(page.locator("#auth-intro")).to_contain_text("Talablarni tahlil qilish")
     page.locator('[name="email"]').fill(email)
     page.locator('[name="password"]').fill(PASSWORD)
     page.locator(".consent-check input").check()
@@ -190,6 +205,16 @@ def register_from_mission(page: Page, email: str, register: Locator) -> None:
     assert link.path == "/verify-email" and link.fragment.startswith("token=")
     # Use the mail's exact path and fragment on the test gateway origin.
     verification_url = f"{APP_URL}{link.path}#{link.fragment}"
+    if screenshots:
+        page.goto(f"{APP_URL}/verify-email#token=invalid-demo-test-token")
+        with page.expect_response(lambda response: response.url.endswith("/auth/verify-email")) as invalid:
+            page.get_by_role("button", name="Emailni tasdiqlash", exact=True).click()
+        assert invalid.value.status == 400
+        expect(page.locator("form [role=alert]")).to_be_visible()
+        expect(page.locator('form a[href="/resend-verification"]')).to_be_visible()
+        assert not any(cookie["name"] == "qa_uz_session" for cookie in page.context.cookies())
+        page.goto(f"{APP_URL}/register")
+
     page.goto(verification_url)
     expect(page.locator("#auth-intro")).to_contain_text("talablarni tahlil qilish")
     expect(page.get_by_role("button", name="Emailni tasdiqlash", exact=True)).to_be_visible()
@@ -215,7 +240,7 @@ def register_from_mission(page: Page, email: str, register: Locator) -> None:
 def submit_booking_report(
     page: Page, email: str, screenshots: Path | None = None
 ) -> tuple[str, str]:
-    register_from_mission(page, email, verify_guest_mission(page, screenshots))
+    register_from_mission(page, email, verify_guest_mission(page, screenshots), screenshots)
 
     next_step = dashboard_action(page, "/learn/wiki/requirements", "Darsni boshlash")
     reason = page.locator("#first-practice-reason")
@@ -233,8 +258,12 @@ def submit_booking_report(
         expect(reason).not_to_contain_text("48 soatlik")
         # Return through the completed exercise in the same signed-in browser.
         page.goto(APP_URL)
-        for case_id in ("before", "boundary"):
-            page.locator(f'[data-case="{case_id}"]').get_by_role("button").click()
+        demo = page.locator("#booking-demo")
+        demo.locator('[data-case="boundary"]').get_by_role("button").click()
+        expect(demo.locator('[data-case="boundary"]')).to_have_attribute("data-result", "paid")
+        expect(demo.locator('a[href="/dashboard"]')).to_have_count(0)
+        demo.locator('[data-case="before"]').get_by_role("button").click()
+        expect(demo.locator('[data-case="before"]')).to_have_attribute("data-result", "free")
         page.locator('#booking-demo a[href="/dashboard"]').click()
         dashboard_action(page, "/learn/wiki/requirements", "Darsni boshlash")
         expect(reason).to_contain_text("48 soatlik")
@@ -353,7 +382,8 @@ def run() -> None:
     email = os.getenv("BOOKING_E2E_EMAIL") or f"booking-workbench-{uuid.uuid4().hex[:12]}@example.invalid"
     with sync_playwright() as playwright:
         browser = launch_browser(playwright)
-        page = browser.new_page(viewport={"width": 360, "height": 800}, reduced_motion="reduce")
+        context = browser.new_context(viewport={"width": 360, "height": 800}, reduced_motion="reduce")
+        page = context.new_page()
         output = os.getenv("BOOKING_SCREENSHOTS")
         verify_zoom_reflow(browser)
         submit_booking_report(page, email, Path(output) if output else None)

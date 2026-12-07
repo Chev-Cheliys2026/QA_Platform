@@ -7,7 +7,10 @@ from PIL import Image, ImageChops
 from playwright.sync_api import Page, expect
 
 VIEWPORTS = {"phone": (320, 800), "desktop": (1440, 900)}
-STATES = ("landing-demo", "landing-story", "booking-task", "dashboard-draft", "dashboard-first")
+STATES = (
+    "landing-start", "landing-demo", "landing-story", "register-mission",
+    "booking-task", "dashboard-draft", "dashboard-first",
+)
 CHANNEL_TOLERANCE = 24
 CHANGED_PIXEL_LIMIT = 0.003
 
@@ -29,7 +32,7 @@ def capture(page: Page, output: Path, state: str, selector: str | None = None) -
         )
         path = output / f"{state}-{device}.png"
         options = {"path": path, "animations": "disabled", "caret": "hide", "scale": "css"}
-        if state in ("landing-demo", "landing-story"):
+        if state.startswith("landing-"):
             page.screenshot(full_page=True, **options)
         else:
             target.screenshot(**options)
