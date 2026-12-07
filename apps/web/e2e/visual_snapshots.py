@@ -6,8 +6,8 @@ from pathlib import Path
 from PIL import Image, ImageChops
 from playwright.sync_api import Page, expect
 
-VIEWPORTS = {"phone": (360, 800), "desktop": (1440, 900)}
-STATES = ("landing-demo", "booking-task", "dashboard-draft", "dashboard-first")
+VIEWPORTS = {"phone": (320, 800), "desktop": (1440, 900)}
+STATES = ("landing-demo", "landing-story", "booking-task", "dashboard-draft", "dashboard-first")
 CHANNEL_TOLERANCE = 24
 CHANGED_PIXEL_LIMIT = 0.003
 
@@ -16,8 +16,6 @@ def capture(page: Page, output: Path, state: str, selector: str | None = None) -
     output.mkdir(parents=True, exist_ok=True)
     original_viewport = page.viewport_size
     for device, (width, height) in VIEWPORTS.items():
-        if device == "phone" and state != "landing-demo":
-            width = 320
         page.set_viewport_size({"width": width, "height": height})
         page.mouse.move(0, 0)
         page.evaluate("document.fonts.ready")
@@ -29,12 +27,12 @@ def capture(page: Page, output: Path, state: str, selector: str | None = None) -
         assert page.evaluate("document.documentElement.scrollWidth === innerWidth"), (
             f"{state}-{device} has horizontal overflow"
         )
-        target.screenshot(
-            path=output / f"{state}-{device}.png",
-            animations="disabled",
-            caret="hide",
-            scale="css",
-        )
+        path = output / f"{state}-{device}.png"
+        options = {"path": path, "animations": "disabled", "caret": "hide", "scale": "css"}
+        if state in ("landing-demo", "landing-story"):
+            page.screenshot(full_page=True, **options)
+        else:
+            target.screenshot(**options)
     if original_viewport:
         page.set_viewport_size(original_viewport)
 
@@ -44,10 +42,13 @@ def compare(actual_dir: Path, baseline_dir: Path) -> None:
     for state in STATES:
         for device in VIEWPORTS:
             name = f"{state}-{device}"
-            with (
-                Image.open(actual_dir / f"{name}.png") as actual_png,
-                Image.open(baseline_dir / f"{name}.png") as baseline_png,
-            ):
+            actual_path = actual_dir / f"{name}.png"
+            baseline_path = baseline_dir / f"{name}.png"
+            missing = [str(path) for path in (actual_path, baseline_path) if not path.is_file()]
+            if missing:
+                failures.append(f"{name}: missing {', '.join(missing)}")
+                continue
+            with Image.open(actual_path) as actual_png, Image.open(baseline_path) as baseline_png:
                 actual, baseline = actual_png.convert("RGB"), baseline_png.convert("RGB")
             if actual.size != baseline.size:
                 failures.append(f"{name}: expected size {baseline.size}, got {actual.size}")
