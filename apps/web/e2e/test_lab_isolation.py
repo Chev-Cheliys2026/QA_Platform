@@ -5,6 +5,8 @@ import time
 import urllib.request
 import uuid
 
+from urllib.parse import urlsplit
+
 from playwright.sync_api import sync_playwright
 
 APP_URL = os.getenv("E2E_BASE_URL", "http://app.localhost")
@@ -19,7 +21,7 @@ def mail(path: str, method: str = "GET") -> dict[str, object]:
         return json.loads(body) if method == "GET" and body else {}
 
 
-def verification_token(email: str) -> str:
+def verification_link(email: str) -> str:
     for _ in range(30):
         messages = mail("/api/v1/messages").get("messages")
         if isinstance(messages, list):
@@ -27,11 +29,15 @@ def verification_token(email: str) -> str:
                 if not any(recipient["Address"] == email for recipient in entry["To"]):
                     continue
                 message = mail(f"/api/v1/message/{entry['ID']}")
-                match = re.search(r"#token=([^\s]+)", str(message.get("Text", "")))
+                match = re.search(r"https?://[^\s]+/verify-email#token=[^\s]+", str(message.get("Text", "")))
                 if match:
-                    return match.group(1)
+                    return match.group(0)
         time.sleep(1)
     raise AssertionError("verification delivery timeout")
+
+
+def verification_token(email: str) -> str:
+    return urlsplit(verification_link(email)).fragment.removeprefix("token=")
 
 
 def run() -> None:

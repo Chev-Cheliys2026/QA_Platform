@@ -7,7 +7,7 @@ import uuid
 
 from playwright.sync_api import Browser, Page, expect, sync_playwright
 
-from test_booking_journey import dashboard_action, launch_browser, login, submit_booking_report
+from test_booking_journey import assert_no_evidence, dashboard_action, launch_browser, login, submit_booking_report
 from test_lab_isolation import APP_URL
 
 REVIEW_FEEDBACK = "Tekshiruv dalilida amaldagi natijani aniqroq yozing."
@@ -132,6 +132,10 @@ def verify_refunds_transition(candidate: Page) -> None:
     expect(evidence).to_have_count(1)
     expect(evidence).to_contain_text("Platforma tasdiqlagan")
     expect(evidence).to_contain_text("Boshlang‘ich")
+    items = get_api(candidate, "/me/passport")["evidence"]
+    assert len(items) == 1
+    assert items[0]["skill_slug"] == "requirements-analysis"
+    assert items[0]["issuer_type"] == "platform" and items[0]["status"] == "active"
     print("PASS successful review: passport evidence and a working refunds lab.", flush=True)
 
 
@@ -254,6 +258,7 @@ def run() -> None:
         report_id, title = submit_booking_report(returned, email)
         finalize_review(staff, reviewer, actors["reviewer_id"], report_id, title, revision=True)
         verify_revision(returned, report_id)
+        assert_no_evidence(returned)
         verify_qa_lead(browser, accepted, returned, actors)
         browser.close()
 

@@ -3,10 +3,11 @@
 import os
 import uuid
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from playwright.sync_api import Browser, Locator, Page, Playwright, expect, sync_playwright
 
-from test_lab_isolation import APP_URL, PASSWORD, verification_token
+from test_lab_isolation import APP_URL, PASSWORD, verification_link
 from visual_snapshots import capture
 
 
@@ -19,11 +20,15 @@ def launch_browser(playwright: Playwright) -> Browser:
     )
 
 
-def login(page: Page, email: str) -> None:
-    page.goto(f"{APP_URL}/login")
+def submit_login(page: Page, email: str) -> None:
     page.locator('[name="email"]').fill(email)
     page.locator('[name="password"]').fill(PASSWORD)
     page.locator('form button[type="submit"]').click()
+
+
+def login(page: Page, email: str) -> None:
+    page.goto(f"{APP_URL}/login")
+    submit_login(page, email)
     page.wait_for_url("**/dashboard")
 
 
@@ -94,28 +99,154 @@ def verify_locales(page: Page) -> None:
         dashboard_action(page, "/learn/wiki/requirements", action)
 
 
-def submit_booking_report(
-    page: Page, email: str, screenshots: Path | None = None
-) -> tuple[str, str]:
+def assert_no_evidence(page: Page) -> None:
+    passport = page.evaluate(
+        """async () => {
+          const response = await fetch('/api/v1/me/passport');
+          if (!response.ok) throw new Error(`Passport returned ${response.status}`);
+          return response.json();
+        }"""
+    )
+    assert passport["evidence"] == [] and passport["verified"] == []
+
+
+def verify_guest_mission(page: Page, screenshots: Path | None) -> Locator:
     page.goto(APP_URL)
+    assert page.evaluate("fetch('/api/v1/me/passport').then(response => response.status)") == 401
     demo = page.locator("#booking-demo")
-    demo.get_by_role("button").nth(0).click()
-    demo.get_by_role("button").nth(1).click()
+    story = demo.get_by_role("button", name="Hikoya", exact=True)
+    professional = demo.get_by_role("button", name="Ish vazifasi", exact=True)
+    before = demo.locator('[data-case="before"]')
+    boundary = demo.locator('[data-case="boundary"]')
+    results = demo.locator("[data-case] dd")
+    register = demo.locator('a[href="/register"]')
+    requests = []
+
+    def capture_write(request):
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            requests.append(request.method)
+    page.on("request", capture_write)
+
+    expect(professional).to_have_attribute("aria-pressed", "true")
+    expect(register).to_have_count(0)
     if screenshots:
-        capture(page, screenshots, "landing-demo", "#booking-demo")
-    demo.locator('a[href="/register"]').click()
+        capture(page, screenshots, "landing-start")
+    before.get_by_role("button").press("Space")
+    expect(before).to_have_attribute("data-result", "free")
+    assert not any(cookie["name"] == "qa_uz_booking_demo" for cookie in page.context.cookies())
+    story.press("Enter")
+    expect(story).to_be_focused()
+    assert story.evaluate("element => getComputedStyle(element).outlineStyle") == "solid"
+    expect(story).to_have_attribute("aria-pressed", "true")
+    expect(before).to_have_attribute("data-result", "free")
+    expect(register).to_have_count(0)
+
+    boundary.get_by_role("button").press("Enter")
+    expect(boundary).to_have_attribute("data-result", "paid")
+    expect(results).to_have_text(["Bepul", "Bepul", "Bepul", "To‘lov olindi"])
+    expect(demo.locator("#booking-next")).to_contain_text("24 soatlik")
+    expect(register).to_be_visible()
+    if screenshots:
+        capture(page, screenshots, "landing-story")
+
+    professional.press("Space")
+    expect(professional).to_have_attribute("aria-pressed", "true")
+    expect(results).to_have_text(["Bepul", "Bepul", "Bepul", "To‘lov olindi"])
+    expect(register).to_have_attribute("href", "/register")
+    if screenshots:
+        capture(page, screenshots, "landing-demo")
+        for button, locale, label, story_label, skill in (
+            ("RU", "ru-UZ", "Рабочая задача", "Сюжет", "Анализ требований"),
+            ("EN", "en", "Professional", "Story", "Requirements analysis"),
+            ("UZ", "uz-Latn-UZ", "Ish vazifasi", "Hikoya", "Talablarni tahlil qilish"),
+        ):
+            page.get_by_role("button", name=button, exact=True).click()
+            expect(page.locator("html")).to_have_attribute("lang", locale)
+            expect(page.locator(".home-example")).to_contain_text(skill)
+            expect(demo.get_by_role("button", name=label, exact=True)).to_have_attribute(
+                "aria-pressed", "true"
+            )
+            demo.get_by_role("button", name=story_label, exact=True).press("Space")
+            expect(before).to_have_attribute("data-result", "free")
+            expect(boundary).to_have_attribute("data-result", "paid")
+            expect(register).to_have_attribute("href", "/register")
+    markers = [cookie["value"] for cookie in page.context.cookies() if cookie["name"] == "qa_uz_booking_demo"]
+    assert markers == ["completed"] and not requests
+    assert page.evaluate("fetch('/api/v1/me/passport').then(response => response.status)") == 401
+    assert not any(cookie["name"] == "qa_uz_session" for cookie in page.context.cookies())
+    page.remove_listener("request", capture_write)
+    if screenshots:
+        tab = page.context.new_page()
+        tab.goto(APP_URL)
+        expect(tab.locator('#booking-demo a[href="/register"]')).to_be_visible()
+        tab.close()
+    return register
+
+
+def register_from_mission(
+    page: Page, email: str, register: Locator, screenshots: Path | None
+) -> None:
+    register.click()
+    expect(page.locator("#auth-intro")).to_contain_text("Talablarni tahlil qilish")
+    if screenshots:
+        expect(page.locator(".consent-check input")).to_be_enabled()
+        capture(page, screenshots, "register-mission")
+        page.go_back()
+        expect(register).to_be_visible()
+        register.click()
+        expect(page.locator("#auth-intro")).to_contain_text("Talablarni tahlil qilish")
     page.locator('[name="email"]').fill(email)
     page.locator('[name="password"]').fill(PASSWORD)
     page.locator(".consent-check input").check()
-    page.locator('form button[type="submit"]').click()
+    with page.expect_response(lambda response: response.url.endswith("/auth/register")) as registered:
+        page.locator('form button[type="submit"]').click()
+    assert registered.value.status == 202
     page.locator("form [role=status]").wait_for()
-    token = verification_token(email)
-    page.goto(f"{APP_URL}/verify-email#token={token}")
-    page.locator('form button[type="submit"]').click()
-    page.locator("form [role=status]").wait_for()
-    login(page, email)
+    link = urlsplit(verification_link(email))
+    assert link.path == "/verify-email" and link.fragment.startswith("token=")
+    # Use the mail's exact path and fragment on the test gateway origin.
+    verification_url = f"{APP_URL}{link.path}#{link.fragment}"
+    if screenshots:
+        page.goto(f"{APP_URL}/verify-email#token=invalid-demo-test-token")
+        with page.expect_response(lambda response: response.url.endswith("/auth/verify-email")) as invalid:
+            page.get_by_role("button", name="Emailni tasdiqlash", exact=True).click()
+        assert invalid.value.status == 400
+        expect(page.locator("form [role=alert]")).to_be_visible()
+        expect(page.locator('form a[href="/resend-verification"]')).to_be_visible()
+        assert not any(cookie["name"] == "qa_uz_session" for cookie in page.context.cookies())
+        page.goto(f"{APP_URL}/register")
+
+    page.goto(verification_url)
+    expect(page.locator("#auth-intro")).to_contain_text("talablarni tahlil qilish")
+    expect(page.get_by_role("button", name="Emailni tasdiqlash", exact=True)).to_be_visible()
+    page.goto(f"{APP_URL}/login")
+    with page.expect_response(lambda response: response.url.endswith("/auth/login")) as unconfirmed:
+        submit_login(page, email)
+    assert unconfirmed.value.status == 401
+    assert not any(cookie["name"] == "qa_uz_session" for cookie in page.context.cookies())
+
+    page.goto(verification_url)
+    with page.expect_response(lambda response: response.url.endswith("/auth/verify-email")) as verified:
+        page.get_by_role("button", name="Emailni tasdiqlash", exact=True).click()
+    assert verified.value.status == 200
+    expect(page.locator("form [role=status]")).to_have_text("Email tasdiqlandi.")
+    page.locator('form a[href="/login"]').click()
+    expect(page.locator("#auth-intro")).to_contain_text("Talablarni tahlil qilish")
+    submit_login(page, email)
+    page.wait_for_url("**/dashboard")
+    assert_no_evidence(page)
+    print("PASS guest demo, Mailpit link, explicit email confirmation, sign-in, and empty passport.", flush=True)
+
+
+def submit_booking_report(
+    page: Page, email: str, screenshots: Path | None = None
+) -> tuple[str, str]:
+    register_from_mission(page, email, verify_guest_mission(page, screenshots), screenshots)
 
     next_step = dashboard_action(page, "/learn/wiki/requirements", "Darsni boshlash")
+    reason = page.locator("#first-practice-reason")
+    expect(reason).to_contain_text("48 soatlik")
+    expect(reason).to_contain_text("24 soatlik")
     if screenshots:
         verify_navigation(page)
         dashboard_action(page, "/learn/wiki/requirements")
@@ -123,6 +254,20 @@ def submit_booking_report(
         expect(page.get_by_text("Hali ball olinmagan.", exact=True)).to_be_visible()
         expect(page.get_by_role("link", name="Bronlash · Pulni qaytarish", exact=True)).to_be_visible()
         capture(page, screenshots, "dashboard-first")
+        page.context.clear_cookies(name="qa_uz_booking_demo")
+        dashboard_action(page, "/learn/wiki/requirements", "Darsni boshlash")
+        expect(reason).not_to_contain_text("48 soatlik")
+        # Return through the completed exercise in the same signed-in browser.
+        page.goto(APP_URL)
+        demo = page.locator("#booking-demo")
+        demo.locator('[data-case="boundary"]').get_by_role("button").click()
+        expect(demo.locator('[data-case="boundary"]')).to_have_attribute("data-result", "paid")
+        expect(demo.locator('a[href="/dashboard"]')).to_have_count(0)
+        demo.locator('[data-case="before"]').get_by_role("button").click()
+        expect(demo.locator('[data-case="before"]')).to_have_attribute("data-result", "free")
+        page.locator('#booking-demo a[href="/dashboard"]').click()
+        dashboard_action(page, "/learn/wiki/requirements", "Darsni boshlash")
+        expect(reason).to_contain_text("48 soatlik")
     with page.expect_response(
         lambda response: response.request.method == "POST"
         and response.url.endswith("/learn/wiki/requirements")
@@ -135,7 +280,9 @@ def submit_booking_report(
     expect(breadcrumbs.locator('[aria-current="page"]')).to_have_text(
         page.get_by_role("heading", level=1).inner_text()
     )
-    dashboard_action(page, "/learn/wiki/requirements", "Darsni davom ettirish").click()
+    resume = dashboard_action(page, "/learn/wiki/requirements", "Darsni davom ettirish")
+    expect(reason).not_to_contain_text("48 soatlik")
+    resume.click()
     page.wait_for_url("**/learn/wiki/requirements")
     with page.expect_response(
         lambda response: response.request.method in ("POST", "PUT")
@@ -146,6 +293,13 @@ def submit_booking_report(
     dashboard_action(page, "/lab/booking", "Bronlash vazifasini ochish").click()
     page.wait_for_url("**/lab/booking")
     run_check = page.get_by_test_id("booking-run")
+    rule = page.locator('section[aria-labelledby="booking-brief"]')
+    expect(rule).to_contain_text("24 soat")
+    expect(rule).not_to_contain_text("48 soat")
+    expect(page.locator('input[name="booking-hours"]')).to_have_count(3)
+    assert page.locator('input[name="booking-hours"]').evaluate_all(
+        "(inputs) => inputs.map(input => input.value)"
+    ) == ["23", "24", "25"]
     expect(run_check).to_be_in_viewport()
     assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
     page.set_viewport_size({"width": 1440, "height": 900})
@@ -162,14 +316,21 @@ def submit_booking_report(
             run_check.click()
         assert check.value.ok
         assert set(check.value.json()) == {"result"}
-        expect(page.get_by_test_id(f"booking-result-{hours}")).to_be_visible()
+        result = page.get_by_test_id(f"booking-result-{hours}")
+        expect(result).to_be_visible()
+        expect(result.locator("dd").first).to_have_text(
+            "Bekor qilish rad etildi" if hours == 23 else "Bandlov bekor qilindi"
+        )
     assert len(page.context.pages) == 1
     mismatch = page.locator(".workbench-results li[data-mismatch=true]")
     expect(mismatch).to_have_count(1)
+    expected, actual = mismatch.locator("dd").all_text_contents()
+    assert expected != actual
     mismatch.get_by_role("button").click()
     form = page.locator("form.s4-form")
     expect(form.locator('[name="title"]')).to_be_focused()
-    assert form.locator('[name="expected"]').input_value() != form.locator('[name="actual"]').input_value()
+    expect(form.locator('[name="expected"]')).to_have_value(expected)
+    expect(form.locator('[name="actual"]')).to_have_value(actual)
     form.locator('[name="impact"]').fill("Mijoz bandlovni bekor qilish qoidasiga tayana olmaydi.")
     with page.expect_response(lambda response: "/lab-sessions/" in response.url and response.url.endswith("/submissions")) as saved:
         form.get_by_role("button", name="Qoralamani saqlash", exact=True).click()
@@ -178,6 +339,7 @@ def submit_booking_report(
     title = saved.value.json()["report"]["title"]
 
     next_step = dashboard_action(page, "/lab/booking#submissions-heading", "Qoralamaga qaytish")
+    expect(reason).not_to_contain_text("48 soatlik")
     if screenshots:
         capture(page, screenshots, "dashboard-draft", 'section[aria-labelledby="first-practice-title"]')
     next_step.click()
@@ -188,15 +350,43 @@ def submit_booking_report(
         draft.get_by_role("button", name="Tekshiruvga yuborish", exact=True).click()
     assert sent.value.ok and sent.value.json()["state"] == "submitted"
     dashboard_action(page, "/lab/booking#submissions-heading", "Hisobot holatini ko‘rish")
+    assert_no_evidence(page)
+    print("PASS 24-hour lab report submitted with no verified evidence.", flush=True)
     return report_id, title
+
+
+def verify_zoom_reflow(browser: Browser) -> None:
+    # A 1440px desktop at 200% zoom exposes 720 CSS px at device scale 2.
+    context = browser.new_context(
+        viewport={"width": 720, "height": 450}, device_scale_factor=2, reduced_motion="reduce"
+    )
+    page = context.new_page()
+    page.goto(APP_URL)
+    assert page.evaluate("innerWidth === 720 && devicePixelRatio === 2")
+    demo = page.locator("#booking-demo")
+    demo.get_by_role("button", name="Hikoya", exact=True).press("Space")
+    for case in demo.locator("[data-case]").all():
+        case.get_by_role("button").press("Enter")
+        expect(case.locator("dl")).to_be_visible()
+    cta = demo.locator('a[href="/register"]')
+    cta.press("Tab")
+    expect(cta).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+    assert demo.evaluate(
+        "element => parseFloat(getComputedStyle(element).animationDuration)"
+    ) <= 0.01
+    context.close()
+    print("PASS reflow at 200% scale, keyboard, and reduced motion.", flush=True)
 
 
 def run() -> None:
     email = os.getenv("BOOKING_E2E_EMAIL") or f"booking-workbench-{uuid.uuid4().hex[:12]}@example.invalid"
     with sync_playwright() as playwright:
         browser = launch_browser(playwright)
-        page = browser.new_page(viewport={"width": 360, "height": 800}, reduced_motion="reduce")
+        context = browser.new_context(viewport={"width": 360, "height": 800}, reduced_motion="reduce")
+        page = context.new_page()
         output = os.getenv("BOOKING_SCREENSHOTS")
+        verify_zoom_reflow(browser)
         submit_booking_report(page, email, Path(output) if output else None)
         print("Booking journey passed from landing to a submitted report.", flush=True)
         browser.close()
