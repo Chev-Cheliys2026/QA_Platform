@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 
 import { JobAccessPanel } from "@/components/job-access-panel";
 import { ComplaintForm } from "@/components/staff-operations-panel";
+import { PlatformPageHeader } from "@/components/platform-page-header";
 import { ApplyForm } from "@/components/applications-panel";
 import { apiRequest } from "@/lib/api";
 import { translate, type Locale, type MessageKey } from "@/lib/i18n";
@@ -294,10 +295,11 @@ export function JobsPanel({ locale, mode }: { locale: Locale; mode: Mode }) {
   const failure = results.error ?? organizations.error;
   return (
     <main className="page">
-      <h1 className="title">{t(mode)}</h1>
+      {mode === "public" ? <PlatformPageHeader locale={locale} title={t(mode)} /> : <h1 className="title">{t(mode)}</h1>}
       {(mode === "manage" || mode === "public") && (
         <p><Link href="/jobs/tasks">{translate(locale, "tasks.title")}</Link></p>
       )}
+      {mode === "public" && <p><Link href="/organizations">{translate(locale, "registration.title")}</Link></p>}
       {mode === "public" && <p>
         <Link href="/jobs/applications">{translate(locale, "applications.mine")}</Link>{" · "}
         <Link href="/jobs/opportunities">{t("opportunities")}</Link>

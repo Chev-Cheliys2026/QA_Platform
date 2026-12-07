@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 
 import { currentSession } from "@/lib/server-session";
+import { PlatformNavigation } from "@/components/platform-navigation";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { type Locale, type MessageKey, locales, resolveLocale, translate } from "@/lib/i18n";
 
@@ -23,31 +24,32 @@ export async function SiteHeader() {
     locales.map((candidate) => [candidate, translate(locale, localeNameKeys[candidate])]),
   ) as Record<Locale, string>;
 
+  const t = (key: MessageKey) => translate(locale, key);
   return (
-    <header className="site-header">
-      <Link className="brand" href="/">
-        {translate(locale, "brand.name")}
-      </Link>
-      <nav aria-label={translate(locale, "brand.name")} className="site-nav">
-        {session ? <>
-          <Link href="/dashboard">{translate(locale, "nav.dashboard")}</Link>
-          <Link href="/lab">{translate(locale, "nav.lab")}</Link>
-          <Link href="/passport">{translate(locale, "nav.passport")}</Link>
-          <Link href="/jobs">{translate(locale, "jobs.public")}</Link>
-          <Link href="/organizations">{translate(locale, "registration.title")}</Link>
-          {session.is_employer && <Link href="/jobs/manage">{translate(locale, "jobs.manage")}</Link>}
-          {(session.is_reviewer || session.is_staff) && <Link href="/review">{translate(locale, "assessment.reviewQueue")}</Link>}
-          <Link href="/account/profile">{translate(locale, "nav.candidate")}</Link>
-        </> : <>
-          <Link href="/register">{translate(locale, "auth.register.title")}</Link>
-          <Link href="/login">{translate(locale, "nav.login")}</Link>
-        </>}
-      </nav>
-      <LanguageSwitcher
-        label={translate(locale, "locale.label")}
-        locale={locale}
-        names={names}
-      />
+    <header className={session ? "site-header platform-header" : "site-header"}>
+      {session && <a href="#main-content" className="platform-skip">{t("shell.skip")}</a>}
+      <Link className="brand" href="/">{t("brand.name")}</Link>
+      {session ? <PlatformNavigation label={t("shell.navigation")} menu={t("shell.menu")} items={[
+        { href: "/dashboard", label: t("shell.today"), primary: true },
+        { href: "/learn", label: t("shell.learn"), primary: true },
+        { href: "/lab", label: t("shell.practice") },
+        { href: "/passport", label: t("shell.evidence") },
+        { href: "/jobs", label: t("shell.career") },
+        { href: "/account/profile", section: "/account", label: t("shell.profile") },
+        ...(session.is_employer ? [
+          { href: "/organizations", label: t("registration.title") },
+          { href: "/jobs/manage", label: t("jobs.manage") },
+        ] : []),
+        ...(session.is_reviewer || session.is_staff ? [
+          { href: "/review", label: t("assessment.reviewQueue") },
+        ] : []),
+      ]} /> : (
+        <nav aria-label={t("brand.name")} className="site-nav">
+          <Link href="/register">{t("auth.register.title")}</Link>
+          <Link href="/login">{t("nav.login")}</Link>
+        </nav>
+      )}
+      <LanguageSwitcher label={t("locale.label")} locale={locale} names={names} />
     </header>
   );
 }
