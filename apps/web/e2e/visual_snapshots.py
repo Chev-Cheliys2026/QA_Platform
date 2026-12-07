@@ -15,6 +15,33 @@ CHANNEL_TOLERANCE = 24
 CHANGED_PIXEL_LIMIT = 0.003
 
 
+def assert_no_horizontal_overflow(page: Page, state: str, device: str) -> None:
+    """Reserve a classic scrollbar gutter so headless Chromium matches Windows."""
+    page.evaluate(
+        "document.documentElement.style.setProperty('scrollbar-gutter', 'stable')"
+    )
+    try:
+        inner_width, content_width, viewport_width = page.evaluate(
+            """() => [
+                innerWidth,
+                document.documentElement.scrollWidth,
+                document.documentElement.clientWidth,
+            ]"""
+        )
+        assert viewport_width < inner_width, (
+            f"{state}-{device} did not reserve a classic scrollbar gutter: "
+            f"innerWidth={inner_width}, clientWidth={viewport_width}"
+        )
+        assert content_width <= viewport_width, (
+            f"{state}-{device} has horizontal overflow with a reserved scrollbar gutter: "
+            f"innerWidth={inner_width}, scrollWidth={content_width}, clientWidth={viewport_width}"
+        )
+    finally:
+        page.evaluate(
+            "document.documentElement.style.removeProperty('scrollbar-gutter')"
+        )
+
+
 def capture(page: Page, output: Path, state: str, selector: str | None = None) -> None:
     output.mkdir(parents=True, exist_ok=True)
     original_viewport = page.viewport_size
@@ -28,12 +55,7 @@ def capture(page: Page, output: Path, state: str, selector: str | None = None) -
         else:
             page.evaluate("window.scrollTo(0, 0)")
         page.wait_for_function("(width) => innerWidth === width", arg=width)
-        content_width, viewport_width = page.evaluate(
-            "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]"
-        )
-        assert content_width <= viewport_width, (
-            f"{state}-{device} has horizontal overflow: {content_width} > {viewport_width}"
-        )
+        assert_no_horizontal_overflow(page, state, device)
         path = output / f"{state}-{device}.png"
         options = {"path": path, "animations": "disabled", "caret": "hide", "scale": "css"}
         if state.startswith("landing-"):
