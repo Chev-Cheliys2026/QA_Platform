@@ -189,6 +189,7 @@ def register_from_mission(
     register.click()
     expect(page.locator("#auth-intro")).to_contain_text("Talablarni tahlil qilish")
     if screenshots:
+        expect(page.locator(".consent-check input")).to_be_enabled()
         capture(page, screenshots, "register-mission")
         page.go_back()
         expect(register).to_be_visible()
