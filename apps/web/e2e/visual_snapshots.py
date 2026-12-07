@@ -27,8 +27,12 @@ def capture(page: Page, output: Path, state: str, selector: str | None = None) -
             expect(page.locator(selector)).to_be_visible()
         else:
             page.evaluate("window.scrollTo(0, 0)")
-        assert page.evaluate("document.documentElement.scrollWidth === innerWidth"), (
-            f"{state}-{device} has horizontal overflow"
+        page.wait_for_function("(width) => innerWidth === width", arg=width)
+        content_width, viewport_width = page.evaluate(
+            "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]"
+        )
+        assert content_width <= viewport_width, (
+            f"{state}-{device} has horizontal overflow: {content_width} > {viewport_width}"
         )
         path = output / f"{state}-{device}.png"
         options = {"path": path, "animations": "disabled", "caret": "hide", "scale": "css"}
