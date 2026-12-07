@@ -166,7 +166,7 @@ def run() -> None:
 
         mark("Uzbek introduction and reference links")
         goto_ready(page, "/dashboard")
-        page.locator('main a[href="/learn"]').click()
+        page.locator('header nav a[href="/learn"]').click()
         page.wait_for_url("**/learn")
         assert page.locator("main h1").inner_text() == "Boshlovchilar uchun QA amaliyoti"
         for topic in ("requirements", "test-cases", "bug-reports"):
