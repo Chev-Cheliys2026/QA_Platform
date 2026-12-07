@@ -7,7 +7,7 @@ import uuid
 
 from playwright.sync_api import Browser, Page, expect, sync_playwright
 
-from test_booking_journey import launch_browser, login, submit_booking_report
+from test_booking_journey import dashboard_action, launch_browser, login, submit_booking_report
 from test_lab_isolation import APP_URL
 
 REVIEW_FEEDBACK = "Tekshiruv dalilida amaldagi natijani aniqroq yozing."
@@ -71,9 +71,8 @@ def finalize_review(
 
 
 def verify_revision(candidate: Page, report_id: str) -> None:
-    candidate.goto(f"{APP_URL}/dashboard")
-    candidate.get_by_role(
-        "link", name="Izohlarni ko‘rish va hisobotni tuzatish", exact=True
+    dashboard_action(
+        candidate, "/lab/booking#submissions-heading", "Izohlarni ko‘rish va hisobotni tuzatish"
     ).click()
     candidate.wait_for_url("**/lab/booking#submissions-heading")
     notes = candidate.get_by_text(REVIEW_FEEDBACK, exact=True)
@@ -102,8 +101,9 @@ def verify_revision(candidate: Page, report_id: str) -> None:
     assert revised["revision_feedback"] == REVIEW_FEEDBACK
     assert revised["result"] is None
 
-    candidate.goto(f"{APP_URL}/dashboard")
-    candidate.get_by_role("link", name="Tuzatilgan hisobotni ochish", exact=True).click()
+    dashboard_action(
+        candidate, "/lab/booking#submissions-heading", "Tuzatilgan hisobotni ochish"
+    ).click()
     expect(notes).to_be_visible()
     expect(submit).to_be_disabled()
     candidate.get_by_role("button", name="Hisobotni tuzatish", exact=True).click()
@@ -112,8 +112,11 @@ def verify_revision(candidate: Page, report_id: str) -> None:
 
 
 def verify_refunds_transition(candidate: Page) -> None:
-    candidate.goto(f"{APP_URL}/dashboard")
-    candidate.get_by_role("link", name=REFUNDS_ACTION, exact=True).click()
+    dashboard_action(candidate, f"/lab#lab-{REFUNDS_SLUG}", REFUNDS_ACTION)
+    candidate.locator('.review-links a[href="/passport#verified-skills"]').click()
+    candidate.wait_for_url("**/passport#verified-skills")
+    expect(candidate.locator("#verified-skills .skill-row")).to_be_in_viewport()
+    dashboard_action(candidate, f"/lab#lab-{REFUNDS_SLUG}", REFUNDS_ACTION).click()
     candidate.wait_for_url(f"**/lab#lab-{REFUNDS_SLUG}")
     refunds = candidate.locator(f'[data-lab="{REFUNDS_SLUG}"]')
     refunds.locator('a[href="#lab-session-controls"]').click()

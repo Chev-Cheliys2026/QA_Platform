@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -10,7 +10,7 @@ import { LabUnlockRequirements } from "@/components/lab-unlock-requirements";
 import { useReportSubmissions } from "@/components/report-panel";
 import { type LabCatalogEntry, labCatalogKey } from "@/lib/lab-unlocks";
 import { dictionaries, type Locale, type MessageKey, translate } from "@/lib/i18n";
-import { bookingPracticePath, bookingReportsPath, firstPracticeStep, learningTopics, refundsLabPath, refundsLabSlug } from "@/lib/learning";
+import { bookingPracticePath, bookingReportsPath, firstPracticeStep, learningTopics, refundsLabPath, refundsLabSlug, requirementsLessonPath, verifiedSkillsPath } from "@/lib/learning";
 
 const path = "/me/learning-progress";
 const queryKey = ["personal-learning-progress"];
@@ -91,48 +91,87 @@ function useProgress() {
 }
 
 const firstPracticeLinks = {
-  lesson: "/learn/wiki/requirements",
+  lesson: requirementsLessonPath,
+  lessonInProgress: requirementsLessonPath,
   practice: bookingPracticePath,
   draft: bookingReportsPath,
   review: bookingReportsPath,
   feedback: bookingReportsPath,
   revision: bookingReportsPath,
   revisionDraft: bookingReportsPath,
-  passport: "/passport",
+  passport: verifiedSkillsPath,
 } as const;
 
-export function FirstPracticePanel({ locale, fromBookingDemo }: { locale: Locale; fromBookingDemo: boolean }) {
+const evidenceSteps = ["lesson", "practice", "review", "evidence"] as const;
+const stepBeforeEvidence = {
+  lesson: "lesson",
+  lessonInProgress: "lesson",
+  practice: "practice",
+  draft: "practice",
+  review: "review",
+  feedback: "review",
+  revision: "review",
+  revisionDraft: "review",
+  passport: "evidence",
+} as const;
+
+export function FirstPracticePanel({ locale, fromBookingDemo, startedRequirements }: {
+  locale: Locale;
+  fromBookingDemo: boolean;
+  startedRequirements: boolean;
+}) {
   const progress = useProgress();
   const reports = useReportSubmissions();
-  const step = progress.data && reports.data ? firstPracticeStep(progress.data.lessons, reports.data) : null;
+  const step = progress.data && reports.data ? firstPracticeStep(progress.data.lessons, reports.data, startedRequirements) : null;
   const catalog = useQuery({
     queryKey: labCatalogKey,
     queryFn: () => apiRequest<LabCatalogEntry[]>("/labs"),
     enabled: step === "passport",
   });
-  if (progress.isError || reports.isError) {
-    return <div role="alert">
-      <p>{translate(locale, "progress.error")}</p>
+  const error = progress.error ?? reports.error;
+  if (error) {
+    if (error.message === "unauthenticated" || error.message === "forbidden") {
+      return <div className="dashboard-next" role="alert">
+        <p>{translate(locale, error.message === "unauthenticated" ? "shell.sessionExpired" : "shell.denied")}</p>
+        {error.message === "unauthenticated" && <Link href="/login">{translate(locale, "nav.login")}</Link>}
+      </div>;
+    }
+    return <div className="dashboard-next" role="alert">
+      <p>{translate(locale, error.message === "rate_limited" ? "shell.rateLimited" : "progress.error")}</p>
       <button type="button" onClick={() => { void progress.refetch(); void reports.refetch(); }}>
         {translate(locale, "progress.retry")}
       </button>
     </div>;
   }
   if (!step) {
-    return <p role="status">{translate(locale, "progress.loading")}</p>;
+    return <p className="dashboard-next" role="status">{translate(locale, "progress.loading")}</p>;
   }
   const refundsAvailable = step === "passport" && catalog.data?.some(({ slug, locked }) => slug === refundsLabSlug && !locked);
+  if (step === "passport" && catalog.isPending) {
+    return <p className="dashboard-next" role="status">{translate(locale, "progress.loading")}</p>;
+  }
   const mainAction = refundsAvailable ? "firstPractice.refunds" : `firstPractice.${step}` as const;
   const body = fromBookingDemo && step === "lesson" ? "home.booking.resume" : `${mainAction}.body` as const;
   return (
-    <section aria-labelledby="first-practice-title">
+    <section className="dashboard-next" aria-labelledby="first-practice-title">
       <h2 id="first-practice-title">{translate(locale, "firstPractice.title")}</h2>
-      <p>{translate(locale, body)}</p>
-      <Link className="journey-primary" href={refundsAvailable ? refundsLabPath : firstPracticeLinks[step]}>
+      <p id="first-practice-reason">{translate(locale, body)}</p>
+      <Link className="journey-primary" aria-describedby="first-practice-reason"
+        href={refundsAvailable ? refundsLabPath : firstPracticeLinks[step]}>
         {translate(locale, `${mainAction}.action`)}
       </Link>
+      <ol className="dashboard-evidence-steps" aria-label={translate(locale, "shell.evidencePath")}>
+        {evidenceSteps.map((phase, index) => (
+          <li key={phase} aria-current={phase === stepBeforeEvidence[step] ? "step" : undefined}>
+            {index < evidenceSteps.indexOf(stepBeforeEvidence[step]) && <span className="sr-only">
+              {translate(locale, "shell.phaseComplete")}{" "}
+            </span>}
+            {translate(locale, `shell.phase.${phase}`)}
+          </li>
+        ))}
+      </ol>
       {step === "passport" && <div className="review-links">
-        {refundsAvailable && <Link href="/passport">{translate(locale, "firstPractice.passport.action")}</Link>}
+        {refundsAvailable && <Link href={verifiedSkillsPath}>{translate(locale, "firstPractice.passport.action")}</Link>}
         <Link href={bookingReportsPath}>{translate(locale, "firstPractice.feedback.action")}</Link>
       </div>}
     </section>
@@ -198,7 +237,11 @@ export function LearningProgressPanel({ locale }: { locale: Locale }) {
   );
 }
 
-export function CompleteLesson({ lesson, locale }: { lesson: Lesson; locale: Locale }) {
+export function CompleteLesson({ lesson, locale, onStart }: {
+  lesson: Lesson;
+  locale: Locale;
+  onStart?: () => Promise<void>;
+}) {
   const progress = useProgress();
   const query = useQueryClient();
   const completion = useMutation({
@@ -212,6 +255,11 @@ export function CompleteLesson({ lesson, locale }: { lesson: Lesson; locale: Loc
       void query.invalidateQueries({ queryKey: labCatalogKey });
     },
   });
+  const needsResume = Boolean(progress.data && !progress.data.lessons.includes(lesson));
+  useEffect(() => {
+    if (needsResume && onStart) void onStart().catch(() => undefined);
+  }, [needsResume, onStart]);
+
   if (progress.data?.lessons.includes(lesson)) {
     return <p role="status">{translate(locale, "progress.complete")}</p>;
   }

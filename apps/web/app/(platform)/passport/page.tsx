@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { PlatformPageHeader } from "@/components/platform-page-header";
 import { currentLocale } from "@/components/site-shell";
 import { PassportPanel } from "@/components/passport-panel";
 import { type MessageKey, translate } from "@/lib/i18n";
@@ -11,9 +12,8 @@ export default async function PassportPage() {
   const labels = Object.fromEntries(keys.map((key) => [key, translate(locale, `passport.${key}` as MessageKey)]));
   return (
     <main className="page passport-page">
-      <p className="eyebrow">{translate(locale, "passport.eyebrow")}</p>
-      <h1 className="title">{translate(locale, "passport.title")}</h1>
-      <p className="lede">{translate(locale, "passport.body")}</p>
+      <PlatformPageHeader locale={locale} title={translate(locale, "passport.title")}
+        description={translate(locale, "passport.body")} />
       <section className="verification-path">
         <h2>{translate(locale, "journey.courseTitle")}</h2>
         <ol>

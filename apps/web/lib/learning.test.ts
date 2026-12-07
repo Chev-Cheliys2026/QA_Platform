@@ -7,7 +7,8 @@ const booking = { build: "booking-lab@1.1.0-17" };
 describe("first booking practice", () => {
   it("starts with the lesson, then opens the matching lab", () => {
     expect(firstPracticeStep([], [])).toBe("lesson");
-    expect(firstPracticeStep(["requirements"], [])).toBe("practice");
+    expect(firstPracticeStep([], [], true)).toBe("lessonInProgress");
+    expect(firstPracticeStep(["requirements"], [], true)).toBe("practice");
   });
 
   it("keeps the learner on the booking task even when another lab has newer work", () => {

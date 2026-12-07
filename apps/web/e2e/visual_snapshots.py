@@ -7,7 +7,7 @@ from PIL import Image, ImageChops
 from playwright.sync_api import Page, expect
 
 VIEWPORTS = {"phone": (360, 800), "desktop": (1440, 900)}
-STATES = ("landing-demo", "booking-task", "dashboard-draft")
+STATES = ("landing-demo", "booking-task", "dashboard-draft", "dashboard-first")
 CHANNEL_TOLERANCE = 24
 CHANGED_PIXEL_LIMIT = 0.003
 
@@ -16,6 +16,8 @@ def capture(page: Page, output: Path, state: str, selector: str | None = None) -
     output.mkdir(parents=True, exist_ok=True)
     original_viewport = page.viewport_size
     for device, (width, height) in VIEWPORTS.items():
+        if device == "phone" and state != "landing-demo":
+            width = 320
         page.set_viewport_size({"width": width, "height": height})
         page.mouse.move(0, 0)
         page.evaluate("document.fonts.ready")

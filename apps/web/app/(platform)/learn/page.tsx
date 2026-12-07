@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { PlatformPageHeader } from "@/components/platform-page-header";
 import { currentLocale } from "@/components/site-shell";
 import { translate } from "@/lib/i18n";
 import { learningTopics } from "@/lib/learning";
@@ -9,11 +10,9 @@ export default async function LearningPage() {
   const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
   return (
     <main className="page wiki-page">
-      <header className="wiki-hero">
-      <h1 className="title">{t("learn.title")}</h1>
-      <p className="lede">{t("learn.intro")}</p>
-      <a href="#wiki-topics">{t("wiki.start")}</a>
-      </header>
+      <PlatformPageHeader locale={locale} title={t("learn.title")} description={t("learn.intro")}>
+        <a href="#wiki-topics">{t("wiki.start")}</a>
+      </PlatformPageHeader>
       <h2 id="wiki-topics">{t("learn.wiki")}</h2>
       <ol className="wiki-grid">
         {learningTopics.map((topic) => (

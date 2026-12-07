@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { PlatformPageHeader } from "@/components/platform-page-header";
 
 import { LabPanel } from "@/components/lab-panel";
 import { currentLocale } from "@/components/site-shell";
@@ -9,11 +9,9 @@ export default async function BookingPracticePage() {
   const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
   return (
     <main className="page booking-workspace">
-      <header>
-        <Link href="/lab">{t("journey.catalogTitle")}</Link>
-        <h1 className="title">{t("practice.booking.title")}</h1>
-        <p className="lede">{t("journey.booking")} · {t("passport.beginner")}</p>
-      </header>
+      <PlatformPageHeader locale={locale} title={t("practice.booking.title")}
+        description={`${t("journey.booking")} · ${t("passport.beginner")}`}
+        parent={{ href: "/lab", label: "shell.practice" }} />
       <LabPanel locale={locale} bookingWorkspace />
     </main>
   );

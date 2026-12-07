@@ -22,7 +22,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         <QueryProvider>
           <SiteHeader />
-          {children}
+          <div id="main-content" tabIndex={-1}>{children}</div>
         </QueryProvider>
       </body>
     </html>
