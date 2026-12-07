@@ -13,33 +13,29 @@ STATES = (
 )
 CHANNEL_TOLERANCE = 24
 CHANGED_PIXEL_LIMIT = 0.003
+CLASSIC_SCROLLBAR_WIDTH = 15
 
 
-def assert_no_horizontal_overflow(page: Page, state: str, device: str) -> None:
-    """Reserve a classic scrollbar gutter so headless Chromium matches Windows."""
-    page.evaluate(
-        "document.documentElement.style.setProperty('scrollbar-gutter', 'stable')"
-    )
+def assert_no_horizontal_overflow(
+    page: Page, state: str, device: str, width: int, height: int
+) -> None:
+    """Model the content width left by a classic non-overlay scrollbar."""
+    available_width = width - CLASSIC_SCROLLBAR_WIDTH
+    page.set_viewport_size({"width": available_width, "height": height})
     try:
-        inner_width, content_width, viewport_width = page.evaluate(
-            """() => [
-                innerWidth,
-                document.documentElement.scrollWidth,
-                document.documentElement.clientWidth,
-            ]"""
+        page.wait_for_function(
+            "(expected) => innerWidth === expected", arg=available_width
         )
-        assert viewport_width < inner_width, (
-            f"{state}-{device} did not reserve a classic scrollbar gutter: "
-            f"innerWidth={inner_width}, clientWidth={viewport_width}"
+        content_width, viewport_width = page.evaluate(
+            "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]"
         )
         assert content_width <= viewport_width, (
-            f"{state}-{device} has horizontal overflow with a reserved scrollbar gutter: "
-            f"innerWidth={inner_width}, scrollWidth={content_width}, clientWidth={viewport_width}"
+            f"{state}-{device} has horizontal overflow at the content width left by "
+            f"a classic scrollbar: scrollWidth={content_width}, clientWidth={viewport_width}"
         )
     finally:
-        page.evaluate(
-            "document.documentElement.style.removeProperty('scrollbar-gutter')"
-        )
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_function("(expected) => innerWidth === expected", arg=width)
 
 
 def capture(page: Page, output: Path, state: str, selector: str | None = None) -> None:
@@ -55,7 +51,7 @@ def capture(page: Page, output: Path, state: str, selector: str | None = None) -
         else:
             page.evaluate("window.scrollTo(0, 0)")
         page.wait_for_function("(width) => innerWidth === width", arg=width)
-        assert_no_horizontal_overflow(page, state, device)
+        assert_no_horizontal_overflow(page, state, device, width, height)
         path = output / f"{state}-{device}.png"
         options = {"path": path, "animations": "disabled", "caret": "hide", "scale": "css"}
         if state.startswith("landing-"):
