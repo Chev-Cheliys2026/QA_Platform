@@ -31,8 +31,8 @@ class GatewayTests(unittest.TestCase):
         response.read.return_value = b"result"
         return response
 
-    def test_cancelled_client_does_not_report_server_error(self):
-        # NFR-007: cancel after the gateway has received the upstream response.
+    def test_tc_nfr_004_cancelled_client_does_not_report_server_error(self):
+        """TC-NFR-004 [NFR-007]: A real downstream TCP reset produces no server error."""
         ready = threading.Event()
         disconnects = []
         errors = []
@@ -75,7 +75,8 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(errors, [])
 
     @patch("gateway.http.client.HTTPConnection")
-    def test_client_broken_pipe_closes_the_request(self, upstream):
+    def test_tc_nfr_005_client_broken_pipe_closes_the_request(self, upstream):
+        """TC-NFR-005 [NFR-007]: A downstream broken pipe closes the request."""
         self.upstream(upstream)
         handler = self.handler()
         handler.wfile = Mock()
@@ -85,7 +86,8 @@ class GatewayTests(unittest.TestCase):
         upstream.return_value.close.assert_called_once()
 
     @patch("gateway.http.client.HTTPConnection")
-    def test_upstream_transport_errors_propagate(self, upstream):
+    def test_tc_nfr_006_upstream_transport_errors_propagate(self, upstream):
+        """TC-NFR-006 [NFR-007]: Upstream transport errors remain visible."""
         response = self.upstream(upstream)
         for error in (TimeoutError, BrokenPipeError, ConnectionResetError):
             with self.subTest(error=error):
@@ -97,7 +99,8 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(upstream.return_value.close.call_count, 3)
 
     @patch("gateway.http.client.HTTPConnection")
-    def test_http_error_response_is_forwarded(self, upstream):
+    def test_tc_nfr_007_http_error_response_is_forwarded(self, upstream):
+        """TC-NFR-007 [NFR-007]: A valid upstream HTTP error response still reaches the client."""
         self.upstream(upstream, status=503)
         handler = self.handler()
         handler._proxy()
@@ -106,7 +109,8 @@ class GatewayTests(unittest.TestCase):
         upstream.return_value.close.assert_called_once()
 
     @patch("gateway.http.client.HTTPConnection")
-    def test_other_client_write_errors_propagate(self, upstream):
+    def test_tc_nfr_008_other_client_write_errors_propagate(self, upstream):
+        """TC-NFR-008 [NFR-007]: Unexpected downstream write failures remain visible."""
         self.upstream(upstream)
         handler = self.handler()
         handler.end_headers.side_effect = OSError("unexpected response write failure")
