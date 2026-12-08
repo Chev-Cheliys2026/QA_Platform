@@ -165,7 +165,16 @@ jobs:
           actors="$(docker compose exec -T api python manage.py shell -v 0 < apps/api/fixtures/seed_booking_review_actors.py)"
           printf '%s' "$actors" | docker compose --profile checks run --rm -T -e BOOKING_E2E_EMAIL="$booking_email" lab-e2e python test_booking_review.py
       - name: Verify the sandbox clarifying-question trainer
-        run: docker compose --profile checks run --rm lab-e2e python test_trainer_px5.py
+        run: |
+          mkdir -p "$RUNNER_TEMP/trainer-screenshots"
+          docker compose --profile checks run --rm -e TRAINER_SCREENSHOTS=/screenshots \
+            -v "$RUNNER_TEMP/trainer-screenshots:/screenshots" lab-e2e python test_trainer_px5.py
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: trainer-screenshots
+          path: ${{ runner.temp }}/trainer-screenshots
+          if-no-files-found: ignore
       - name: Verify lab cleanup survives worker death
         run: sh scripts/chaos_lab_cleanup.sh
       - if: always()

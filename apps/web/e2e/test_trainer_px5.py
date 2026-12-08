@@ -1,7 +1,9 @@
 """TC-LRN-007: both PX5 scenarios work through the same sandbox UI."""
 
+import os
 import re
 import uuid
+from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -12,6 +14,7 @@ from test_booking_journey import (
     verify_guest_mission,
 )
 from test_lab_isolation import APP_URL
+from visual_snapshots import capture
 
 
 def run() -> None:
@@ -24,6 +27,26 @@ def run() -> None:
         page.get_by_role("link", name="Aniqlashtiruvchi savollar mashqi").click()
         expect(page.locator("#sandbox-history-title")).to_be_visible()
         expect(page.get_by_text("Hali urinish yo‘q.")).to_be_visible()
+        output = os.environ.get("TRAINER_SCREENSHOTS")
+        screenshots = Path(output) if output else None
+        if screenshots:
+            capture(page, screenshots, "trainer-empty", ".sandbox-trainer")
+
+        def fail_start(route):
+            if route.request.method == "POST":
+                route.abort()
+            else:
+                route.continue_()
+
+        start = page.get_by_role("button", name=re.compile("^Yangi urinish.*Mashg‘ulotni ko‘chirish$"))
+        page.route("**/api/v1/me/trainer-attempts", fail_start)
+        try:
+            start.press("Enter")
+            expect(page.get_by_role("alert")).to_contain_text("So‘rov bajarilmadi")
+            if screenshots:
+                capture(page, screenshots, "trainer-error", ".sandbox-trainer")
+        finally:
+            page.unroute("**/api/v1/me/trainer-attempts", fail_start)
         for scenario, choice, fragment in (
             ("Mashg‘ulotni ko‘chirish", "cutoff", "muddat"),
             ("Kutubxonadagi joy bandlovi", "seat-window", "kechikish"),
@@ -40,6 +63,8 @@ def run() -> None:
             expect(page.get_by_test_id("trainer-feedback")).to_contain_text(fragment)
             assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         expect(page.locator(".sandbox-trainer-history li")).to_have_count(2)
+        if screenshots:
+            capture(page, screenshots, "trainer-feedback", ".sandbox-trainer")
         for locale, text in (("RU", "Вопрос уточняет"), ("EN", "The question clarifies")):
             page.get_by_role("button", name=locale, exact=True).click()
             expect(page.get_by_test_id("trainer-feedback")).to_contain_text(text)
