@@ -93,6 +93,7 @@ def export_data(user_id: uuid.UUID) -> dict[str, object]:
                 "verdict",
                 "score__total",
                 "score__criteria",
+                "revision_criterion",
                 "gate_reproduced",
                 "finalized_at",
                 "supersedes_id",

@@ -3377,6 +3377,9 @@ components:
         return_for_revision:
           type: boolean
           default: false
+        revision_criterion:
+          type: string
+          maxLength: 64
       required:
       - confirmed
     GoalEnum:
@@ -5069,6 +5072,21 @@ components:
       required:
       - feedback
       - passed
+    RevisionGuidance:
+      type: object
+      properties:
+        criterion:
+          type: string
+          maxLength: 64
+        reviewed_version:
+          type: integer
+          minimum: 1
+        notes:
+          type: string
+      required:
+      - criterion
+      - notes
+      - reviewed_version
     Revocation:
       type: object
       properties:
@@ -5236,6 +5254,10 @@ components:
           type:
           - string
           - 'null'
+        revision_guidance:
+          oneOf:
+          - $ref: '#/components/schemas/RevisionGuidance'
+          - type: 'null'
         can_appeal:
           type: boolean
       required:
@@ -5246,6 +5268,7 @@ components:
       - report
       - result
       - revision_feedback
+      - revision_guidance
       - rubric
       - state
       - version

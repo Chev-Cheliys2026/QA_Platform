@@ -70,11 +70,18 @@ class CreatedSubmissionSerializer(serializers.Serializer[Any]):
     rubric = serializers.CharField()
 
 
+class RevisionGuidanceSerializer(serializers.Serializer[Any]):
+    criterion = serializers.CharField(max_length=64)
+    reviewed_version = serializers.IntegerField(min_value=1)
+    notes = serializers.CharField()
+
+
 class SubmissionSerializer(CreatedSubmissionSerializer):
     attempt_remaining = serializers.IntegerField()
     next_attempt_at = serializers.DateTimeField(allow_null=True)
     result = ResultSerializer(allow_null=True)
     revision_feedback = serializers.CharField(allow_null=True)
+    revision_guidance = RevisionGuidanceSerializer(allow_null=True)
     can_appeal = serializers.BooleanField()
 
 
@@ -96,6 +103,7 @@ class ScoreSerializer(serializers.Serializer[Any]):
 class FinalizeSerializer(serializers.Serializer[Any]):
     confirmed = serializers.BooleanField()
     return_for_revision = serializers.BooleanField(default=False)
+    revision_criterion = serializers.CharField(max_length=64, required=False)
 
 
 class AppealSerializer(serializers.Serializer[Any]):

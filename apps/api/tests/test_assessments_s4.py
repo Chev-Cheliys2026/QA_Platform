@@ -13,6 +13,7 @@ from rest_framework.test import APIClient
 from contexts.assessments.errors import AssessmentError
 from contexts.assessments.models import Assessment, RubricVersion, Submission, SubmissionVersion
 from contexts.assessments.rubric import RUBRIC, WEIGHTS, needs_second_review, score_band
+from contexts.assessments.selectors import export_data
 from contexts.assessments.services import create_submission, finalize_review
 from contexts.evidence.models import Evidence, EvidenceRevocation
 from contexts.evidence.services import integrity_valid
@@ -517,6 +518,71 @@ def test_practice_lab_review_issues_the_configured_skill(
     )
     passport = _client(scenario.owner).get("/api/v1/me/passport").json()
     assert [item["slug"] for item in passport["verified"]] == [skill]
+
+
+@pytest.mark.parametrize("criterion", ["expected_actual", None])
+def test_tc_asm_009_booking_guidance_follows_reviewed_version(
+    scenario: Scenario, criterion: str | None
+) -> None:
+    """TC-ASM-009: an owner sees persisted guidance for the reviewed version."""
+    call_command("seed_shop_lab", verbosity=0)
+    scenario.owner, scenario.reviewer = scenario.reviewer, scenario.outsider
+    scenario.session, _ = create_session(
+        user_id=scenario.owner.id,
+        template_id=LabTemplate.objects.get(slug="booking-lab").id,
+        idempotency_key=uuid.uuid4(),
+    )
+    choice = scenario.session.defects.select_related("defect").get()
+    scenario.report.update(
+        build=f"{scenario.session.template_version.build}-{scenario.session.seed}",
+        area=choice.defect.grading_policy["area"],
+        requirement=choice.defect.requirements_ref,
+    )
+    accept_demo_trace(scenario)
+    report_id = submit(scenario)
+    assignment = assign(scenario, report_id, scenario.reviewer)
+    owner = _client(scenario.owner)
+    reviewer = _client(scenario.reviewer)
+    score(reviewer, assignment, {**WEIGHTS, "reproduction": 10})
+    path = f"/api/v1/submissions/{report_id}"
+    finalize = f"/api/v1/review/{assignment}/finalize"
+    invalid = {"confirmed": True, "return_for_revision": True, "revision_criterion": "unknown"}
+    assert _post(reviewer, finalize, invalid).status_code == 422
+    data: dict[str, object] = {"confirmed": True, "return_for_revision": True}
+    if criterion is not None:
+        data["revision_criterion"] = criterion
+        assert _post(reviewer, finalize, {**data, "return_for_revision": False}).status_code == 422
+    assert _post(_client(scenario.second), finalize, data).status_code == 404
+    assert _post(reviewer, finalize, data).status_code == 204
+    before = owner.get(path).json()
+    guidance = (
+        {
+            "criterion": criterion,
+            "reviewed_version": 1,
+            "notes": before["result"]["notes"],
+        }
+        if criterion
+        else None
+    )
+    assert before["revision_guidance"] == guidance
+    assert _client(scenario.second).get(path).status_code == 404
+    assert not Evidence.objects.filter(subject_id=scenario.owner.id).exists()
+    csrf = owner.cookies["csrftoken"].value
+    saved = owner.patch(
+        path,
+        {"title": "A revised Booking report"},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf,
+        HTTP_IF_MATCH='"1"',
+    )
+    assert saved.status_code == 200
+    assert saved.json()["version"] == 2
+    assert saved.json()["revision_guidance"] == guidance
+    assert saved.json()["revision_feedback"] == before["result"]["notes"]
+    result = Assessment.objects.get()
+    assert result.version.number == 1 and result.revision_criterion == (criterion or "")
+    exported = export_data(scenario.owner.id)["results"]
+    assert isinstance(exported, list) and exported[0]["revision_criterion"] == (criterion or "")
 
 
 def test_evidence_level_migration_round_trip_preserves_verification(scenario: Scenario) -> None:
