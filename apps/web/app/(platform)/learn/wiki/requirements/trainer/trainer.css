@@ -1,0 +1,22 @@
+.sandbox-trainer {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.sandbox-trainer section { min-width: 0; }
+.sandbox-trainer fieldset { min-inline-size: 0; }
+.sandbox-trainer label, .sandbox-trainer li button { min-height: 44px; }
+.sandbox-trainer label { display: flex; gap: .6rem; align-items: center; padding: .45rem; }
+.sandbox-trainer input { width: auto; flex: none; }
+.sandbox-trainer button { min-height: 44px; }
+.sandbox-trainer button:disabled { opacity: .65; }
+.sandbox-trainer-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.sandbox-trainer-actions .journey-primary { max-width: 100%; }
+.sandbox-trainer-message { min-height: 1.4em; }
+.sandbox-trainer-history { padding-inline-start: 1.4rem; }
+.sandbox-trainer-history button { text-align: start; text-decoration: underline; }
+@media (max-width: 680px) {
+  .sandbox-trainer { grid-template-columns: minmax(0, 1fr); }
+}

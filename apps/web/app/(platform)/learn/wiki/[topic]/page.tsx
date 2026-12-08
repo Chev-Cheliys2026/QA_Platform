@@ -33,6 +33,9 @@ export default async function ReferenceArticle({ params }: { params: Promise<{ t
           <CompleteLesson locale={locale} lesson={current} />
         </>
       )}
+      {current === "requirements" && process.env.PX5_TRAINER_SANDBOX === "true" && (
+        <p><Link href="/learn/wiki/requirements/trainer">{t("trainer.title")}</Link></p>
+      )}
       <p>{next ? (
         <Link href={`/learn/wiki/${next}`}>{t(`learn.${next}.title`)}</Link>
       ) : (

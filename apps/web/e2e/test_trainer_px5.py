@@ -1,0 +1,59 @@
+"""TC-LRN-007: both PX5 scenarios work through the same sandbox UI."""
+
+import re
+import uuid
+
+from playwright.sync_api import expect, sync_playwright
+
+from test_booking_journey import (
+    assert_no_evidence,
+    launch_browser,
+    register_from_mission,
+    verify_guest_mission,
+)
+from test_lab_isolation import APP_URL
+
+
+def run() -> None:
+    with sync_playwright() as playwright:
+        browser = launch_browser(playwright)
+        page = browser.new_page(viewport={"width": 320, "height": 800}, reduced_motion="reduce")
+        email = f"px5-ci-{uuid.uuid4().hex[:12]}@example.invalid"
+        register_from_mission(page, email, verify_guest_mission(page, None), None)
+        page.goto(f"{APP_URL}/learn/wiki/requirements")
+        page.get_by_role("link", name="Aniqlashtiruvchi savollar mashqi").click()
+        expect(page.locator("#sandbox-history-title")).to_be_visible()
+        expect(page.get_by_text("Hali urinish yo‘q.")).to_be_visible()
+        for scenario, choice, fragment in (
+            ("Mashg‘ulotni ko‘chirish", "cutoff", "muddat"),
+            ("Kutubxonadagi joy bandlovi", "seat-window", "kechikish"),
+        ):
+            start = page.get_by_role("button", name=re.compile(f"^Yangi urinish.*{scenario}$"))
+            start.press("Enter")
+            title = page.locator("#sandbox-attempt-title")
+            expect(title).to_have_text(scenario)
+            expect(title).to_be_focused()
+            page.reload()
+            expect(title).to_have_text(scenario)
+            page.locator(f'input[value="{choice}"]').press("Space")
+            page.get_by_role("button", name="Javobni tekshirish", exact=True).press("Enter")
+            expect(page.get_by_test_id("trainer-feedback")).to_contain_text(fragment)
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+        expect(page.locator(".sandbox-trainer-history li")).to_have_count(2)
+        for locale, text in (("RU", "Вопрос уточняет"), ("EN", "The question clarifies")):
+            page.get_by_role("button", name=locale, exact=True).click()
+            expect(page.get_by_test_id("trainer-feedback")).to_contain_text(text)
+        for width, height in ((320, 800), (1440, 900), (720, 450)):
+            page.set_viewport_size({"width": width, "height": height})
+            page.evaluate("document.fonts.ready")
+            assert page.evaluate(
+                "document.documentElement.scrollWidth <= document.documentElement.clientWidth"
+            )
+            expect(page.locator("#sandbox-attempt-title")).to_be_visible()
+        assert_no_evidence(page)
+        print("PASS PX5 keyboard, both scenarios, reload, history, three locales and evidence isolation")
+        browser.close()
+
+
+if __name__ == "__main__":
+    run()
