@@ -282,12 +282,13 @@ export function CompleteLesson({ lesson, locale, children, showLoading }: {
   if (showLoading && progress.isError) {
     return <div>
       <p role="alert">{translate(locale, rateLimited ? "requirements.rateLimited" : "progress.error")}</p>
-      <button type="button" disabled={waiting} onClick={() => void progress.refetch()}>{translate(locale, "requirements.retry")}</button>
+      <button type="button" className="journey-primary" disabled={waiting} onClick={() => void progress.refetch()}>{translate(locale, "requirements.retry")}</button>
     </div>;
   }
   return (
     <div>
-      <button type="button" disabled={completion.isPending || waiting} onClick={() => completion.mutate()}>
+      <button type="button" className={showLoading ? "journey-primary" : undefined}
+        disabled={completion.isPending || waiting} onClick={() => completion.mutate()}>
         {translate(locale, completion.isPending ? "progress.loading" : "progress.mark")}
       </button>
       {completion.isError && <p role="alert">{translate(locale, rateLimited ? "requirements.rateLimited" : "progress.error")}</p>}

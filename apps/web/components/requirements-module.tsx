@@ -57,8 +57,8 @@ export function RequirementsModule({ locale, initial, rememberAction, submitActi
     <div className="requirements-layout" data-module-stage={stage}>
       <nav className="requirements-steps" aria-label={t("requirements.steps")}>
         <ol>
-          {moduleStages.map((step) => (
-            <li key={step} aria-current={stage === step ? "step" : undefined}>{t(`requirements.stage.${step}`)}</li>
+          {moduleStages.map((step, index) => (
+            <li key={step} value={index + 1} aria-current={stage === step ? "step" : undefined}>{t(`requirements.stage.${step}`)}</li>
           ))}
         </ol>
       </nav>
@@ -91,10 +91,10 @@ export function RequirementsModule({ locale, initial, rememberAction, submitActi
           <p role="alert">{t("requirements.signIn")} <Link href="/login">{t("nav.login")}</Link></p>
         )}
         {stage !== "ready" && (advancement ? (
-          <button type="button" data-testid="requirements-continue"
+          <button type="button" className="journey-primary" data-testid="requirements-continue"
             onClick={() => continueTo(advancement.next)}>{t("requirements.continue")}</button>
         ) : (
-          <button type="button" data-testid="requirements-submit"
+          <button type="button" className="journey-primary" data-testid="requirements-submit"
             disabled={pending || Boolean(exercise && !choice) || feedback?.status === "signIn"}
             onClick={submit}>
             {t(pending ? "requirements.pending" : networkError ? "requirements.retry" :

@@ -34,6 +34,8 @@
 
 .requirements-panel :is(h2, p) { margin: 0; }
 .requirements-panel :is(button, .journey-primary) { justify-self: start; min-height: 44px; max-width: 100%; }
+.requirements-panel button.journey-primary:disabled { opacity: .65; }
+.requirements-panel button.journey-primary:hover:not(:disabled) { background: var(--fg); }
 .requirements-panel summary { min-height: 32px; cursor: pointer; }
 .requirements-panel details p + p { margin-block-start: .6rem; }
 .requirements-panel [data-testid="requirements-feedback"]:empty { min-height: 0; }
@@ -41,4 +43,5 @@
 
 @media (max-width: 680px) {
   .requirements-layout { grid-template-columns: minmax(0, 1fr); }
+  .requirements-steps li:not([aria-current]) { display: none; }
 }
