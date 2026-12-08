@@ -76,7 +76,15 @@ def finalize_review(
 def revision_snapshot(candidate: Page, state: str) -> None:
     output = os.environ.get("REVISION_SCREENSHOTS")
     if output:
-        style = candidate.add_style_tag(content="#submissions-heading ~ article time { visibility: hidden; }")
+        # Freeze only the date and seeded case copy for reproducible visual comparisons.
+        style = candidate.add_style_tag(content="""
+            #submissions-heading ~ article time { visibility: hidden; }
+            #submissions-heading ~ article h3:first-child,
+            #submissions-heading ~ article .s4-form :is(
+                [name="title"], [name="requirement"], [name="steps"], [name="expected"], [name="actual"]
+            ) { color: transparent; }
+            #submissions-heading ~ article .s4-form label:first-of-type + label + p { visibility: hidden; }
+        """)
         capture(candidate, Path(output), state, '#submissions-heading ~ article')
         style.evaluate("node => node.remove()")
 
@@ -132,6 +140,17 @@ def verify_revision(candidate: Page, report_id: str) -> None:
     revision_snapshot(candidate, "revision-saved")
     candidate.get_by_role("button", name="Hisobotni tuzatish", exact=True).click()
     expect(candidate.locator('form.s4-form [name="actual"]')).to_have_value(REVISED_ACTUAL)
+    for button, caption, reviewed in (
+        ("RU", "Главная правка", "Проверена версия 1"),
+        ("EN", "Priority revision", "Reviewed version 1"),
+        ("UZ", "Asosiy tuzatish", "1-versiya tekshirildi"),
+    ):
+        candidate.get_by_role("button", name=button, exact=True).click()
+        localized = candidate.get_by_role("region", name=caption, exact=True)
+        expect(localized).to_contain_text(reviewed)
+        expect(localized).to_contain_text(REVIEW_FEEDBACK)
+    candidate.set_viewport_size({"width": 720, "height": 450})
+    assert candidate.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     print("PASS returned report: feedback, cooldown, and persistent revised draft.", flush=True)
 
 
