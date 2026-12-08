@@ -11,7 +11,7 @@ import { ReportPanel, SubmissionAvailabilityNotice, useReportSubmissions, type R
 import { type Locale, type MessageKey, translate } from "@/lib/i18n";
 import { type LabCatalogEntry, labCatalogKey } from "@/lib/lab-unlocks";
 import { LabUnlockRequirements } from "@/components/lab-unlock-requirements";
-import { bookingLabSlug, bookingPracticePath, firstPracticeStep, isBookingBuild, refundsLabSlug } from "@/lib/learning";
+import { bookingLabSlug, bookingPracticePath, firstPracticeStep, isBookingBuild, isOrdersBuild, ordersLabSlug, ordersPracticePath, refundsLabSlug } from "@/lib/learning";
 
 type Session = {
   id: string;
@@ -43,12 +43,28 @@ const labCards: Record<string, { skill: MessageKey; title?: MessageKey; brief?: 
 };
 const activeKey = ["active-lab-sessions"];
 
-export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale; bookingWorkspace?: boolean }) {
+function OrdersSessionTime({ expiresAt, locale }: { expiresAt: string; locale: Locale }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 15000);
+    return () => window.clearInterval(interval);
+  }, []);
+  const remaining = Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 60000));
+  return <p data-orders-time>{translate(locale, remaining > 0 ? "ordersMission.minutesLeft" : "ordersMission.expired")
+    .replace("{minutes}", new Intl.NumberFormat(locale).format(remaining))}</p>;
+}
+
+export function LabPanel({ locale, bookingWorkspace = false, ordersStandUrl }: {
+  locale: Locale; bookingWorkspace?: boolean; ordersStandUrl?: string;
+}) {
   const t = (key: MessageKey) => translate(locale, key);
   const label = (key: string) => t(`lab.${key}` as MessageKey);
   const [selected, setSelected] = useState<Session>();
   const [prepared, setPrepared] = useState<Report>();
   const [observationVersion, setObservationVersion] = useState(0);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const ordersWorkspace = Boolean(ordersStandUrl);
+  const startKey = useRef<string | undefined>(undefined);
   const sessionArea = useRef<HTMLElement>(null);
   const query = useQueryClient();
   const labs = useQuery({ queryKey: labCatalogKey, queryFn: () => apiRequest<LabCatalogEntry[]>("/labs") });
@@ -65,15 +81,16 @@ export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale;
   });
   const reports = useReportSubmissions();
   const catalog = labs.data;
+  const reportBuild = bookingWorkspace ? isBookingBuild : ordersWorkspace ? isOrdersBuild : undefined;
   const current = active.data?.find((item) => item.id === selected?.id)
-    ?? (bookingWorkspace ? active.data?.find(({ build }) => isBookingBuild(build)) : undefined)
+    ?? active.data?.find(({ build }) => reportBuild?.(build))
     ?? active.data?.[0];
   const session = current && selected?.id === current.id ? { ...selected, ...current } : current;
   const selectedId = selected?.id;
   const bookingLab = catalog?.find(({ slug }) => slug === bookingLabSlug);
-  const otherSession = bookingWorkspace && session && !isBookingBuild(session.build);
+  const otherSession = session && reportBuild && !reportBuild(session.build);
   const reportSession = session ?? selected;
-  const reportBuild = bookingWorkspace ? isBookingBuild : undefined;
+  const ordersLab = ordersWorkspace ? catalog?.find(({ slug }) => slug === ordersLabSlug) : undefined;
   const bookingPassed = bookingWorkspace && firstPracticeStep([], reports.data ?? []) === "passport";
 
   useEffect(() => {
@@ -97,12 +114,15 @@ export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale;
   }, [selectedId, bookingWorkspace]);
 
   const start = useMutation({
-    mutationFn: (id: string) =>
-      apiRequest<Session>(`/labs/${id}/sessions`, {
+    mutationFn: (id: string) => {
+      const key = ordersWorkspace ? (startKey.current ??= sessionRequestKey()) : sessionRequestKey();
+      return apiRequest<Session>(`/labs/${id}/sessions`, {
         method: "POST",
-        headers: { "Idempotency-Key": sessionRequestKey() },
-      }),
+        headers: { "Idempotency-Key": key },
+      });
+    },
     onSuccess: (value) => {
+      startKey.current = undefined;
       setSelected(value);
       query.setQueryData<Session[]>(activeKey, (items) => [value, ...(items ?? []).filter(({ id }) => id !== value.id)]);
       void query.invalidateQueries({ queryKey: activeKey });
@@ -119,11 +139,18 @@ export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale;
 
   const reset = useMutation({
     mutationFn: (id: string) => apiRequest<Reset>(`/lab-sessions/${id}/reset`, { method: "POST" }),
-    onSuccess: () => { clearObservations(); return query.invalidateQueries({ queryKey: activeKey }); },
+    onSuccess: () => {
+      clearObservations();
+      setConfirmReset(false);
+      if (ordersWorkspace) sessionArea.current?.focus({ preventScroll: true });
+      return query.invalidateQueries({ queryKey: activeKey });
+    },
   });
   const finish = useMutation({
     mutationFn: (id: string) => apiRequest<Session>(`/lab-sessions/${id}/finish`, { method: "POST" }),
     onSuccess: (value) => {
+      startKey.current = undefined;
+      setConfirmReset(false);
       query.setQueryData<Session[]>(activeKey, (items) => items?.filter(({ id }) => id !== value.id));
       setSelected(value);
       clearObservations();
@@ -131,34 +158,63 @@ export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale;
     },
   });
   if (labs.isPending || active.isPending) return <p role="status">{label("loading")}</p>;
+  if (ordersWorkspace && active.error?.message === "unauthenticated") return <div className="lab-actions">
+    <p role="status">{label("signInRequired")}</p>
+    <Link href="/login">{label("signIn")}</Link>
+  </div>;
   if (labs.isError || active.isError) return <p role="alert">{label("error")}{" "}
     <button type="button" onClick={() => { void labs.refetch(); void active.refetch(); }}>
       {translate(locale, "progress.retry")}
     </button>
   </p>;
-  if (!bookingWorkspace && !catalog?.length && !session) return <p className="empty-state">{label("empty")}</p>;
+  if (!bookingWorkspace && !ordersWorkspace && !catalog?.length && !session) return <p className="empty-state">{label("empty")}</p>;
   const launchable = !bookingWorkspace && session?.state === "provisioning" && session.launch_action && session.launch_token;
+  const running = session && ["running", "paused"].includes(session.state);
+  const ordersReport = ordersWorkspace ? reports.data?.find(({ report }) => isOrdersBuild(report.build)) : undefined;
+  const ordersDraft = ordersReport && ["draft", "needs_revision"].includes(ordersReport.state);
+  const ordersReportLink = ordersReport && <a className="journey-primary" href="#submissions-heading">
+    {t(ordersDraft ? "ordersMission.toDraft" : "ordersMission.toStatus")}
+  </a>;
+  const recoverStart = ordersLab && start.isError && session?.state === "provisioning";
   const signInRequired = start.error?.message === "unauthenticated";
 
-  const SessionHeading = bookingWorkspace ? "h3" : "h2";
+  const SessionHeading = bookingWorkspace || ordersWorkspace ? "h3" : "h2";
   const sessionControls = session && !otherSession && (
     <section className="lab-session lab-session-action" id="lab-session-controls" ref={sessionArea} tabIndex={-1}>
       <SessionHeading>{label("session")}</SessionHeading>
       <p>{label("state")}: {label(session.state)}</p>
       <p>{label("expires")}: <time dateTime={session.expires_at}>{new Date(session.expires_at).toLocaleString(locale)}</time></p>
+      {ordersWorkspace && <OrdersSessionTime expiresAt={session.expires_at} locale={locale} />}
       <p>{label("resets")}: {session.reset_count}/{session.reset_limit}</p>
-      {!bookingWorkspace && <p>{translate(locale, launchable ? "journey.launchHelp" : "journey.recovered")}</p>}
+      {!bookingWorkspace && !ordersWorkspace && <p>{t(launchable ? "journey.launchHelp" : "journey.recovered")}</p>}
+      {ordersWorkspace && <>
+        <p>{t(launchable || running ? "journey.launchHelp" : "ordersMission.launchUnavailable")}</p>
+        {running && <a className={ordersReport ? undefined : "journey-primary"} href={ordersStandUrl}
+          target="_blank" rel="noopener" data-testid="orders-reopen">{t("ordersMission.open")}</a>}
+        {recoverStart && <button type="button" onClick={() => start.mutate(ordersLab.id)}>{t("progress.retry")}</button>}
+        {ordersReportLink}
+      </>}
       {launchable && (
         <form action={session.launch_action} method="post" target="_blank" rel="noopener">
           <input name="launch_token" type="hidden" value={session.launch_token} />
-          <button className={bookingWorkspace ? "journey-primary" : undefined} data-testid="lab-open" type="submit">{label("open")}</button>
+          <button className={ordersWorkspace && !ordersReport ? "journey-primary" : undefined} data-testid="lab-open" type="submit">
+            {ordersWorkspace ? t("ordersMission.open") : label("open")}
+          </button>
         </form>
       )}
       <div className="lab-actions">
-        <button disabled={reset.isPending || !["running", "paused"].includes(session.state)}
-          onClick={() => reset.mutate(session.id)} type="button">{label("reset")}</button>
-        <button disabled={finish.isPending} onClick={() => finish.mutate(session.id)} type="button">{label("finish")}</button>
+        <button disabled={reset.isPending || !running || (ordersWorkspace && session.reset_count >= session.reset_limit)}
+          aria-expanded={ordersWorkspace ? confirmReset : undefined}
+          onClick={() => ordersWorkspace ? setConfirmReset((open) => !open) : reset.mutate(session.id)}
+          type="button">{label("reset")}</button>
+        <button disabled={finish.isPending || (ordersWorkspace && reset.isPending)}
+          onClick={() => finish.mutate(session.id)} type="button">{label("finish")}</button>
       </div>
+      {ordersWorkspace && confirmReset && <div className="lab-actions">
+        <p>{t("ordersMission.resetEffect")}</p>
+        <button disabled={reset.isPending || !running || session.reset_count >= session.reset_limit}
+          onClick={() => reset.mutate(session.id)} type="button">{t("ordersMission.confirmReset")}</button>
+      </div>}
     </section>
   );
   const reportPanel = <ReportPanel
@@ -179,6 +235,41 @@ export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale;
       {start.error?.message === "lab_locked" && <p role="alert">{t("lab.unlockRequirements")}</p>}
       {((start.isError && !signInRequired && start.error.message !== "lab_locked") || reset.isError || finish.isError) && <p role="alert">{label("error")}</p>}
   </>;
+
+  if (ordersWorkspace) {
+    const canStartOrders = ordersLab && !ordersLab.locked && !session;
+    return <div className="booking-workspace-grid orders-workspace-grid">
+      <section className="booking-workspace-panel orders-brief" aria-labelledby="orders-brief">
+        <h2 id="orders-brief">{t("ordersMission.brief")}</h2>
+        <p>{t("practice.orders.brief")}</p>
+        <p>{t("ordersMission.scope")}</p>
+      </section>
+      <section className="booking-workspace-panel" aria-labelledby="orders-stand">
+        <h2 id="orders-stand">{t("workspace.stand")}</h2>
+        {otherSession && <p role="status">{t("workspace.otherSession")} <Link href="/lab#lab-session-controls">{t("journey.catalogTitle")}</Link></p>}
+        {!ordersLab && <p role="status">{label("empty")}</p>}
+        {ordersLab?.locked && <p role="status">{t("lab.unlockRequirements")}</p>}
+        {canStartOrders && <button className={ordersReport ? undefined : "journey-primary"} type="button"
+          disabled={start.isPending} onClick={() => start.mutate(ordersLab.id)}>
+          {start.isPending ? label("starting") : t("ordersMission.start")}
+        </button>}
+        {(!session || otherSession) && ordersReportLink}
+        {sessionControls}
+        {errors}
+      </section>
+      <section className="booking-workspace-panel orders-checks" aria-labelledby="orders-checks">
+        <h2 id="orders-checks">{t("ordersMission.checks")}</h2>
+        <ol>
+          <li>{t("ordersMission.checkPack")}</li>
+          <li>{t("ordersMission.checkShip")}</li>
+          <li>{t("ordersMission.checkSkip")}</li>
+        </ol>
+        <h3>{t("ordersMission.deliverable")}</h3>
+        <p>{t("ordersMission.report")}</p>
+      </section>
+      <div className="booking-workspace-steps">{reportPanel}</div>
+    </div>;
+  }
 
   if (bookingWorkspace) {
     return (
@@ -250,6 +341,8 @@ export function LabPanel({ locale, bookingWorkspace = false }: { locale: Locale;
               </div>}
               {lab.slug === bookingLabSlug ? (
                 <Link className="journey-primary" href={bookingPracticePath}>{t("firstPractice.practice.action")}</Link>
+              ) : lab.slug === ordersLabSlug ? (
+                <Link className="journey-primary" href={ordersPracticePath}>{t("ordersMission.details")}</Link>
               ) : (
                 <button data-testid="lab-start" disabled={lab.locked || start.isPending || Boolean(session)}
                   onClick={() => start.mutate(lab.id)} type="button">
