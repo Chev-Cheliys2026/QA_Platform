@@ -122,6 +122,7 @@
   "requirements.criteria.title": "Work criteria",
   "requirements.criteria.body": "Identify the unclear phrase, clarify the condition and boundary, then write expected results for two checks. Include the environment, steps, actual result and server trace in the lab report.",
   "requirements.career": "Requirements analysis turns a vague promise into repeatable checks. The skill is verified in the passport after a successful independent review of your lab report.",
+  "requirements.openLabDirect": "Open the lab directly",
   "requirements.revisit": "Review the lesson",
   "requirements.start": "Start the questions",
   "requirements.check": "Check answer",

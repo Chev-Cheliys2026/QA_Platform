@@ -107,6 +107,9 @@ export function RequirementsModule({ locale, initial, rememberAction, submitActi
             <Link className="journey-primary" href={bookingPracticePath}>{t("firstPractice.practice.action")}</Link>
           </CompleteLesson>
         </>}
+        {stage !== "ready" && <p>
+          <Link href={bookingPracticePath}>{t("requirements.openLabDirect")}</Link>
+        </p>}
         {stage !== "lesson" && <details>
           <summary>{t("requirements.revisit")}</summary>
           <p>{t("requirements.lesson")}</p>

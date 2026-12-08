@@ -122,6 +122,7 @@
   "requirements.criteria.title": "Ish mezonlari",
   "requirements.criteria.body": "Noaniq iborani belgilang, muddat va chegarani aniqlashtiring, ikki tekshiruv uchun kutiladigan natijani yozing. Laboratoriya hisobotiga muhit, qadamlar, haqiqiy natija va server izini qo‘shing.",
   "requirements.career": "Talablarni tahlil qilish ishda noaniq fikrni takrorlanadigan tekshiruvga aylantiradi. Ushbu ko‘nikma laboratoriya hisoboti mustaqil tekshiruvdan muvaffaqiyatli o‘tgach pasportda tasdiqlanadi.",
+  "requirements.openLabDirect": "To‘g‘ridan to‘g‘ri laboratoriyaga o‘tish",
   "requirements.revisit": "Darsni qayta ko‘rish",
   "requirements.start": "Savollarga o‘tish",
   "requirements.check": "Javobni tekshirish",
