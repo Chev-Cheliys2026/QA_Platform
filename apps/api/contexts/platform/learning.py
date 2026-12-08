@@ -7,7 +7,7 @@ from rest_framework.exceptions import PermissionDenied
 from contexts.assessments.selectors import submitted_lab_versions
 from contexts.identity.selectors import lock_active_user
 from contexts.labs.selectors import count_lab_templates
-from contexts.platform.models import LearningPoint, LessonCompletion
+from contexts.platform.models import LearningPoint, LessonCompletion, TrainerAttempt
 from contexts.platform.points import award_lesson_points, next_level_at, point_level, total_points
 
 
@@ -54,6 +54,7 @@ def complete_lesson(user_id: uuid.UUID, lesson: str) -> None:
 def clear_learning_progress(user_id: uuid.UUID) -> None:
     LessonCompletion.objects.filter(user_id=user_id).delete()
     LearningPoint.objects.filter(user_id=user_id).delete()
+    TrainerAttempt.objects.filter(user_id=user_id).delete()
 
 
 def export_learning_progress(user_id: uuid.UUID) -> dict[str, object]:
@@ -62,6 +63,20 @@ def export_learning_progress(user_id: uuid.UUID) -> dict[str, object]:
             LearningPoint.objects.filter(user_id=user_id)
             .order_by("earned_at", "pk")
             .values("event", "source_key", "source_ref", "source_label", "points", "earned_at")
+        ),
+        "trainer_attempts": list(
+            TrainerAttempt.objects.filter(user_id=user_id)
+            .order_by("created_at", "pk")
+            .values(
+                "id",
+                "scenario",
+                "version",
+                "variant",
+                "choice",
+                "accepted",
+                "created_at",
+                "answered_at",
+            )
         ),
         "lesson_completions": list(
             LessonCompletion.objects.filter(user_id=user_id)
