@@ -42,7 +42,8 @@ def run() -> None:
         page.route("**/api/v1/me/trainer-attempts", fail_start)
         try:
             start.press("Enter")
-            expect(page.get_by_role("alert")).to_contain_text("So‘rov bajarilmadi")
+            alert = page.locator(".sandbox-trainer").get_by_role("alert")
+            expect(alert).to_contain_text("So‘rov bajarilmadi")
             if screenshots:
                 capture(page, screenshots, "trainer-error", ".sandbox-trainer")
         finally:
