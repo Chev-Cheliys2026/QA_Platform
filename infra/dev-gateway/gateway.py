@@ -12,6 +12,15 @@ HOP_BY_HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authoriza
 class GatewayHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
+    def handle_one_request(self) -> None:
+        self._upstream_active = False
+        try:
+            super().handle_one_request()
+        except (BrokenPipeError, ConnectionResetError):
+            if self._upstream_active:
+                raise
+            self.close_connection = True
+
     def _proxy(self) -> None:
         hostname = self.headers.get("Host", "").split(":", 1)[0].casefold()
         target = TARGETS.get(hostname)
@@ -32,20 +41,26 @@ class GatewayHandler(BaseHTTPRequestHandler):
         upstream_path = parsed.path or "/"
         if parsed.query:
             upstream_path = f"{upstream_path}?{parsed.query}"
+        self._upstream_active = True
         connection = http.client.HTTPConnection(*target, timeout=30)
         try:
             connection.request(self.command, upstream_path, body=body, headers=headers)
             response = connection.getresponse()
             payload = response.read()
-            self.send_response(response.status)
-            for key, value in response.getheaders():
-                if key.casefold() not in HOP_BY_HOP and key.casefold() != "content-length":
-                    self.send_header(key, value)
-            self.send_header("Content-Length", str(len(payload)))
-            self.end_headers()
-            self.wfile.write(payload)
+            status = response.status
+            response_headers = response.getheaders()
         finally:
             connection.close()
+        # Keep the marker set when any upstream operation fails, including close.
+        self._upstream_active = False
+
+        self.send_response(status)
+        for key, value in response_headers:
+            if key.casefold() not in HOP_BY_HOP and key.casefold() != "content-length":
+                self.send_header(key, value)
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
 
     do_GET = _proxy
     do_POST = _proxy
