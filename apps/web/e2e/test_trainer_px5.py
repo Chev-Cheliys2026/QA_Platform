@@ -77,7 +77,13 @@ def run() -> None:
             )
             expect(page.locator("#sandbox-attempt-title")).to_be_visible()
         assert_no_evidence(page)
-        print("PASS PX5 keyboard, both scenarios, reload, history, three locales and evidence isolation")
+        page.set_viewport_size({"width": 320, "height": 800})
+        booking = page.locator(".sandbox-trainer").get_by_role("link", name="Open the booking task", exact=True)
+        booking.press("Enter")
+        page.wait_for_url("**/lab/booking")
+        expect(page.locator('section[aria-labelledby="booking-brief"]')).to_contain_text("24 hours")
+        expect(page.get_by_test_id("booking-run")).to_be_enabled()
+        print("PASS PX5 keyboard, both scenarios, reload, history, three locales, evidence isolation and booking transfer")
         browser.close()
 
 
