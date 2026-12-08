@@ -19,7 +19,7 @@ export default async function LearningPage() {
           <li key={topic}>
             <Link href={`/learn/wiki/${topic}`}>
               <strong>{t(`learn.${topic}.title`)}</strong>
-              <span>{t(`wiki.${topic}.question`)}</span>
+              <span>{t(topic === "requirements" ? "requirements.outcome" : `wiki.${topic}.question`)}</span>
             </Link>
           </li>
         ))}

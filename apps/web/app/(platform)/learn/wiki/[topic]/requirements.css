@@ -1,0 +1,44 @@
+.requirements-layout {
+  display: grid;
+  grid-template-columns: minmax(11rem, 1fr) minmax(0, 3fr);
+  gap: clamp(1rem, 3vw, 2.5rem);
+  align-items: start;
+}
+
+.requirements-steps,
+.requirements-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.requirements-steps ol {
+  margin: 0;
+  padding-inline-start: 1.5rem;
+}
+
+.requirements-steps li {
+  padding: .4rem .55rem;
+  color: var(--fg-muted);
+}
+
+.requirements-steps [aria-current="step"] {
+  border-inline-start: 2px solid var(--proof);
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.requirements-panel {
+  display: grid;
+  gap: .85rem;
+}
+
+.requirements-panel :is(h2, p) { margin: 0; }
+.requirements-panel :is(button, .journey-primary) { justify-self: start; min-height: 44px; max-width: 100%; }
+.requirements-panel summary { min-height: 32px; cursor: pointer; }
+.requirements-panel details p + p { margin-block-start: .6rem; }
+.requirements-panel [data-testid="requirements-feedback"]:empty { min-height: 0; }
+.requirements-panel [role="alert"] { color: var(--warn); }
+
+@media (max-width: 680px) {
+  .requirements-layout { grid-template-columns: minmax(0, 1fr); }
+}

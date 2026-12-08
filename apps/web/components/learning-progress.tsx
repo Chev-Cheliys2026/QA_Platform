@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -237,10 +237,11 @@ export function LearningProgressPanel({ locale }: { locale: Locale }) {
   );
 }
 
-export function CompleteLesson({ lesson, locale, onStart }: {
+export function CompleteLesson({ lesson, locale, children, showLoading }: {
   lesson: Lesson;
   locale: Locale;
-  onStart?: () => Promise<void>;
+  children?: React.ReactNode;
+  showLoading?: boolean;
 }) {
   const progress = useProgress();
   const query = useQueryClient();
@@ -255,13 +256,17 @@ export function CompleteLesson({ lesson, locale, onStart }: {
       void query.invalidateQueries({ queryKey: labCatalogKey });
     },
   });
-  const needsResume = Boolean(progress.data && !progress.data.lessons.includes(lesson));
-  useEffect(() => {
-    if (needsResume && onStart) void onStart().catch(() => undefined);
-  }, [needsResume, onStart]);
-
   if (progress.data?.lessons.includes(lesson)) {
-    return <p role="status">{translate(locale, "progress.complete")}</p>;
+    return <><p role="status">{translate(locale, "progress.complete")}</p>{children}</>;
+  }
+  if (showLoading && progress.isPending) {
+    return <p role="status">{translate(locale, "progress.loading")}</p>;
+  }
+  if (showLoading && progress.isError) {
+    return <div>
+      <p role="alert">{translate(locale, "progress.error")}</p>
+      <button type="button" onClick={() => void progress.refetch()}>{translate(locale, "requirements.retry")}</button>
+    </div>;
   }
   return (
     <div>
