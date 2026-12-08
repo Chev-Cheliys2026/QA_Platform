@@ -6,6 +6,7 @@ import { type FormEvent, useState } from "react";
 import { assessmentLabel, type Report } from "@/components/report-panel";
 import { apiRequest } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
+import { isBookingBuild } from "@/lib/learning";
 
 type Assignment = {
   id: string; stage: string; report: Report; rubric: string; weights: Record<string, number>;
@@ -17,6 +18,8 @@ type StaffItem = { id: string; state: string };
 function ReviewForm({ item, locale }: { item: Assignment; locale: Locale }) {
   const t = (key: string) => assessmentLabel(locale, key);
   const client = useQueryClient();
+  const [verdict, setVerdict] = useState(item.trace_supported ? "rubric" : "revision");
+  const guided = verdict === "revision" && isBookingBuild(item.report.build);
   const send = useMutation({
     mutationFn: async (form: FormData) => {
       const base = `/review/${item.id}`;
@@ -28,6 +31,7 @@ function ReviewForm({ item, locale }: { item: Assignment; locale: Locale }) {
         method: "POST", body: JSON.stringify({
           confirmed: form.get("confirmed") === "on",
           return_for_revision: form.get("verdict") === "revision",
+          revision_criterion: form.get("revision_criterion") ?? undefined,
         }),
       });
     },
@@ -70,11 +74,17 @@ function ReviewForm({ item, locale }: { item: Assignment; locale: Locale }) {
         )}
         <label><input type="checkbox" name="confirmed" disabled={!item.trace_supported} /> {t("confirmTrace")}</label>
         <label>{t("decision")}
-          <select name="verdict" defaultValue={item.trace_supported ? "rubric" : "revision"}>
+          <select name="verdict" value={verdict} onChange={(event) => setVerdict(event.target.value)}>
             <option value="rubric">{t("applyRubric")}</option>
             <option value="revision">{t("requestRevision")}</option>
           </select>
         </label>
+        {guided && <label>{t("revisionCriterion")}
+          <select name="revision_criterion" defaultValue="" required>
+            <option value="">{t("chooseRevisionCriterion")}</option>
+            {Object.keys(item.weights).map((key) => <option value={key} key={key}>{t(key)}</option>)}
+          </select>
+        </label>}
         <button type="submit" disabled={send.isPending}>{t("finalizeReview")}</button>
         {send.isError && <p role="alert">{t(send.error.message === "gate_not_reproduced" ? "notReproduced" : "error")}</p>}
       </form>
