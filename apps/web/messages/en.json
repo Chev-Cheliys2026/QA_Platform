@@ -266,6 +266,7 @@
   "ordersMission.checkSkip": "Check that a ready order cannot be shipped directly.",
   "ordersMission.deliverable": "What to submit",
   "ordersMission.report": "If a transition differs from the rule, save one report with the demo data, steps, and expected and actual status. An independent reviewer will verify the report.",
+  "ordersMission.stand": "Orders test stand",
   "ordersMission.start": "Start the Orders workspace",
   "ordersMission.open": "Open the stand in a new tab",
   "ordersMission.launchUnavailable": "The launch link is unavailable here. If you have not opened the stand, end this session and start another one.",

@@ -266,6 +266,7 @@
   "ordersMission.checkSkip": "Tayyor buyurtmani qadoqlamasdan jo‘natib bo‘lmasligini tekshiring.",
   "ordersMission.deliverable": "Nimani topshirish kerak",
   "ordersMission.report": "Holat o‘zgarishi qoidaga mos kelmasa, demo ma’lumotlar, qadamlar, kutilgan va amaldagi holatni bitta hisobotda saqlang. Hisobotni mustaqil tekshiruvchi ko‘rib chiqadi.",
+  "ordersMission.stand": "Buyurtmalar sinov stendi",
   "ordersMission.start": "Buyurtma bilan ishlashni boshlash",
   "ordersMission.open": "Stendni yangi varaqda ochish",
   "ordersMission.launchUnavailable": "Ishga tushirish havolasi bu yerda mavjud emas. Stendni hali ochmagan bo‘lsangiz, sessiyani yakunlang va yangisini boshlang.",

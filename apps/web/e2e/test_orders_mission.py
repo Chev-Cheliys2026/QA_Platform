@@ -50,9 +50,14 @@ def run() -> None:
         expect(page.locator("#lab-session-controls")).to_have_count(0)
         page.locator('[data-lab="orders-lab"]').get_by_role("link").press("Enter")
         page.wait_for_url("**/lab/orders")
-        for locale, text in (("RU", "Задача команды склада"), ("EN", "Warehouse brief")):
+        expect(page.locator("#orders-stand")).to_have_text("Buyurtmalar sinov stendi")
+        for locale, brief, stand_title in (
+            ("RU", "Задача команды склада", "Стенд заказов"),
+            ("EN", "Warehouse brief", "Orders test stand"),
+        ):
             page.get_by_role("button", name=locale, exact=True).click()
-            expect(page.locator("#orders-brief")).to_have_text(text)
+            expect(page.locator("#orders-brief")).to_have_text(brief)
+            expect(page.locator("#orders-stand")).to_have_text(stand_title)
         assert page.evaluate("fetch('/api/v1/me/lab-sessions/active').then(r => r.json())") == []
         start = page.get_by_role("button", name="Start the Orders workspace", exact=True)
         expect(start).to_be_enabled()
@@ -125,6 +130,9 @@ def run() -> None:
         report = report_panel.get_by_role("article").filter(has_text=title)
         expect(report).to_be_visible()
         expect(report_panel.get_by_role("article")).to_have_count(1)
+        page.set_viewport_size({"width": 720, "height": 450})
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+        page.set_viewport_size({"width": 320, "height": 800})
         if screenshots:
             style = page.add_style_tag(content=".orders-workspace #lab-session-controls time, .orders-workspace [data-orders-time] { visibility: hidden; }")
             capture(page, screenshots, "orders-draft", "main.orders-workspace")

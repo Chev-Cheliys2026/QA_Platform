@@ -245,7 +245,7 @@ export function LabPanel({ locale, bookingWorkspace = false, ordersStandUrl }: {
         <p>{t("ordersMission.scope")}</p>
       </section>
       <section className="booking-workspace-panel" aria-labelledby="orders-stand">
-        <h2 id="orders-stand">{t("workspace.stand")}</h2>
+        <h2 id="orders-stand">{t("ordersMission.stand")}</h2>
         {otherSession && <p role="status">{t("workspace.otherSession")} <Link href="/lab#lab-session-controls">{t("journey.catalogTitle")}</Link></p>}
         {!ordersLab && <p role="status">{label("empty")}</p>}
         {ordersLab?.locked && <p role="status">{t("lab.unlockRequirements")}</p>}
