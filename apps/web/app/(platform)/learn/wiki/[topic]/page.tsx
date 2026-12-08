@@ -25,7 +25,7 @@ export default async function ReferenceArticle({ params }: { params: Promise<{ t
       <PlatformPageHeader locale={locale} title={t(`learn.${current}.title`)}
         description={t(`learn.${current}.body`)} parent={{ href: "/learn", label: "shell.learn" }} />
       {current === "requirements" ? (
-        <RequirementsModule locale={locale} initial={await requirementsCheckpoint()}
+        <RequirementsModule key={locale} locale={locale} initial={await requirementsCheckpoint()}
           rememberAction={rememberRequirementsVisit} submitAction={submitRequirementsStep} />
       ) : (
         <>

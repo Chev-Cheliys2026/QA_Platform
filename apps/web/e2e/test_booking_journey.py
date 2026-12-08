@@ -273,7 +273,24 @@ def complete_requirements_module(page: Page, email: str, screenshots: Path | Non
         page.reload()
         expect(module).to_have_attribute("data-module-stage", "trainer")
         capture(page, screenshots, "requirements-resume", ".requirements-layout")
-        assert not page.get_by_text("joy bron boshlanishidan 10 daqiqa", exact=False).count()
+        assert "joy bron boshlanishidan 10 daqiqa" not in page.content()
+        assert not page.evaluate(
+            """async () => {
+              const scripts = Array.from(document.scripts).filter(
+                script => script.src && new URL(script.src).origin === location.origin
+              );
+              const chunks = await Promise.all(scripts.map(
+                async ({src}) => (await fetch(src)).text()
+              ));
+              return chunks.some(chunk => chunk.includes("joy bron boshlanishidan 10 daqiqa"));
+            }"""
+        )
+        original = page.viewport_size
+        page.set_viewport_size({"width": 720, "height": 450})
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+        expect(submit).to_be_visible()
+        if original:
+            page.set_viewport_size(original)
     equivalent = page.locator('input[value="boundary"]')
     equivalent.check()
     if screenshots:
