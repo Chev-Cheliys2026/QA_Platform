@@ -316,11 +316,27 @@ def complete_requirements_module(page: Page, email: str, screenshots: Path | Non
     advance.press("Enter")
     expect(module).to_have_attribute("data-module-stage", "ready")
     assert_no_evidence(page)
+    complete_button = page.get_by_role("button", name="Darsni tugallangan deb belgilash", exact=True)
+    if screenshots:
+        def limit_completion(route):
+            if route.request.method == "POST":
+                route.fulfill(status=429, json={"code": "rate_limited"}, headers={"Retry-After": "2"})
+            else:
+                route.continue_()
+
+        page.route("**/api/v1/me/learning-progress", limit_completion)
+        try:
+            complete_button.click()
+            expect(module.get_by_role("alert")).to_contain_text("So‘rovlar juda ko‘p")
+            expect(complete_button).to_be_disabled()
+        finally:
+            page.unroute("**/api/v1/me/learning-progress", limit_completion)
+        expect(complete_button).to_be_enabled()
     with page.expect_response(
         lambda response: response.request.method == "POST"
         and response.url.endswith("/me/learning-progress")
     ) as completed:
-        page.get_by_role("button", name="Darsni tugallangan deb belgilash", exact=True).click()
+        complete_button.click()
     assert completed.value.ok
     payload = completed.value.json()
     assert payload["lessons"].count("requirements") == 1

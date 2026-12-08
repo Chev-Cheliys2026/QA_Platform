@@ -132,6 +132,8 @@
   "requirements.retry": "Try again",
   "requirements.networkError": "Connection interrupted. Your selection is still on screen. Try again.",
   "requirements.invalid": "The step changed. Reload the page to continue.",
+  "requirements.denied": "This action is unavailable for your account.",
+  "requirements.rateLimited": "Too many requests. Wait before trying again.",
   "requirements.signIn": "Your session expired. Sign in to continue.",
   "wiki.requirements.question": "A shopper at the training bazaar sets a budget of 50 demo units. The rule says that prices must not exceed the budget. Is an item priced at 50 shown?",
   "wiki.requirements.a": "Yes, the price equals the budget",

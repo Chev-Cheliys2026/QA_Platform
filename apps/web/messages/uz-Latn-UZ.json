@@ -132,6 +132,8 @@
   "requirements.retry": "Qayta urinish",
   "requirements.networkError": "Ulanish uzildi. Tanlov ekranda, qayta urinib ko‘ring.",
   "requirements.invalid": "Bosqich o‘zgardi. Sahifani yangilang va davom eting.",
+  "requirements.denied": "Bu amal uchun ruxsat yo‘q.",
+  "requirements.rateLimited": "So‘rovlar juda ko‘p. Qayta urinish uchun biroz kuting.",
   "requirements.signIn": "Seans tugadi. Davom etish uchun kiring.",
   "wiki.requirements.question": "O‘quv onlayn bozorida xaridor 50 shartli birlik byudjet belgiladi. Narx byudjetdan oshmasligi kerak. Narxi 50 bo‘lgan mahsulot ko‘rinadimi?",
   "wiki.requirements.a": "Ha, narx byudjetga teng",

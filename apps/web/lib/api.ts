@@ -2,6 +2,20 @@ const API_BASE = "/api/v1";
 
 export type ApiProblem = { code?: string; detail?: string };
 
+export class ApiRequestError extends Error {
+  readonly retryAt?: number;
+
+  constructor(message: string, readonly status: number, retryAfter: string | null) {
+    super(message);
+    if (status === 429 && retryAfter) {
+      const time = /^\d+$/.test(retryAfter)
+        ? Date.now() + Number(retryAfter) * 1000
+        : Date.parse(retryAfter);
+      if (Number.isFinite(time)) this.retryAt = time;
+    }
+  }
+}
+
 function cookie(name: string): string | undefined {
   return document.cookie
     .split(";")
@@ -32,7 +46,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   const payload = (await response.json()) as T | ApiProblem;
   if (!response.ok) {
     const problem = payload as ApiProblem;
-    throw new Error(problem.code ?? "request_failed");
+    throw new ApiRequestError(problem.code ?? "request_failed", response.status, response.headers.get("Retry-After"));
   }
   return payload as T;
 }

@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { apiRequest } from "@/lib/api";
+import { ApiRequestError, apiRequest } from "@/lib/api";
 import { LabUnlockRequirements } from "@/components/lab-unlock-requirements";
 import { useReportSubmissions } from "@/components/report-panel";
 import { type LabCatalogEntry, labCatalogKey } from "@/lib/lab-unlocks";
@@ -256,6 +256,23 @@ export function CompleteLesson({ lesson, locale, children, showLoading }: {
       void query.invalidateQueries({ queryKey: labCatalogKey });
     },
   });
+  const error = completion.error ?? progress.error;
+  const retryAt = showLoading && error instanceof ApiRequestError ? error.retryAt : undefined;
+  const [expiredRetry, setExpiredRetry] = useState<number>();
+  useEffect(() => {
+    if (retryAt === undefined) return;
+    const timeout = window.setTimeout(() => setExpiredRetry(retryAt), Math.max(0, retryAt - Date.now()));
+    return () => window.clearTimeout(timeout);
+  }, [retryAt]);
+  const waiting = retryAt !== undefined && expiredRetry !== retryAt;
+  const rateLimited = showLoading && error instanceof ApiRequestError && error.status === 429;
+
+  if (showLoading && error instanceof ApiRequestError && error.status === 401) {
+    return <p role="alert">{translate(locale, "requirements.signIn")} <Link href="/login">{translate(locale, "nav.login")}</Link></p>;
+  }
+  if (showLoading && error instanceof ApiRequestError && error.status === 403) {
+    return <p role="alert">{translate(locale, "requirements.denied")} <Link href="/learn">{translate(locale, "learn.return")}</Link></p>;
+  }
   if (progress.data?.lessons.includes(lesson)) {
     return <><p role="status">{translate(locale, "progress.complete")}</p>{children}</>;
   }
@@ -264,16 +281,16 @@ export function CompleteLesson({ lesson, locale, children, showLoading }: {
   }
   if (showLoading && progress.isError) {
     return <div>
-      <p role="alert">{translate(locale, "progress.error")}</p>
-      <button type="button" onClick={() => void progress.refetch()}>{translate(locale, "requirements.retry")}</button>
+      <p role="alert">{translate(locale, rateLimited ? "requirements.rateLimited" : "progress.error")}</p>
+      <button type="button" disabled={waiting} onClick={() => void progress.refetch()}>{translate(locale, "requirements.retry")}</button>
     </div>;
   }
   return (
     <div>
-      <button type="button" disabled={completion.isPending} onClick={() => completion.mutate()}>
+      <button type="button" disabled={completion.isPending || waiting} onClick={() => completion.mutate()}>
         {translate(locale, completion.isPending ? "progress.loading" : "progress.mark")}
       </button>
-      {completion.isError && <p role="alert">{translate(locale, "progress.error")}</p>}
+      {completion.isError && <p role="alert">{translate(locale, rateLimited ? "requirements.rateLimited" : "progress.error")}</p>}
     </div>
   );
 }
