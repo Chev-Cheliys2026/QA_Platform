@@ -14,10 +14,9 @@ from gateway import GatewayHandler
 class GatewayTests(unittest.TestCase):
     def handler(self):
         handler = GatewayHandler.__new__(GatewayHandler)
-        handler.headers = {"Host": "app.localhost"}
-        handler.command = "GET"
-        handler.path = "/"
+        handler.rfile = io.BytesIO(b"GET / HTTP/1.1\r\nHost: app.localhost\r\n\r\n")
         handler.close_connection = False
+        handler.log_error = Mock()
         handler.send_response = Mock()
         handler.send_header = Mock()
         handler.end_headers = Mock()
@@ -81,7 +80,7 @@ class GatewayTests(unittest.TestCase):
         handler = self.handler()
         handler.wfile = Mock()
         handler.wfile.write.side_effect = BrokenPipeError
-        handler._proxy()
+        handler.handle_one_request()
         self.assertTrue(handler.close_connection)
         upstream.return_value.close.assert_called_once()
 
@@ -89,13 +88,20 @@ class GatewayTests(unittest.TestCase):
     def test_tc_nfr_006_upstream_transport_errors_propagate(self, upstream):
         """TC-NFR-006 [NFR-007]: Upstream transport errors remain visible."""
         response = self.upstream(upstream)
-        for error in (TimeoutError, BrokenPipeError, ConnectionResetError):
+        for error in (BrokenPipeError, ConnectionResetError):
             with self.subTest(error=error):
                 response.read.side_effect = error
                 handler = self.handler()
                 with self.assertRaises(error):
-                    handler._proxy()
+                    handler.handle_one_request()
                 handler.send_response.assert_not_called()
+        timeout = TimeoutError("upstream read timed out")
+        response.read.side_effect = timeout
+        handler = self.handler()
+        handler.handle_one_request()
+        handler.log_error.assert_called_once_with("Request timed out: %r", timeout)
+        handler.send_response.assert_not_called()
+        self.assertTrue(handler.close_connection)
         self.assertEqual(upstream.return_value.close.call_count, 3)
 
     @patch("gateway.http.client.HTTPConnection")
@@ -103,7 +109,7 @@ class GatewayTests(unittest.TestCase):
         """TC-NFR-007 [NFR-007]: A valid upstream HTTP error response still reaches the client."""
         self.upstream(upstream, status=503)
         handler = self.handler()
-        handler._proxy()
+        handler.handle_one_request()
         handler.send_response.assert_called_once_with(503)
         self.assertEqual(handler.wfile.getvalue(), b"result")
         upstream.return_value.close.assert_called_once()
@@ -115,8 +121,23 @@ class GatewayTests(unittest.TestCase):
         handler = self.handler()
         handler.end_headers.side_effect = OSError("unexpected response write failure")
         with self.assertRaisesRegex(OSError, "unexpected response write failure"):
-            handler._proxy()
+            handler.handle_one_request()
         upstream.return_value.close.assert_called_once()
+
+    @patch("gateway.http.client.HTTPConnection")
+    def test_tc_nfr_009_client_resets_between_keep_alive_requests(self, upstream):
+        """TC-NFR-009 [NFR-007]: a client reset while waiting for a request is quiet."""
+        self.upstream(upstream)
+        handler = self.handler()
+        handler.handle_one_request()
+        self.assertFalse(handler.close_connection)
+        handler.send_response.assert_called_once_with(200)
+
+        handler.rfile = Mock()
+        handler.rfile.readline.side_effect = ConnectionResetError
+        handler.handle_one_request()
+        self.assertTrue(handler.close_connection)
+        upstream.assert_called_once()
 
 
 if __name__ == "__main__":
