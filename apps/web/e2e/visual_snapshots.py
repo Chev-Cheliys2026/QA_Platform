@@ -27,6 +27,7 @@ def assert_no_horizontal_overflow(
         page.wait_for_function(
             "(expected) => innerWidth === expected", arg=available_width
         )
+        page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
         content_width, viewport_width = page.evaluate(
             "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]"
         )
