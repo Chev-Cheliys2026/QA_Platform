@@ -125,11 +125,11 @@ def set_state(report: Submission, state: str) -> None:
     report.save(update_fields=["state"])
 
 
-def attempt_limits(actor: uuid.UUID) -> tuple[int, datetime | None]:
+def attempt_limits(actor: uuid.UUID, *, now: datetime | None = None) -> tuple[int, datetime | None]:
     attempts = ReproductionCheck.objects.filter(version__submission__owner_id=actor)
     last = attempts.order_by("-created_at").first()
     available_at = last.created_at + timedelta(hours=24) if last else None
-    if available_at is not None and available_at <= timezone.now():
+    if available_at is not None and available_at <= (now or timezone.now()):
         available_at = None
     return max(0, 3 - attempts.count()), available_at
 
