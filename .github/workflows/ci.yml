@@ -163,7 +163,23 @@ jobs:
         run: |
           booking_email="booking-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.invalid"
           actors="$(docker compose exec -T api python manage.py shell -v 0 < apps/api/fixtures/seed_booking_review_actors.py)"
-          printf '%s' "$actors" | docker compose --profile checks run --rm -T -e BOOKING_E2E_EMAIL="$booking_email" lab-e2e python test_booking_review.py
+          revision_email="booking-revision-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.invalid"
+          mkdir -p "$RUNNER_TEMP/revision-screenshots"
+          printf '%s' "$actors" | docker compose --profile checks run --rm -T -e BOOKING_E2E_EMAIL="$booking_email" \
+            -e BOOKING_REVISION_E2E_EMAIL="$revision_email" -e REVISION_SCREENSHOTS=/screenshots \
+            -v "$RUNNER_TEMP/revision-screenshots:/screenshots" lab-e2e python test_booking_review.py
+          docker compose exec -T -e BOOKING_REVISION_E2E_EMAIL="$revision_email" -e BOOKING_REVISION_PHASE=prepare \
+            api python manage.py shell < scripts/verify_booking_revision.py
+          printf '%s' "$actors" | docker compose --profile checks run --rm -T -e BOOKING_REVISION_E2E_EMAIL="$revision_email" \
+            lab-e2e python test_booking_review.py --complete-revision
+          docker compose exec -T -e BOOKING_REVISION_E2E_EMAIL="$revision_email" -e BOOKING_REVISION_PHASE=verify \
+            api python manage.py shell < scripts/verify_booking_revision.py
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: revision-screenshots
+          path: ${{ runner.temp }}/revision-screenshots
+          if-no-files-found: ignore
       - name: Verify lab cleanup survives worker death
         run: sh scripts/chaos_lab_cleanup.sh
       - if: always()

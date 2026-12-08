@@ -4,14 +4,16 @@ import json
 import os
 import sys
 import uuid
+from pathlib import Path
 
 from playwright.sync_api import Browser, Page, expect, sync_playwright
 
 from test_booking_journey import assert_no_evidence, dashboard_action, launch_browser, login, submit_booking_report
 from test_lab_isolation import APP_URL
+from visual_snapshots import capture
 
 REVIEW_FEEDBACK = "Tekshiruv dalilida amaldagi natijani aniqroq yozing."
-REVISED_IMPACT = "Mijoz bandlov qoidasida ko‘rsatilmagan to‘lovni ko‘radi."
+REVISED_ACTUAL = "Stend bandlovni bekor qilish uchun qoidaga zid natija ko‘rsatdi."
 REFUNDS_ACTION = "Pulni qaytarish vazifasini ochish"
 REFUNDS_SLUG = "booking-refunds-lab"
 
@@ -63,11 +65,20 @@ def finalize_review(
     review.get_by_label("Kerakli yigʻilmada takrorlanishni tasdiqlayman").check()
     if revision:
         review.locator('[name="verdict"]').select_option("revision")
+        review.locator('[name="revision_criterion"]').select_option("expected_actual")
     with reviewer.expect_response(
         lambda response: response.url.endswith("/finalize") and response.request.method == "POST"
     ) as finalized:
         review.get_by_role("button", name="Qarorni saqlash", exact=True).click()
     assert finalized.value.status == 204
+
+
+def revision_snapshot(candidate: Page, state: str) -> None:
+    output = os.environ.get("REVISION_SCREENSHOTS")
+    if output:
+        style = candidate.add_style_tag(content="#submissions-heading ~ article time { visibility: hidden; }")
+        capture(candidate, Path(output), state, '#submissions-heading ~ article')
+        style.evaluate("node => node.remove()")
 
 
 def verify_revision(candidate: Page, report_id: str) -> None:
@@ -83,11 +94,21 @@ def verify_revision(candidate: Page, report_id: str) -> None:
     expect(availability.locator("time")).to_have_attribute("datetime", report["next_attempt_at"])
     expect(submit).to_be_disabled()
     expect(notes).to_be_visible()
+    guidance = candidate.get_by_role("region", name="Asosiy tuzatish", exact=True)
+    expect(guidance).to_contain_text("1-versiya tekshirildi")
+    expect(guidance).to_contain_text("Kutilgan va haqiqiy natijalar")
+    assert report["revision_guidance"] == {
+        "criterion": "expected_actual", "reviewed_version": 1, "notes": REVIEW_FEEDBACK,
+    }
+    revision_snapshot(candidate, "revision-returned")
 
     candidate.get_by_role("button", name="Hisobotni tuzatish", exact=True).click()
     expect(notes).to_be_visible()
-    expect(candidate.locator('form.s4-form [name="title"]')).to_be_focused()
-    candidate.locator('form.s4-form [name="impact"]').fill(REVISED_IMPACT)
+    expected = candidate.locator('form.s4-form [name="expected"]')
+    expect(expected).to_be_focused()
+    expect(expected).to_have_attribute("aria-describedby", f"revision-guidance-{report_id}")
+    revision_snapshot(candidate, "revision-editing")
+    candidate.locator('form.s4-form [name="actual"]').fill(REVISED_ACTUAL)
     with candidate.expect_response(
         lambda response: response.url.endswith(f"/submissions/{report_id}")
         and response.request.method == "PATCH"
@@ -97,7 +118,8 @@ def verify_revision(candidate: Page, report_id: str) -> None:
     revised = saved.value.json()
     assert revised["version"] == report["version"] + 1
     assert revised["next_attempt_at"] == report["next_attempt_at"]
-    assert revised["report"]["impact"] == REVISED_IMPACT
+    assert revised["report"]["actual"] == REVISED_ACTUAL
+    assert revised["revision_guidance"] == report["revision_guidance"]
     assert revised["revision_feedback"] == REVIEW_FEEDBACK
     assert revised["result"] is None
 
@@ -106,8 +128,10 @@ def verify_revision(candidate: Page, report_id: str) -> None:
     ).click()
     expect(notes).to_be_visible()
     expect(submit).to_be_disabled()
+    expect(guidance).to_contain_text("1-versiya tekshirildi")
+    revision_snapshot(candidate, "revision-saved")
     candidate.get_by_role("button", name="Hisobotni tuzatish", exact=True).click()
-    expect(candidate.locator('form.s4-form [name="impact"]')).to_have_value(REVISED_IMPACT)
+    expect(candidate.locator('form.s4-form [name="actual"]')).to_have_value(REVISED_ACTUAL)
     print("PASS returned report: feedback, cooldown, and persistent revised draft.", flush=True)
 
 
@@ -254,7 +278,9 @@ def run() -> None:
         verify_refunds_transition(accepted)
 
         returned = browser.new_page(viewport={"width": 360, "height": 800})
-        email = f"booking-revision-{uuid.uuid4().hex[:12]}@example.invalid"
+        email = os.environ.get("BOOKING_REVISION_E2E_EMAIL") or (
+            f"booking-revision-{uuid.uuid4().hex[:12]}@example.invalid"
+        )
         report_id, title = submit_booking_report(returned, email)
         finalize_review(staff, reviewer, actors["reviewer_id"], report_id, title, revision=True)
         verify_revision(returned, report_id)
@@ -263,5 +289,47 @@ def run() -> None:
         browser.close()
 
 
+def complete_revision() -> None:
+    actors = json.load(sys.stdin)
+    with sync_playwright() as playwright:
+        browser = launch_browser(playwright)
+        page = browser.new_page(viewport={"width": 320, "height": 800}, reduced_motion="reduce")
+        login(page, os.environ["BOOKING_REVISION_E2E_EMAIL"])
+        reports = get_api(page, "/me/submissions")
+        assert len(reports) == 1
+        report = reports[0]
+        assert report["state"] == "needs_revision" and report["version"] == 2
+        assert report["report"]["actual"] == REVISED_ACTUAL and report["next_attempt_at"] is None
+        assert_no_evidence(page)
+        page.goto(f"{APP_URL}/lab/booking#submissions-heading")
+        with page.expect_response(lambda response: response.url.endswith(f"/{report['id']}/submit")) as sent:
+            page.get_by_role("button", name="Tekshiruvga yuborish", exact=True).press("Enter")
+        assert sent.value.ok
+        assert sent.value.json()["id"] == report["id"]
+        assert sent.value.json()["state"] == "submitted"
+        assert sent.value.json()["version"] == 2
+        assert sent.value.json()["revision_guidance"] is None
+        assert_no_evidence(page)
+
+        staff = actor_page(browser, actors["staff"])
+        reviewer = actor_page(browser, actors["reviewer"])
+        finalize_review(
+            staff, reviewer, actors["reviewer_id"], report["id"], report["report"]["title"],
+            revision=False,
+        )
+        page.reload()
+        page.locator('.review-links a[href="/passport#verified-skills"]').press("Enter")
+        page.wait_for_url("**/passport#verified-skills")
+        expect(page.locator("#verified-skills .skill-row")).to_have_count(1)
+        assert [skill["slug"] for skill in get_api(page, "/me/passport")["verified"]] == [
+            "requirements-analysis"
+        ]
+        print("PASS ASM-009: same Booking report resubmitted and independently verified.", flush=True)
+        browser.close()
+
+
 if __name__ == "__main__":
-    run()
+    if sys.argv[1:] == ["--complete-revision"]:
+        complete_revision()
+    else:
+        run()
