@@ -162,7 +162,7 @@ function ReportForm({ initial, build, t, locale, availability, busy, onSave, onC
   </>;
 
   return (
-    <form className="claim-form s4-form" ref={formRef} onSubmit={submit}>
+    <form className="claim-form s4-form" ref={formRef} data-guided-revision={guidance ? "" : undefined} onSubmit={submit}>
       <p>{t("demo")}</p>
       <SubmissionAvailabilityNotice locale={locale} availability={availability} />
       <label>{t("title")}<input name="title" aria-describedby={describedBy("title")} defaultValue={initial?.title} maxLength={160} required /></label>

@@ -432,6 +432,17 @@ a {
   min-width: 0;
 }
 
+/* The full guided editor can expose long rubric options on a narrow screen. */
+.s4-form[data-guided-revision] label {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.s4-form[data-guided-revision] :is(input, select, textarea) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
 .s4-form textarea {
   width: 100%;
   resize: vertical;
