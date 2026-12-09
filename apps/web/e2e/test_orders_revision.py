@@ -93,6 +93,13 @@ def run() -> None:
             expect(guidance).to_contain_text(FEEDBACK)
             revision_snapshot(page, "orders-revision-saved")
             assert_history(page, revised_status="Qoralama saqlandi")
+            for code, label in (
+                ("RU", "Главная правка"),
+                ("EN", "Priority revision"),
+                ("UZ", "Asosiy tuzatish"),
+            ):
+                page.get_by_role("button", name=code, exact=True).click()
+                expect(submission.get_by_role("region", name=label, exact=True)).to_contain_text(FEEDBACK)
             assert_no_evidence(page)
             print("PASS ASM-011: feedback, focus, private history, draft and submission cooldown.")
         browser.close()
