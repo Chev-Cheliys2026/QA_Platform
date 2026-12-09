@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
+import { ReportHistory } from "@/components/report-history";
 import { apiRequest } from "@/lib/api";
 import { type Locale, type MessageKey, translate } from "@/lib/i18n";
 import { isBookingBuild, refundsLabPath, verifiedSkillsPath } from "@/lib/learning";
@@ -319,6 +320,7 @@ export function ReportPanel({ locale, session, reports, filterBuild, refundsAvai
               </div>
             )}
             {queued && <p>{translate(locale, "reviewOutcome.revisionHint")}</p>}
+            {isBookingBuild(entry.report.build) && <ReportHistory id={entry.id} currentVersion={entry.version} locale={locale} />}
             {entry.can_appeal && (
               <form className="claim-form s4-form" onSubmit={(event) => {
                 event.preventDefault();

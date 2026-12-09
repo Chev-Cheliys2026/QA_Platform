@@ -816,3 +816,31 @@ a {
   text-decoration: underline;
   text-underline-offset: .2rem;
 }
+
+.report-history {
+  margin-block: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.report-history > summary {
+  cursor: pointer;
+  padding-block: .55rem;
+  min-height: 2.75rem;
+}
+
+.report-history-content {
+  display: grid;
+  gap: .7rem;
+  margin-block: .5rem;
+}
+
+.report-history-versions {
+  display: grid;
+  gap: .55rem;
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.report-history-versions [aria-pressed="true"] {
+  border-color: var(--proof);
+}
