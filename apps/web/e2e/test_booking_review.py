@@ -348,6 +348,59 @@ def run() -> None:
         browser.close()
 
 
+def verify_evidence_source(page: Page, browser: Browser, requests: list[str]) -> None:
+    passport = get_api(page, "/me/passport")
+    assert len(passport["evidence"]) == 1
+    evidence = passport["evidence"][0]
+    assert evidence["source_available"] and requests == []
+    card = page.locator("#verified-skills article.skill-row")
+    source = card.locator(".evidence-source")
+    source.locator("summary").press("Enter")
+    expect(source).to_contain_text("Hisobot versiyasi")
+    expect(source.locator("dd").nth(2)).to_have_text("2")
+    endpoint = f"/me/evidence/{evidence['id']}/source"
+    data = get_api(page, endpoint)
+    assert set(data) == {"mission", "template_version", "report_version", "reviewed_at", "rubric_version"}
+    assert data["mission"] == "booking-lab" and data["report_version"] == 2
+    artifact_path = os.environ.get("EVIDENCE_SOURCE_SCREENSHOTS")
+    if artifact_path:
+        style = page.add_style_tag(content="#verified-skills article.skill-row time { visibility: hidden; }")
+        capture(page, Path(artifact_path), "evidence-source-open", "#verified-skills article.skill-row")
+        style.evaluate("element => element.remove()")
+    source.locator("summary").press("Enter")
+    expect(source.locator("dl")).to_have_count(0)
+    url_pattern = f"**/api/v1{endpoint}"
+
+    def unavailable(route):
+        route.fulfill(status=404, json={"code": "not_found"})
+
+    page.route(url_pattern, unavailable)
+    try:
+        source.locator("summary").press("Enter")
+        expect(source.get_by_role("status")).to_have_text("Tasdiq asosi haqidagi ma’lumotlar mavjud emas.")
+        if artifact_path:
+            style = page.add_style_tag(content="#verified-skills article.skill-row time { visibility: hidden; }")
+            capture(page, Path(artifact_path), "evidence-source-unavailable", "#verified-skills article.skill-row")
+            style.evaluate("element => element.remove()")
+    finally:
+        page.unroute(url_pattern, unavailable)
+
+    with page.expect_response(lambda response: response.url.endswith("/visibility")) as published:
+        card.get_by_role("button", name="Tekshiruv havolasini ochish", exact=True).press("Enter")
+    assert published.value.ok
+    page.get_by_role("tab", name="Ish beruvchi ko‘radi", exact=True).press("Enter")
+    expect(card).to_be_visible()
+    expect(card.locator(".evidence-source")).to_have_count(0)
+    public = browser.new_page()
+    public.goto(f"{APP_URL}/verify/{evidence['id']}")
+    expect(public.locator(".evidence-source")).to_have_count(0)
+    assert public.evaluate("(path) => fetch('/api/v1' + path).then(response => response.status)", endpoint) == 401
+    verify = get_api(public, f"/verify/{evidence['id']}")
+    assert "source_available" not in verify and "report_version" not in verify
+    public.close()
+    print("PASS EVD-008: version two is the private source of Booking evidence.", flush=True)
+
+
 def complete_revision() -> None:
     actors = json.load(sys.stdin)
     with sync_playwright() as playwright:
@@ -382,12 +435,16 @@ def complete_revision() -> None:
         expect(history.get_by_role("region", name="Versiya 1 · Faqat o‘qish uchun")).to_contain_text(REVIEW_FEEDBACK)
         history.get_by_role("button", name="Joriy hisobotga qaytish").press("Enter")
         print("PASS ASM-010: the original return and final decision remain on their own versions.", flush=True)
+        source_requests: list[str] = []
+        page.on("request", lambda request: source_requests.append(request.url)
+                if "/me/evidence/" in request.url and request.url.endswith("/source") else None)
         page.locator('.review-links a[href="/passport#verified-skills"]').press("Enter")
         page.wait_for_url("**/passport#verified-skills")
         expect(page.locator("#verified-skills .skill-row")).to_have_count(1)
         assert [skill["slug"] for skill in get_api(page, "/me/passport")["verified"]] == [
             "requirements-analysis"
         ]
+        verify_evidence_source(page, browser, source_requests)
         print("PASS ASM-009: same Booking report resubmitted and independently verified.", flush=True)
         browser.close()
 

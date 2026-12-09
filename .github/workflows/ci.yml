@@ -170,7 +170,9 @@ jobs:
             -v "$RUNNER_TEMP/revision-screenshots:/screenshots" lab-e2e python test_booking_review.py
           BOOKING_REVISION_E2E_EMAIL="$revision_email" docker compose -f compose.yaml -f apps/web/e2e/booking-revision.compose.yaml \
             up -d --no-deps --force-recreate --wait api
+          mkdir -p "$RUNNER_TEMP/evidence-source-screenshots"
           printf '%s' "$actors" | docker compose --profile checks run --rm --no-deps -T -e BOOKING_REVISION_E2E_EMAIL="$revision_email" \
+            -e EVIDENCE_SOURCE_SCREENSHOTS=/screenshots -v "$RUNNER_TEMP/evidence-source-screenshots:/screenshots" \
             lab-e2e python test_booking_review.py --complete-revision
           docker compose exec -T -e BOOKING_REVISION_E2E_EMAIL="$revision_email" \
             api python manage.py shell < scripts/verify_booking_revision.py
@@ -192,6 +194,12 @@ jobs:
         with:
           name: revision-screenshots
           path: ${{ runner.temp }}/revision-screenshots
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: evidence-source-screenshots
+          path: ${{ runner.temp }}/evidence-source-screenshots
           if-no-files-found: ignore
       - name: Verify lab cleanup survives worker death
         run: sh scripts/chaos_lab_cleanup.sh
