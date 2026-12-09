@@ -859,3 +859,27 @@ a {
 .evidence-source > dl {
   margin-block: .4rem;
 }
+
+@media (max-width: 640px) {
+  .skill-row:has(.evidence-source) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: .65rem;
+  }
+
+  .skill-row:has(.evidence-source) > button {
+    align-self: flex-start;
+  }
+}
+
+@media (min-width: 641px) {
+  .evidence-source > dl {
+    display: grid;
+    grid-template-columns: minmax(8rem, auto) minmax(0, 1fr);
+    gap: .25rem .85rem;
+  }
+
+  .evidence-source > dl > dd {
+    margin: 0;
+  }
+}
