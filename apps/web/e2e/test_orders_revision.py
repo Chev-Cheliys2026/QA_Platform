@@ -1,10 +1,14 @@
 """TC-ASM-011: review and resubmit the same trace-backed Orders report."""
 
 import json
+import math
 import os
+import re
 import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from playwright.sync_api import Page, expect, sync_playwright
+from playwright.sync_api import Page, Playwright, expect, sync_playwright
 
 from test_booking_journey import assert_no_evidence, launch_browser, login
 from test_booking_review import actor_page, finalize_review, get_api, revision_snapshot
@@ -26,6 +30,48 @@ def assert_history(page: Page, *, revised_status: str) -> None:
     expect(archived.get_by_role("heading")).to_be_focused()
     history.get_by_role("button", name="Joriy hisobotga qaytish").press("Enter")
     expect(history.locator("summary")).to_be_focused()
+
+
+def assert_native_zoom(playwright: Playwright, candidate: Page) -> None:
+    proxy = os.getenv("E2E_PROXY_URL", "http://gateway:8080")
+    with TemporaryDirectory() as profile:
+        default = Path(profile) / "Default"
+        default.mkdir()
+        # Chromium stores native page zoom as a logarithmic level with base 1.2.
+        preferences = {"partition": {"default_zoom_level": {"x": math.log(2, 1.2)}}}
+        (default / "Preferences").write_text(json.dumps(preferences), encoding="utf-8")
+        session = playwright.chromium.launch_persistent_context(
+            profile,
+            channel="chromium",
+            executable_path=os.getenv("E2E_CHROMIUM_EXECUTABLE"),
+            proxy={"server": proxy} if proxy else None,
+            args=["--proxy-bypass-list=<-loopback>"] if proxy else [],
+            viewport={"width": 1440, "height": 900},
+            reduced_motion="reduce",
+        )
+        try:
+            session.add_cookies(candidate.context.cookies([APP_URL]))
+            page = session.pages[0]
+            page.goto(f"{APP_URL}/lab/orders#submissions-heading")
+            guidance = page.get_by_role("region", name="Asosiy tuzatish", exact=True)
+            expect(guidance).to_contain_text(FEEDBACK)
+            assert page.evaluate(
+                "() => innerWidth === 720 && devicePixelRatio === 2 && visualViewport.scale === 1"
+            ), "Chromium did not apply native 200% page zoom"
+            no_horizontal_overflow = "() => document.documentElement.scrollWidth <= innerWidth"
+            assert page.evaluate(no_horizontal_overflow), "Orders revision overflows at 200%"
+            edit = page.get_by_role("button", name="Hisobotni tuzatish", exact=True)
+            edit.press("Enter")
+            preconditions = page.locator('#submissions-heading ~ article [name="preconditions"]')
+            expect(preconditions).to_be_focused()
+            expect(preconditions).to_have_accessible_description(re.compile(re.escape(FEEDBACK)))
+            assert page.evaluate(no_horizontal_overflow), "Orders editor overflows at 200%"
+            page.reload()
+            assert_history(page, revised_status="Qoralama saqlandi")
+            assert page.evaluate(no_horizontal_overflow), "Orders history overflows at 200%"
+            print("PASS A11Y-001: native 200% Chromium zoom, focus, feedback and Orders history.")
+        finally:
+            session.close()
 
 
 def run() -> None:
@@ -101,6 +147,7 @@ def run() -> None:
                 page.get_by_role("button", name=code, exact=True).click()
                 expect(submission.get_by_role("region", name=label, exact=True)).to_contain_text(FEEDBACK)
             assert_no_evidence(page)
+            assert_native_zoom(playwright, page)
             print("PASS ASM-011: feedback, focus, private history, draft and submission cooldown.")
         browser.close()
 
