@@ -3,6 +3,8 @@ export const learningTopics = ["requirements", "test-cases", "bug-reports"] as c
 export const requirementsLessonPath = "/learn/wiki/requirements";
 export const verifiedSkillsPath = "/passport#verified-skills";
 export const bookingPracticePath = "/lab/booking";
+export const ordersPracticePath = "/lab/orders";
+export const ordersLabSlug = "orders-lab";
 export const bookingLabSlug = "booking-lab";
 export const refundsLabSlug = "booking-refunds-lab";
 export const refundsLabPath = `/lab#lab-${refundsLabSlug}`;
@@ -10,6 +12,10 @@ export const bookingReportsPath = `${bookingPracticePath}#submissions-heading`;
 
 export function isBookingBuild(build: string) {
   return build.startsWith(`${bookingLabSlug}@`);
+}
+
+export function isOrdersBuild(build: string) {
+  return build.startsWith(`${ordersLabSlug}@`);
 }
 
 type JourneyReport = {

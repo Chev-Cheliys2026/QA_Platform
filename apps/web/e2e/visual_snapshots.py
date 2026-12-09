@@ -1,4 +1,4 @@
-"""Capture and compare journey screenshots (UX-003, ASM-009)."""
+"""Capture and compare journey screenshots (UX-003, ASM-009, LAB-012)."""
 
 import argparse
 from pathlib import Path

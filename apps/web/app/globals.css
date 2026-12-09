@@ -816,3 +816,28 @@ a {
   text-decoration: underline;
   text-underline-offset: .2rem;
 }
+
+.orders-workspace .orders-checks ol {
+  display: grid;
+  gap: .4rem;
+  margin: .5rem 0 0 1.25rem;
+  list-style: decimal;
+}
+
+.orders-workspace .lab-session > a,
+.orders-workspace .booking-workspace-panel > .journey-primary {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.orders-workspace .lab-session form {
+  margin: 0;
+}
+
+.orders-workspace-grid {
+  align-items: start;
+}
+
+.orders-workspace-grid .orders-checks ol + h3 {
+  margin-top: .85rem;
+}
