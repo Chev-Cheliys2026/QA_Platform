@@ -37,13 +37,13 @@ function HistoryContents({ id, currentVersion, locale }: {
   const endpoint = `/submissions/${id}/versions`;
   const history = useQuery({
     queryKey: ["report-history", id, before, currentVersion],
-    queryFn: () => apiRequest<VersionPage>(before ? `${endpoint}?before=${before}` : endpoint),
+    queryFn: ({ signal }) => apiRequest<VersionPage>(before ? `${endpoint}?before=${before}` : endpoint, { signal }),
     retry: false,
     gcTime: 0,
   });
   const details = useQuery({
     queryKey: ["report-version", id, selected, currentVersion],
-    queryFn: () => apiRequest<VersionDetails>(`${endpoint}/${selected}`),
+    queryFn: ({ signal }) => apiRequest<VersionDetails>(`${endpoint}/${selected}`, { signal }),
     enabled: selected !== undefined,
     retry: false,
     gcTime: 0,

@@ -99,9 +99,9 @@ def open_report_history(candidate: Page, result: str):
     summary = history.locator("summary")
     expect(summary).to_have_text("Versiyalar tarixi")
     summary.press("Enter")
-    revised = history.get_by_role("listitem").filter(has=history.get_by_role("button", name="Versiya 2", exact=True))
+    revised = history.get_by_role("listitem").filter(has=candidate.get_by_role("button", name="Versiya 2", exact=True))
     expect(revised).to_contain_text(result)
-    previous = history.get_by_role("listitem").filter(has=history.get_by_role("button", name="Versiya 1", exact=True))
+    previous = history.get_by_role("listitem").filter(has=candidate.get_by_role("button", name="Versiya 1", exact=True))
     expect(previous).to_contain_text("Tuzatish uchun qaytarildi")
     return history
 
