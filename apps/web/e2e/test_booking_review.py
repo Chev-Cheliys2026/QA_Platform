@@ -179,15 +179,16 @@ def verify_revision(candidate: Page, report_id: str) -> None:
     expect(previous).to_be_visible()
     history.get_by_role("button", name="Joriy hisobotga qaytish").press("Enter")
     expect(actual).to_have_value("Hali saqlanmagan tahrir.")
-    for button, caption, reviewed in (
-        ("RU", "Главная правка", "Проверена версия 1"),
-        ("EN", "Priority revision", "Reviewed version 1"),
-        ("UZ", "Asosiy tuzatish", "1-versiya tekshirildi"),
+    for button, caption, reviewed, history_label in (
+        ("RU", "Главная правка", "Проверена версия 1", "История версий"),
+        ("EN", "Priority revision", "Reviewed version 1", "Version history"),
+        ("UZ", "Asosiy tuzatish", "1-versiya tekshirildi", "Versiyalar tarixi"),
     ):
         candidate.get_by_role("button", name=button, exact=True).click()
         localized = candidate.get_by_role("region", name=caption, exact=True)
         expect(localized).to_contain_text(reviewed)
         expect(localized).to_contain_text(REVIEW_FEEDBACK)
+        expect(history.locator("summary")).to_have_text(history_label)
     candidate.set_viewport_size({"width": 720, "height": 450})
     assert candidate.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     print("PASS returned report: feedback, cooldown, and persistent revised draft.", flush=True)
