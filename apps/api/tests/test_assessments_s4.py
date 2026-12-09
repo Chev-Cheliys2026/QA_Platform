@@ -556,6 +556,14 @@ def test_practice_lab_review_issues_the_configured_skill(
         assert _client(other).get(source_url).status_code == 404
     verified = public.get(f"/api/v1/verify/{evidence.id}").json()
     assert "source_available" not in verified and "report_version" not in verified
+    assert (
+        "source_available"
+        not in evidence_selectors.passport_evidence(scenario.owner.id, owner=True)[0]
+    )
+    assert (
+        "source_available"
+        not in evidence_selectors.passport_evidence(scenario.owner.id, owner=False)[0]
+    )
     assert owner.get(source_url).json() == payload
     assert (
         _post(

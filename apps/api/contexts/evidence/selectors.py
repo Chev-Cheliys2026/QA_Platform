@@ -135,7 +135,10 @@ def active_platform_levels(subject_id: uuid.UUID, skills: set[str]) -> dict[str,
     return levels
 
 
-def passport_evidence(subject_id: uuid.UUID, *, owner: bool) -> list[dict[str, object]]:
+def passport_evidence(
+    subject_id: uuid.UUID, *, owner: bool, include_booking_source: bool = False
+) -> list[dict[str, object]]:
+    include_source = owner and include_booking_source
     evidence = list(
         records(published_only=not owner).filter(subject_id=subject_id).order_by("-issued_at")
     )
@@ -147,7 +150,7 @@ def passport_evidence(subject_id: uuid.UUID, *, owner: bool) -> list[dict[str, o
                 if item.issuer_type == IssuerType.PLATFORM and item.template_version_id is not None
             }
         )
-        if owner
+        if include_source
         else {}
     )
     result: list[dict[str, object]] = []
@@ -169,7 +172,7 @@ def passport_evidence(subject_id: uuid.UUID, *, owner: bool) -> list[dict[str, o
                 "rubric_version": record.rubric_version,
                 **(
                     {"source_available": record.template_version_id in booking_versions}
-                    if owner
+                    if include_source
                     else {}
                 ),
             }
