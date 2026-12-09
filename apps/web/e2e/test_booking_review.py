@@ -77,16 +77,33 @@ def revision_snapshot(candidate: Page, state: str) -> None:
     output = os.environ.get("REVISION_SCREENSHOTS")
     if output:
         # Freeze only the date and seeded case copy for reproducible visual comparisons.
-        style = candidate.add_style_tag(content="""
+        hide_history = ".report-history { display: none; }" if state.startswith("revision-") else ""
+        style = candidate.add_style_tag(content=hide_history + """
             #submissions-heading ~ article time { visibility: hidden; }
             #submissions-heading ~ article h3:first-child,
             #submissions-heading ~ article .s4-form :is(
                 [name="title"], [name="requirement"], [name="steps"], [name="expected"], [name="actual"]
             ) { color: transparent; }
             #submissions-heading ~ article .s4-form label:first-of-type + label + p { visibility: hidden; }
+            .report-history [data-history-field]:is(
+                [data-history-field="title"], [data-history-field="steps"],
+                [data-history-field="expected"], [data-history-field="actual"]
+            ) dd { color: transparent; }
         """)
         capture(candidate, Path(output), state, '#submissions-heading ~ article')
         style.evaluate("node => node.remove()")
+
+
+def open_report_history(candidate: Page, result: str):
+    history = candidate.locator(".report-history")
+    summary = history.locator("summary")
+    expect(summary).to_have_text("Versiyalar tarixi")
+    summary.press("Enter")
+    revised = history.get_by_role("listitem").filter(has=history.get_by_role("button", name="Versiya 2", exact=True))
+    expect(revised).to_contain_text(result)
+    previous = history.get_by_role("listitem").filter(has=history.get_by_role("button", name="Versiya 1", exact=True))
+    expect(previous).to_contain_text("Tuzatish uchun qaytarildi")
+    return history
 
 
 def verify_revision(candidate: Page, report_id: str) -> None:
@@ -138,8 +155,30 @@ def verify_revision(candidate: Page, report_id: str) -> None:
     expect(submit).to_be_disabled()
     expect(guidance).to_contain_text("1-versiya tekshirildi")
     revision_snapshot(candidate, "revision-saved")
+    revision_snapshot(candidate, "history-closed")
+    history = open_report_history(candidate, "Qoralama saqlandi")
+    revision_snapshot(candidate, "history-list")
+    version_button = history.get_by_role("button", name="Versiya 1", exact=True)
+    version_button.press("Enter")
+    previous = history.get_by_role("region", name="Versiya 1 · Faqat o‘qish uchun")
+    expect(previous.get_by_role("heading")).to_be_focused()
+    expect(previous.get_by_text(REVIEW_FEEDBACK, exact=True)).to_be_visible()
+    expect(previous.locator('[data-history-field="actual"] dd')).to_have_text(report["report"]["actual"])
+    revision_snapshot(candidate, "history-selected")
+    previous.get_by_role("button", name="Saqlangan versiyani yopish").press("Enter")
+    expect(version_button).to_be_focused()
+    history.get_by_role("button", name="Joriy hisobotga qaytish").press("Enter")
+    expect(history.locator("summary")).to_be_focused()
+
     candidate.get_by_role("button", name="Hisobotni tuzatish", exact=True).click()
-    expect(candidate.locator('form.s4-form [name="actual"]')).to_have_value(REVISED_ACTUAL)
+    actual = candidate.locator('form.s4-form [name="actual"]')
+    expect(actual).to_have_value(REVISED_ACTUAL)
+    actual.fill("Hali saqlanmagan tahrir.")
+    history.locator("summary").press("Enter")
+    history.get_by_role("button", name="Versiya 1", exact=True).press("Enter")
+    expect(previous).to_be_visible()
+    history.get_by_role("button", name="Joriy hisobotga qaytish").press("Enter")
+    expect(actual).to_have_value("Hali saqlanmagan tahrir.")
     for button, caption, reviewed in (
         ("RU", "Главная правка", "Проверена версия 1"),
         ("EN", "Priority revision", "Reviewed version 1"),
@@ -337,6 +376,11 @@ def complete_revision() -> None:
             revision=False,
         )
         page.reload()
+        history = open_report_history(page, "Tekshiruvdan oʻtdi")
+        history.get_by_role("button", name="Versiya 1", exact=True).press("Enter")
+        expect(history.get_by_role("region", name="Versiya 1 · Faqat o‘qish uchun")).to_contain_text(REVIEW_FEEDBACK)
+        history.get_by_role("button", name="Joriy hisobotga qaytish").press("Enter")
+        print("PASS ASM-010: the original return and final decision remain on their own versions.", flush=True)
         page.locator('.review-links a[href="/passport#verified-skills"]').press("Enter")
         page.wait_for_url("**/passport#verified-skills")
         expect(page.locator("#verified-skills .skill-row")).to_have_count(1)
