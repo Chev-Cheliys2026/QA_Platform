@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 from django.db.models import Case, Exists, F, OuterRef, Q, QuerySet, Subquery, Value, When
 
@@ -63,6 +64,22 @@ def staff_queue() -> QuerySet[Submission]:
         )
         .filter(~Exists(assigned))
         .order_by("submitted_at")
+    )
+
+
+def passed_review_origin(
+    *, assessment_id: uuid.UUID, candidate_id: uuid.UUID, template_version_id: uuid.UUID
+) -> tuple[int, datetime, str] | None:
+    return (
+        Assessment.objects.filter(
+            pk=assessment_id,
+            verdict="pass",
+            gate_reproduced=True,
+            version__submission__owner_id=candidate_id,
+            version__submission__template_version_id=template_version_id,
+        )
+        .values_list("version__number", "finalized_at", "version__submission__rubric_id")
+        .first()
     )
 
 

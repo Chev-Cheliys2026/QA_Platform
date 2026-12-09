@@ -15,6 +15,7 @@ from contexts.assessments.models import Assessment, RubricVersion, Submission, S
 from contexts.assessments.rubric import RUBRIC, WEIGHTS, needs_second_review, score_band
 from contexts.assessments.selectors import export_data
 from contexts.assessments.services import create_submission, finalize_review
+from contexts.evidence import selectors as evidence_selectors
 from contexts.evidence.models import Evidence, EvidenceRevocation
 from contexts.evidence.services import integrity_valid
 from contexts.identity.models import StaffAssignment, User
@@ -492,7 +493,7 @@ def test_tc_s4_access_001_report_and_review_boundaries(scenario: Scenario) -> No
     [("booking-lab", "requirements-analysis"), ("orders-lab", "test-design")],
 )
 def test_practice_lab_review_issues_the_configured_skill(
-    scenario: Scenario, slug: str, skill: str
+    scenario: Scenario, slug: str, skill: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     call_command("seed_shop_lab", verbosity=0)
     template = LabTemplate.objects.get(slug=slug)
@@ -516,8 +517,60 @@ def test_practice_lab_review_issues_the_configured_skill(
         _post(reviewer, f"/api/v1/review/{assignment}/finalize", {"confirmed": True}).status_code
         == 204
     )
-    passport = _client(scenario.owner).get("/api/v1/me/passport").json()
+    owner = _client(scenario.owner)
+    passport = owner.get("/api/v1/me/passport").json()
     assert [item["slug"] for item in passport["verified"]] == [skill]
+
+    # TC-EVD-008: a private source always identifies the original reviewed version.
+    evidence = Evidence.objects.get(subject_id=scenario.owner.id)
+    source_url = f"/api/v1/me/evidence/{evidence.id}/source"
+    assert passport["evidence"][0]["source_available"] is (slug == "booking-lab")
+    if slug != "booking-lab":
+        assert owner.get(source_url).status_code == 404
+        return
+    original = Assessment.objects.get(pk=evidence.assessment_id)
+    source = owner.get(source_url)
+    assert source.status_code == 200
+    assert source["Cache-Control"] == "private, no-store"
+    payload = source.json()
+    assert payload == {
+        "mission": slug,
+        "template_version": session.template_version.version,
+        "report_version": 1,
+        "reviewed_at": original.finalized_at.isoformat().replace("+00:00", "Z"),
+        "rubric_version": evidence.rubric_version,
+    }
+    csrf = owner.cookies["csrftoken"].value
+    assert (
+        owner.put(
+            f"/api/v1/me/evidence/{evidence.id}/visibility",
+            {"published": True},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf,
+        ).status_code
+        == 204
+    )
+    public = APIClient()
+    assert public.get(source_url).status_code == 401
+    for other in (scenario.reviewer, scenario.second, scenario.staff):
+        assert _client(other).get(source_url).status_code == 404
+    verified = public.get(f"/api/v1/verify/{evidence.id}").json()
+    assert "source_available" not in verified and "report_version" not in verified
+    assert owner.get(source_url).json() == payload
+    assert (
+        _post(
+            _client(scenario.staff),
+            f"/api/v1/admin/evidence/{evidence.id}/revoke",
+            {"reason": "assessment_error"},
+        ).status_code
+        == 204
+    )
+    assert owner.get(source_url).json() == payload
+    with monkeypatch.context() as patch:
+        patch.setattr(evidence_selectors, "passed_review_origin", lambda **_: None)
+        assert owner.get(source_url).status_code == 404
+    monkeypatch.setattr(evidence_selectors, "integrity_valid", lambda _: False)
+    assert owner.get(source_url).status_code == 404
 
 
 @pytest.mark.parametrize("criterion", ["expected_actual", None])

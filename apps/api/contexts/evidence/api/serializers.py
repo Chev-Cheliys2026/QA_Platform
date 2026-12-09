@@ -35,6 +35,14 @@ class VerifySerializer(EvidenceIssuerSerializer):
     status = serializers.ChoiceField(choices=["active", "expired", "revoked", "invalid"])
 
 
+class PrivateEvidenceSourceSerializer(serializers.Serializer[Any]):
+    mission = serializers.CharField()
+    template_version = serializers.CharField()
+    report_version = serializers.IntegerField(min_value=1)
+    reviewed_at = serializers.DateTimeField()
+    rubric_version = serializers.CharField()
+
+
 class EvidenceVisibilitySerializer(serializers.Serializer[Any]):
     published = serializers.BooleanField()
 

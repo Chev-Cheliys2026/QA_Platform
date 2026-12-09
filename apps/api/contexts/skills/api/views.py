@@ -19,6 +19,7 @@ from contexts.profiles.selectors import find_profile_by_public_id
 from contexts.skills.api.serializers import (
     ClaimCreateSerializer,
     ClaimSerializer,
+    OwnerPassportSerializer,
     PassportSerializer,
     TaxonomySerializer,
 )
@@ -148,7 +149,7 @@ class MyClaimRevokeView(AuthenticatedView):
 
 
 class MyPassportView(AuthenticatedView):
-    @extend_schema(responses={200: PassportSerializer})
+    @extend_schema(responses={200: OwnerPassportSerializer})
     def get(self, request: Request) -> Response:
         user = authenticated_user(request)
         return privacy_headers(Response(passport_payload(user.id, user.locale, owner=True)))

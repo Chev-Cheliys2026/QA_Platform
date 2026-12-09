@@ -1685,6 +1685,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/Task'
           description: ''
+  /api/v1/me/evidence/{evidence_id}/source:
+    get:
+      operationId: me_evidence_source_retrieve
+      parameters:
+      - in: path
+        name: evidence_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivateEvidenceSource'
+          description: ''
   /api/v1/me/evidence/{evidence_id}/visibility:
     put:
       operationId: me_evidence_visibility_update
@@ -2141,7 +2162,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Passport'
+                $ref: '#/components/schemas/OwnerPassport'
           description: ''
   /api/v1/me/profile:
     get:
@@ -4553,6 +4574,92 @@ components:
       - name
       - registration
       - size
+    OwnerPassport:
+      type: object
+      properties:
+        claimed:
+          type: array
+          items:
+            $ref: '#/components/schemas/Claim'
+        course:
+          type: array
+          items:
+            $ref: '#/components/schemas/Skill'
+        verified:
+          type: array
+          items:
+            $ref: '#/components/schemas/VerifiedSkill'
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/OwnerPassportEvidence'
+      required:
+      - claimed
+      - course
+      - evidence
+      - verified
+    OwnerPassportEvidence:
+      type: object
+      properties:
+        confirmed_level:
+          $ref: '#/components/schemas/LevelEnum'
+        issuer_type:
+          $ref: '#/components/schemas/IssuerTypeEnum'
+        issuer_organization:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        issuer_organization_name:
+          type:
+          - string
+          - 'null'
+        employer_task_title:
+          type:
+          - string
+          - 'null'
+        id:
+          type: string
+          format: uuid
+        skill_slug:
+          type: string
+        issuer:
+          type: string
+        issued_at:
+          type: string
+          format: date-time
+        valid_until:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+        published:
+          type: boolean
+        integrity_hash:
+          type: string
+        rubric_version:
+          type: string
+        skill:
+          type: string
+        source_available:
+          type: boolean
+      required:
+      - confirmed_level
+      - employer_task_title
+      - id
+      - integrity_hash
+      - issued_at
+      - issuer
+      - issuer_organization
+      - issuer_organization_name
+      - issuer_type
+      - published
+      - rubric_version
+      - skill
+      - skill_slug
+      - source_available
+      - status
+      - valid_until
     PaginatedOrganizationSummaryList:
       type: object
       required:
@@ -4776,6 +4883,27 @@ components:
           type: string
       required:
       - status
+    PrivateEvidenceSource:
+      type: object
+      properties:
+        mission:
+          type: string
+        template_version:
+          type: string
+        report_version:
+          type: integer
+          minimum: 1
+        reviewed_at:
+          type: string
+          format: date-time
+        rubric_version:
+          type: string
+      required:
+      - mission
+      - report_version
+      - reviewed_at
+      - rubric_version
+      - template_version
     Profile:
       type: object
       properties:
