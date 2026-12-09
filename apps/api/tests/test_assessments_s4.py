@@ -528,6 +528,7 @@ def test_practice_lab_review_issues_the_configured_skill(
     if slug != "booking-lab":
         assert owner.get(source_url).status_code == 404
         return
+    assert evidence.assessment_id is not None
     original = Assessment.objects.get(pk=evidence.assessment_id)
     source = owner.get(source_url)
     assert source.status_code == 200
