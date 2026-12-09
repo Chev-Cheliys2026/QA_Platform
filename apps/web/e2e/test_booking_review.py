@@ -398,6 +398,14 @@ def verify_evidence_source(page: Page, browser: Browser, requests: list[str]) ->
     verify = get_api(public, f"/verify/{evidence['id']}")
     assert "source_available" not in verify and "report_version" not in verify
     public.close()
+    page.locator(".tabs").get_by_role("tab").first.press("Enter")
+    for button, label in (
+        ("RU", "За какую работу выдано"),
+        ("EN", "What earned this confirmation?"),
+        ("UZ", "Tasdiq qaysi ish uchun berilgan?"),
+    ):
+        page.get_by_role("button", name=button, exact=True).click()
+        expect(source.locator("summary")).to_have_text(label)
     print("PASS EVD-008: version two is the private source of Booking evidence.", flush=True)
 
 

@@ -195,6 +195,12 @@ jobs:
           name: revision-screenshots
           path: ${{ runner.temp }}/revision-screenshots
           if-no-files-found: ignore
+      - name: Compare Booking evidence-source screenshots with baselines
+        run: |
+          docker compose --profile checks run --rm \
+            -v "$RUNNER_TEMP/evidence-source-screenshots:/screenshots" \
+            -v "$GITHUB_WORKSPACE/apps/web/e2e/visual-baselines/evidence-source:/baselines:ro" \
+            lab-e2e python visual_snapshots.py /screenshots /baselines --states evidence-source-open evidence-source-unavailable
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
