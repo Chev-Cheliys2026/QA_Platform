@@ -29,10 +29,11 @@ from contexts.assessments.models import Appeal, AssessmentScore, Submission, Sub
 from contexts.assessments.policies import may_review
 from contexts.assessments.rubric import score_band
 from contexts.assessments.selectors import (
-    booking_report_history,
     owner_reports,
+    report_version_history,
     reviewer_queue,
     staff_queue,
+    supports_guided_revision,
 )
 from contexts.assessments.services import (
     appeal_report,
@@ -197,15 +198,15 @@ class SubmissionView(AssessmentView):
         return self.versioned_response(report)
 
 
-class BookingHistoryView(AssessmentView):
+class OwnedReportHistoryView(AssessmentView):
     def history(self, request: Request, report_id: uuid.UUID) -> QuerySet[SubmissionVersion]:
         report = owned_submission(authenticated_user(request).id, report_id)
-        if not report.build.startswith("booking-lab@"):
+        if not supports_guided_revision(report.build):
             raise AssessmentError("not_found", 404)
-        return booking_report_history(report)
+        return report_version_history(report)
 
 
-class ReportVersionsView(BookingHistoryView):
+class ReportVersionsView(OwnedReportHistoryView):
     @extend_schema(
         operation_id="submissions_versions_list",
         parameters=[ReportHistoryCursorSerializer],
@@ -232,7 +233,7 @@ class ReportVersionsView(BookingHistoryView):
         )
 
 
-class ReportVersionView(BookingHistoryView):
+class ReportVersionView(OwnedReportHistoryView):
     @extend_schema(operation_id="submissions_version_retrieve", responses=ReportVersionSerializer)
     def get(self, request: Request, report_id: uuid.UUID, number: int) -> Response:
         history = self.history(request, report_id)

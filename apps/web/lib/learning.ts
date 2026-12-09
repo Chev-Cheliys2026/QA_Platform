@@ -18,6 +18,10 @@ export function isOrdersBuild(build: string) {
   return build.startsWith(`${ordersLabSlug}@`);
 }
 
+export function supportsGuidedRevision(build: string) {
+  return isBookingBuild(build) || isOrdersBuild(build);
+}
+
 type JourneyReport = {
   state: string;
   report: { build: string };

@@ -12,7 +12,11 @@ def owner_reports(actor: uuid.UUID, session_id: uuid.UUID) -> QuerySet[Submissio
     ]
 
 
-def booking_report_history(report: Submission) -> QuerySet[SubmissionVersion]:
+def supports_guided_revision(build: str) -> bool:
+    return build.startswith(("booking-lab@", "orders-lab@"))
+
+
+def report_version_history(report: Submission) -> QuerySet[SubmissionVersion]:
     latest_result = Assessment.objects.filter(version_id=OuterRef("pk")).order_by(
         "-finalized_at", "-pk"
     )

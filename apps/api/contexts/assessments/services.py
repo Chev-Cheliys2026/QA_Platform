@@ -21,6 +21,7 @@ from contexts.assessments.models import (
 )
 from contexts.assessments.policies import may_review, owns_submission
 from contexts.assessments.rubric import advisory, needs_second_review, score_band
+from contexts.assessments.selectors import supports_guided_revision
 from contexts.assessments.similarity import save_review_similarity
 from contexts.audit.services import record
 from contexts.identity.selectors import is_active_staff, is_verified_user, lock_active_user
@@ -264,7 +265,7 @@ def finalize_review(
     require_current_assignment(assignment, report)
     if revision_criterion is not None and (
         not return_for_revision
-        or not report.build.startswith("booking-lab@")
+        or not supports_guided_revision(report.build)
         or revision_criterion not in report.rubric.weights
     ):
         raise AssessmentError("validation_failed", 422)

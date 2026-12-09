@@ -7,7 +7,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ReportHistory } from "@/components/report-history";
 import { apiRequest } from "@/lib/api";
 import { type Locale, type MessageKey, translate } from "@/lib/i18n";
-import { isBookingBuild, refundsLabPath, verifiedSkillsPath } from "@/lib/learning";
+import { isBookingBuild, refundsLabPath, supportsGuidedRevision, verifiedSkillsPath } from "@/lib/learning";
 
 export type Report = {
   title: string;
@@ -260,7 +260,7 @@ export function ReportPanel({ locale, session, reports, filterBuild, refundsAvai
         const editable = entry.state === "draft" || entry.state === "needs_revision";
         const revision = entry.state === "needs_revision";
         const queued = revision && entry.result !== null;
-        const guidance = revision && isBookingBuild(entry.report.build) ? entry.revision_guidance : null;
+        const guidance = revision && supportsGuidedRevision(entry.report.build) ? entry.revision_guidance : null;
         const guidanceId = `revision-guidance-${entry.id}`;
         const editingThis = editing !== null && editing !== "new" && editing.id === entry.id;
         const passed = entry.state === "finalized" && (entry.result?.band === "pass" || entry.result?.band === "excellent");
@@ -296,8 +296,8 @@ export function ReportPanel({ locale, session, reports, filterBuild, refundsAvai
                   <summary>{translate(locale, "reviewOutcome.criteria")}</summary>
                   <dl>{Object.entries(entry.result.criteria).map(([key, value]) => <div key={key}><dt>{t(key)}</dt><dd>{value}</dd></div>)}</dl>
                 </details>
-                {passed && isBookingBuild(entry.report.build) && <div className="review-links">
-                  {refundsAvailable && <Link className="journey-primary" href={refundsLabPath}>{translate(locale, "firstPractice.refunds.action")}</Link>}
+                {passed && supportsGuidedRevision(entry.report.build) && <div className="review-links">
+                  {refundsAvailable && isBookingBuild(entry.report.build) && <Link className="journey-primary" href={refundsLabPath}>{translate(locale, "firstPractice.refunds.action")}</Link>}
                   <Link href={verifiedSkillsPath}>{translate(locale, "firstPractice.passport.action")}</Link>
                 </div>}
               </div>
@@ -320,7 +320,7 @@ export function ReportPanel({ locale, session, reports, filterBuild, refundsAvai
               </div>
             )}
             {queued && <p>{translate(locale, "reviewOutcome.revisionHint")}</p>}
-            {isBookingBuild(entry.report.build) && <ReportHistory id={entry.id} currentVersion={entry.version} locale={locale} />}
+            {supportsGuidedRevision(entry.report.build) && <ReportHistory id={entry.id} currentVersion={entry.version} locale={locale} />}
             {entry.can_appeal && (
               <form className="claim-form s4-form" onSubmit={(event) => {
                 event.preventDefault();

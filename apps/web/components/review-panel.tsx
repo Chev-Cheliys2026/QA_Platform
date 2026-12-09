@@ -6,7 +6,7 @@ import { type FormEvent, useState } from "react";
 import { assessmentLabel, type Report } from "@/components/report-panel";
 import { apiRequest } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
-import { isBookingBuild } from "@/lib/learning";
+import { supportsGuidedRevision } from "@/lib/learning";
 
 type Assignment = {
   id: string; stage: string; report: Report; rubric: string; weights: Record<string, number>;
@@ -19,7 +19,7 @@ function ReviewForm({ item, locale }: { item: Assignment; locale: Locale }) {
   const t = (key: string) => assessmentLabel(locale, key);
   const client = useQueryClient();
   const [verdict, setVerdict] = useState(item.trace_supported ? "rubric" : "revision");
-  const guided = verdict === "revision" && isBookingBuild(item.report.build);
+  const guided = verdict === "revision" && supportsGuidedRevision(item.report.build);
   const send = useMutation({
     mutationFn: async (form: FormData) => {
       const base = `/review/${item.id}`;
