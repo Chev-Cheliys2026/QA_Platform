@@ -89,7 +89,7 @@ def run() -> None:
         stand = reopened.value
         expect(stand.locator("#practice-result")).to_have_text("Faol")
         if screenshots:
-            style = page.add_style_tag(content=".orders-workspace #lab-session-controls time, .orders-workspace [data-orders-time] { visibility: hidden; }")
+            style = page.add_style_tag(content=".orders-workspace #lab-session-controls time, .orders-workspace [data-orders-time] { visibility: hidden; } .report-history { display: none; }")
             capture(page, screenshots, "orders-active", "main.orders-workspace")
             style.evaluate("node => node.remove()")
 
@@ -134,7 +134,7 @@ def run() -> None:
         assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         page.set_viewport_size({"width": 320, "height": 800})
         if screenshots:
-            style = page.add_style_tag(content=".orders-workspace #lab-session-controls time, .orders-workspace [data-orders-time] { visibility: hidden; }")
+            style = page.add_style_tag(content=".orders-workspace #lab-session-controls time, .orders-workspace [data-orders-time] { visibility: hidden; } .report-history { display: none; }")
             capture(page, screenshots, "orders-draft", "main.orders-workspace")
             style.evaluate("node => node.remove()")
         report.get_by_role("button", name="Edit report", exact=True).press("Enter")

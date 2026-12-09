@@ -582,16 +582,24 @@ def test_practice_lab_review_issues_the_configured_skill(
     assert owner.get(source_url).status_code == 404
 
 
-@pytest.mark.parametrize("criterion", ["expected_actual", None])
-def test_tc_asm_009_booking_guidance_follows_reviewed_version(
-    scenario: Scenario, criterion: str | None
+@pytest.mark.parametrize(
+    ("slug", "criterion"),
+    [
+        ("booking-lab", "expected_actual"),
+        ("booking-lab", None),
+        ("orders-lab", "reproduction"),
+        ("orders-lab", None),
+    ],
+)
+def test_guidance_follows_reviewed_version(
+    scenario: Scenario, slug: str, criterion: str | None
 ) -> None:
-    """TC-ASM-009: an owner sees persisted guidance for the reviewed version."""
+    """TC-ASM-009 / TC-ASM-011: an owner sees persisted guidance for the reviewed version."""
     call_command("seed_shop_lab", verbosity=0)
     scenario.owner, scenario.reviewer = scenario.reviewer, scenario.outsider
     scenario.session, _ = create_session(
         user_id=scenario.owner.id,
-        template_id=LabTemplate.objects.get(slug="booking-lab").id,
+        template_id=LabTemplate.objects.get(slug=slug).id,
         idempotency_key=uuid.uuid4(),
     )
     choice = scenario.session.defects.select_related("defect").get()
@@ -632,7 +640,7 @@ def test_tc_asm_009_booking_guidance_follows_reviewed_version(
     csrf = owner.cookies["csrftoken"].value
     saved = owner.patch(
         path,
-        {"title": "A revised Booking report"},
+        {"title": "A revised practice report"},
         format="json",
         HTTP_X_CSRFTOKEN=csrf,
         HTTP_IF_MATCH='"1"',
@@ -670,7 +678,7 @@ def test_tc_asm_009_booking_guidance_follows_reviewed_version(
         "actual",
         "impact",
     }
-    assert owner.get(f"{history_url}/2").json()["report"]["title"] == "A revised Booking report"
+    assert owner.get(f"{history_url}/2").json()["report"]["title"] == "A revised practice report"
     assert owner.get(f"{history_url}/3").status_code == 404
     assert owner.get(f"{history_url}?before=-1").status_code == 422
     for route in (history_url, f"{history_url}/1"):

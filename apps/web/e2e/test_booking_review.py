@@ -36,7 +36,8 @@ def actor_page(browser: Browser, session: str) -> Page:
 
 
 def finalize_review(
-    staff: Page, reviewer: Page, reviewer_id: str, report_id: str, title: str, *, revision: bool
+    staff: Page, reviewer: Page, reviewer_id: str, report_id: str, title: str, *,
+    revision: bool, criterion: str = "expected_actual", feedback: str = REVIEW_FEEDBACK,
 ) -> None:
     staff.goto(f"{APP_URL}/review")
     staff.get_by_role("button", name="Tekshiruvchilarni tayinlash", exact=True).click()
@@ -60,12 +61,12 @@ def finalize_review(
         assert score is not None
         field.fill(score)
     review.locator('[name="notes"]').fill(
-        REVIEW_FEEDBACK if revision else "Tekshiruv natijasi va server izi bir-biriga mos."
+        feedback if revision else "Tekshiruv natijasi va server izi bir-biriga mos."
     )
     review.get_by_label("Kerakli yigʻilmada takrorlanishni tasdiqlayman").check()
     if revision:
         review.locator('[name="verdict"]').select_option("revision")
-        review.locator('[name="revision_criterion"]').select_option("expected_actual")
+        review.locator('[name="revision_criterion"]').select_option(criterion)
     with reviewer.expect_response(
         lambda response: response.url.endswith("/finalize") and response.request.method == "POST"
     ) as finalized:
