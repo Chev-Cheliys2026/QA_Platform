@@ -1,6 +1,7 @@
 import uuid
 from typing import Any
 
+from django.db.models import QuerySet
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import APIException
 from rest_framework.request import Request
@@ -13,7 +14,11 @@ from contexts.assessments.api.serializers import (
     CreatedSubmissionSerializer,
     FinalizeSerializer,
     QueueItemSerializer,
+    ReportHistoryCursorSerializer,
+    ReportHistorySerializer,
     ReportSerializer,
+    ReportVersionSerializer,
+    ReportVersionSummarySerializer,
     ScoreSerializer,
     StaffQueueItemSerializer,
     SubmissionSerializer,
@@ -23,7 +28,12 @@ from contexts.assessments.errors import AssessmentError
 from contexts.assessments.models import Appeal, AssessmentScore, Submission, SubmissionVersion
 from contexts.assessments.policies import may_review
 from contexts.assessments.rubric import score_band
-from contexts.assessments.selectors import owner_reports, reviewer_queue, staff_queue
+from contexts.assessments.selectors import (
+    booking_report_history,
+    owner_reports,
+    reviewer_queue,
+    staff_queue,
+)
 from contexts.assessments.services import (
     appeal_report,
     assign_review,
@@ -185,6 +195,53 @@ class SubmissionView(AssessmentView):
             raise AssessmentError("validation_failed", 422) from exc
         report = edit_submission(actor, report_id, data, version)
         return self.versioned_response(report)
+
+
+class BookingHistoryView(AssessmentView):
+    def history(self, request: Request, report_id: uuid.UUID) -> QuerySet[SubmissionVersion]:
+        report = owned_submission(authenticated_user(request).id, report_id)
+        if not report.build.startswith("booking-lab@"):
+            raise AssessmentError("not_found", 404)
+        return booking_report_history(report)
+
+
+class ReportVersionsView(BookingHistoryView):
+    @extend_schema(
+        operation_id="submissions_versions_list",
+        parameters=[ReportHistoryCursorSerializer],
+        responses=ReportHistorySerializer,
+    )
+    def get(self, request: Request, report_id: uuid.UUID) -> Response:
+        history = self.history(request, report_id)
+        cursor = validate(ReportHistoryCursorSerializer(data=request.query_params))
+        if "before" in cursor:
+            history = history.filter(number__lt=cursor["before"])
+        fields = tuple(ReportVersionSummarySerializer().fields)
+        page_size = 20
+        rows = list(history.values(*fields)[: page_size + 1])
+        versions = rows[:page_size]
+        return privacy_headers(
+            Response(
+                ReportHistorySerializer(
+                    {
+                        "versions": versions,
+                        "next_before": versions[-1]["number"] if len(rows) > page_size else None,
+                    }
+                ).data
+            )
+        )
+
+
+class ReportVersionView(BookingHistoryView):
+    @extend_schema(operation_id="submissions_version_retrieve", responses=ReportVersionSerializer)
+    def get(self, request: Request, report_id: uuid.UUID, number: int) -> Response:
+        history = self.history(request, report_id)
+        if not 1 <= number <= 2_147_483_647:
+            raise AssessmentError("not_found", 404)
+        version = history.filter(number=number).first()
+        if version is None:
+            raise AssessmentError("not_found", 404)
+        return privacy_headers(Response(ReportVersionSerializer(version).data))
 
 
 class SubmitView(AssessmentView):

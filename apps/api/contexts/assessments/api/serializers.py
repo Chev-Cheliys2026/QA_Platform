@@ -85,6 +85,38 @@ class SubmissionSerializer(CreatedSubmissionSerializer):
     can_appeal = serializers.BooleanField()
 
 
+class ReportHistoryCursorSerializer(serializers.Serializer[Any]):
+    before = serializers.IntegerField(required=False, min_value=1, max_value=2_147_483_647)
+
+
+class ReportVersionSummarySerializer(serializers.Serializer[Any]):
+    number = serializers.IntegerField()
+    created_at = serializers.DateTimeField()
+    submitted_at = serializers.DateTimeField(allow_null=True)
+    reviewed_at = serializers.DateTimeField(allow_null=True)
+    verdict = serializers.CharField(allow_null=True)
+
+
+class ReportHistorySerializer(serializers.Serializer[Any]):
+    versions = ReportVersionSummarySerializer(many=True)
+    next_before = serializers.IntegerField(allow_null=True)
+
+
+class HistoricalReportSerializer(serializers.Serializer[Any]):
+    title = serializers.CharField(default="")
+    environment = serializers.CharField(default="")
+    preconditions = serializers.CharField(default="")
+    steps = serializers.ListField(child=serializers.CharField(), default=list)
+    expected = serializers.CharField(default="")
+    actual = serializers.CharField(default="")
+    impact = serializers.CharField(default="")
+
+
+class ReportVersionSerializer(ReportVersionSummarySerializer):
+    report = HistoricalReportSerializer(source="payload")
+    notes = serializers.CharField(allow_null=True)
+
+
 class SubmitSerializer(serializers.Serializer[Any]):
     version = serializers.IntegerField(min_value=1)
 

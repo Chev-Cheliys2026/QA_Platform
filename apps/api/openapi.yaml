@@ -2710,6 +2710,59 @@ paths:
               schema:
                 $ref: '#/components/schemas/Submission'
           description: ''
+  /api/v1/submissions/{report_id}/versions:
+    get:
+      operationId: submissions_versions_list
+      parameters:
+      - in: query
+        name: before
+        schema:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+      - in: path
+        name: report_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - submissions
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportHistory'
+          description: ''
+  /api/v1/submissions/{report_id}/versions/{number}:
+    get:
+      operationId: submissions_version_retrieve
+      parameters:
+      - in: path
+        name: number
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: report_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - submissions
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportVersion'
+          description: ''
   /api/v1/verify/{evidence_id}:
     get:
       operationId: verify_retrieve
@@ -3449,6 +3502,31 @@ components:
         reason:
           type: string
           maxLength: 120
+    HistoricalReport:
+      type: object
+      properties:
+        title:
+          type: string
+          default: ''
+        environment:
+          type: string
+          default: ''
+        preconditions:
+          type: string
+          default: ''
+        steps:
+          type: array
+          items:
+            type: string
+        expected:
+          type: string
+          default: ''
+        actual:
+          type: string
+          default: ''
+        impact:
+          type: string
+          default: ''
     HoursEnum:
       enum:
       - 23
@@ -4977,6 +5055,20 @@ components:
       - severity
       - steps
       - title
+    ReportHistory:
+      type: object
+      properties:
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportVersionSummary'
+        next_before:
+          type:
+          - integer
+          - 'null'
+      required:
+      - next_before
+      - versions
     ReportSimilarity:
       type: object
       properties:
@@ -4990,6 +5082,70 @@ components:
       required:
       - report_id
       - score
+    ReportVersion:
+      type: object
+      properties:
+        number:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        submitted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        reviewed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        verdict:
+          type:
+          - string
+          - 'null'
+        report:
+          $ref: '#/components/schemas/HistoricalReport'
+        notes:
+          type:
+          - string
+          - 'null'
+      required:
+      - created_at
+      - notes
+      - number
+      - report
+      - reviewed_at
+      - submitted_at
+      - verdict
+    ReportVersionSummary:
+      type: object
+      properties:
+        number:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        submitted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        reviewed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        verdict:
+          type:
+          - string
+          - 'null'
+      required:
+      - created_at
+      - number
+      - reviewed_at
+      - submitted_at
+      - verdict
     ReproducibilityEnum:
       enum:
       - always

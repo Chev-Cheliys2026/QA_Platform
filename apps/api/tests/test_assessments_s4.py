@@ -584,6 +584,53 @@ def test_tc_asm_009_booking_guidance_follows_reviewed_version(
     exported = export_data(scenario.owner.id)["results"]
     assert isinstance(exported, list) and exported[0]["revision_criterion"] == (criterion or "")
 
+    # TC-ASM-010: historical results stay attached to their version and private to the owner.
+    history_url = f"{path}/versions"
+    listing = owner.get(history_url)
+    assert listing.status_code == 200
+    assert listing["Cache-Control"] == "private, no-store"
+    versions = listing.json()["versions"]
+    assert [(item["number"], item["verdict"]) for item in versions] == [
+        (2, None),
+        (1, "needs_revision"),
+    ]
+    assert versions[0]["submitted_at"] is None and versions[1]["submitted_at"]
+    assert set(versions[1]) == {"number", "created_at", "submitted_at", "reviewed_at", "verdict"}
+    old = owner.get(f"{history_url}/1").json()
+    assert old["notes"] == before["result"]["notes"]
+    assert old["report"]["title"] == scenario.report["title"]
+    assert set(old["report"]) == {
+        "title",
+        "environment",
+        "preconditions",
+        "steps",
+        "expected",
+        "actual",
+        "impact",
+    }
+    assert owner.get(f"{history_url}/2").json()["report"]["title"] == "A revised Booking report"
+    assert owner.get(f"{history_url}/3").status_code == 404
+    assert owner.get(f"{history_url}?before=-1").status_code == 422
+    for route in (history_url, f"{history_url}/1"):
+        assert APIClient().get(route).status_code == 401
+        for actor in (scenario.reviewer, scenario.second, scenario.staff):
+            assert _client(actor).get(route).status_code == 404
+
+    SubmissionVersion.objects.bulk_create(
+        [
+            SubmissionVersion(
+                submission_id=uuid.UUID(report_id), number=number, payload=scenario.report
+            )
+            for number in range(3, 23)
+        ]
+    )
+    page = owner.get(history_url).json()
+    assert [item["number"] for item in page["versions"]] == list(range(22, 2, -1))
+    assert page["next_before"] == 3
+    older = owner.get(f"{history_url}?before=3").json()
+    assert [item["number"] for item in older["versions"]] == [2, 1]
+    assert older["next_before"] is None
+
 
 def test_evidence_level_migration_round_trip_preserves_verification(scenario: Scenario) -> None:
     accept_demo_trace(scenario)
