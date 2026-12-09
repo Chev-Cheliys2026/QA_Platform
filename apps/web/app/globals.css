@@ -844,3 +844,18 @@ a {
 .report-history-versions [aria-pressed="true"] {
   border-color: var(--proof);
 }
+
+.evidence-source {
+  margin-block: .5rem;
+  overflow-wrap: anywhere;
+}
+
+.evidence-source > summary {
+  min-height: 2.75rem;
+  padding-block: .55rem;
+  cursor: pointer;
+}
+
+.evidence-source > dl {
+  margin-block: .4rem;
+}

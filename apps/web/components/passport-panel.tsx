@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
+import { BookingEvidenceSource } from "@/components/booking-evidence-source";
 import { assessmentLabel } from "@/components/report-panel";
 import { ConfirmedSkillLevels, EvidenceIssuer, type VerifiedSkill } from "@/components/confirmed-skill-levels";
 import type { Verification } from "@/components/verify-panel";
@@ -13,7 +14,7 @@ import { type Locale, translate } from "@/lib/i18n";
 
 type Skill = { id: string; slug: string; name: string };
 type Claim = Skill & { skill_id: string; level: string; source: string };
-type Evidence = Verification & { id: string; published: boolean; rubric_version: string; integrity_hash: string };
+type Evidence = Verification & { id: string; published: boolean; rubric_version: string; integrity_hash: string; source_available?: boolean };
 type Passport = { claimed: Claim[]; course: Skill[]; verified: VerifiedSkill[]; evidence: Evidence[] };
 type Taxonomy = { version: string; skills: Skill[] };
 
@@ -78,6 +79,7 @@ export function PassportPanel({ locale, labels }: Readonly<{ locale: Locale; lab
               <strong>{entry.skill}</strong>
               <p>{t(`evidence_${entry.status}`)} · <EvidenceIssuer entry={entry} locale={locale} /> · {labels[entry.confirmed_level]}</p>
               <p>{t("issued")} <time dateTime={entry.issued_at}>{formatDate(entry.issued_at)}</time> · {t("validUntil")} <time dateTime={entry.valid_until}>{formatDate(entry.valid_until)}</time></p>
+              {tab === "candidate" && entry.source_available && <BookingEvidenceSource id={entry.id} locale={locale} />}
               {entry.published && <Link href={`/verify/${entry.id}`}>{t("verify")}</Link>}
               {tab === "candidate" && <details><summary>{t("integrity")}</summary><code className="s4-hash">{entry.integrity_hash}</code></details>}
             </div>
