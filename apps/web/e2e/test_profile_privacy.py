@@ -171,6 +171,8 @@ def run() -> None:
             "href", "/learn/wiki/requirements"
         )
         for topic in ("requirements", "test-cases", "bug-reports"):
+            mark(f"learning reference link: {topic}")
+            goto_ready(page, "/learn")
             page.locator(f'.wiki-grid a[href="/learn/wiki/{topic}"]').click()
             page.wait_for_url(f"**/learn/wiki/{topic}")
             if topic == "requirements":
