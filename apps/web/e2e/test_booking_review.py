@@ -393,6 +393,19 @@ def run() -> None:
         browser.close()
 
 
+def evidence_snapshot(page: Page, output: str, state: str) -> None:
+    selector = "#verified-skills article.skill-row"
+    # The hidden issue and expiry dates must still reserve a stable inline width.
+    style = page.add_style_tag(content=f"""
+        {selector} time {{ visibility: hidden; }}
+        {selector} time {{ display: inline-block; inline-size: 5.5rem; white-space: nowrap; }}
+    """)
+    try:
+        capture(page, Path(output), state, selector)
+    finally:
+        style.evaluate("element => element.remove()")
+
+
 def verify_evidence_source(page: Page, browser: Browser, requests: list[str]) -> None:
     passport = get_api(page, "/me/passport")
     assert len(passport["evidence"]) == 1
@@ -409,9 +422,7 @@ def verify_evidence_source(page: Page, browser: Browser, requests: list[str]) ->
     assert data["mission"] == "booking-lab" and data["report_version"] == 2
     artifact_path = os.environ.get("EVIDENCE_SOURCE_SCREENSHOTS")
     if artifact_path:
-        style = page.add_style_tag(content="#verified-skills article.skill-row time { visibility: hidden; }")
-        capture(page, Path(artifact_path), "evidence-source-open", "#verified-skills article.skill-row")
-        style.evaluate("element => element.remove()")
+        evidence_snapshot(page, artifact_path, "evidence-source-open")
     source.locator("summary").press("Enter")
     expect(source.locator("dl")).to_have_count(0)
     url_pattern = f"**/api/v1{endpoint}"
@@ -424,9 +435,7 @@ def verify_evidence_source(page: Page, browser: Browser, requests: list[str]) ->
         source.locator("summary").press("Enter")
         expect(source.get_by_role("status")).to_have_text("Tasdiq asosi haqidagi ma’lumotlar mavjud emas.")
         if artifact_path:
-            style = page.add_style_tag(content="#verified-skills article.skill-row time { visibility: hidden; }")
-            capture(page, Path(artifact_path), "evidence-source-unavailable", "#verified-skills article.skill-row")
-            style.evaluate("element => element.remove()")
+            evidence_snapshot(page, artifact_path, "evidence-source-unavailable")
     finally:
         page.unroute(url_pattern, unavailable)
 
