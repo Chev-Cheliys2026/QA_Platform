@@ -81,6 +81,11 @@ def revision_snapshot(candidate: Page, state: str) -> None:
         hide_history = ".report-history { display: none; }" if state.startswith("revision-") else ""
         style = candidate.add_style_tag(content=hide_history + """
             #submissions-heading ~ article time { visibility: hidden; }
+            .report-history-versions time {
+                display: inline-block;
+                inline-size: 8.5rem;
+                white-space: nowrap;
+            }
             #submissions-heading ~ article h3:first-child,
             #submissions-heading ~ article .s4-form :is(
                 [name="title"], [name="requirement"], [name="steps"], [name="expected"], [name="actual"]

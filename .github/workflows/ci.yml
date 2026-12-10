@@ -187,12 +187,6 @@ jobs:
             -v "$RUNNER_TEMP/revision-screenshots:/screenshots" \
             -v "$GITHUB_WORKSPACE/apps/web/e2e/visual-baselines/revision:/baselines:ro" \
             lab-e2e python visual_snapshots.py /screenshots /baselines --states revision-returned revision-editing revision-saved
-      - name: Compare Booking report-history screenshots with baselines
-        run: |
-          docker compose --profile checks run --rm \
-            -v "$RUNNER_TEMP/revision-screenshots:/screenshots" \
-            -v "$GITHUB_WORKSPACE/apps/web/e2e/visual-baselines/history:/baselines:ro" \
-            lab-e2e python visual_snapshots.py /screenshots /baselines --states history-closed history-list history-selected
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
@@ -271,5 +265,11 @@ jobs:
           if-no-files-found: ignore
       - name: Verify lab cleanup survives worker death
         run: sh scripts/chaos_lab_cleanup.sh
+      - name: Compare Booking report-history screenshots with baselines
+        run: |
+          docker compose --profile checks run --rm \
+            -v "$RUNNER_TEMP/revision-screenshots:/screenshots" \
+            -v "$GITHUB_WORKSPACE/apps/web/e2e/visual-baselines/history:/baselines:ro" \
+            lab-e2e python visual_snapshots.py /screenshots /baselines --states history-closed history-list history-selected
       - if: always()
         run: docker compose logs --no-color api worker beat web shop-lab gateway
