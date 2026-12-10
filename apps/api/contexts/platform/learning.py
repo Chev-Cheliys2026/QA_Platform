@@ -32,6 +32,8 @@ def progress_for(user_id: uuid.UUID) -> LearningProgress:
         achievements.append("first-report")
     if labs >= 2:
         achievements.append("two-labs")
+    if LearningPoint.objects.filter(user_id=user_id, event=LearningPoint.Event.REPORT).exists():
+        achievements.append("first-accepted-report")
     points = total_points(user_id)
     return {
         "lessons": lessons,

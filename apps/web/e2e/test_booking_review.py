@@ -279,6 +279,7 @@ def verify_qa_lead(browser: Browser, accepted: Page, returned: Page, actors: dic
     expect(missing).to_contain_text("Ariza yuborilganda talab qilingan daraja tasdiqlanmagan")
     expect(confirmed).to_contain_text("Boshlang‘ich")
     expect(confirmed).to_contain_text("Platforma tasdiqlagan")
+    expect(lead.locator(".candidate-workspace")).to_have_count(0)
     expect(lead.locator('main a[href^="mailto:"]')).to_have_count(0)
     expect(lead.get_by_role("button", name="Kontaktni so‘rash", exact=True)).to_have_count(0)
     expect(confirmed.locator('a[href^="/verify/"]')).to_have_count(0)
@@ -315,7 +316,42 @@ def verify_qa_lead(browser: Browser, accepted: Page, returned: Page, actors: dic
         else:
             expect(link).to_have_count(0)
         assert public.goto(APP_URL + public_path).status == (200 if published else 404)
+        expect(public.locator(".candidate-workspace")).to_have_count(0)
     print("PASS QA Lead: two candidates, scoped access, private contact, and live publication.", flush=True)
+
+
+def verify_workspace(candidate: Page) -> None:
+    """TC-UX-004: the same earned milestone appears in both presentations."""
+    action = dashboard_action(candidate, f"/lab#lab-{REFUNDS_SLUG}", REFUNDS_ACTION)
+    workspace = candidate.locator(".candidate-workspace")
+    success = "Birinchi laboratoriya hisoboti qabul qilindi"
+    expect(workspace).to_contain_text(success)
+    assert get_api(candidate, "/me/learning-progress")["achievements"].count("first-accepted-report") == 1
+    expect(workspace.get_by_role("link")).to_have_attribute("href", "/passport#verified-skills")
+    professional = workspace.get_by_role("button", name="Ish uslubi")
+    story = workspace.get_by_role("button", name="Hikoya uslubi")
+    expect(professional).to_have_attribute("aria-pressed", "true")
+    output = os.environ.get("BOOKING_SCREENSHOTS")
+    if output:
+        capture(candidate, Path(output), "workspace-professional", ".candidate-workspace")
+    story.press("Enter")
+    expect(story).to_be_focused()
+    expect(story).to_have_attribute("aria-pressed", "true")
+    expect(workspace).to_contain_text(success)
+    expect(action).to_have_attribute("href", f"/lab#lab-{REFUNDS_SLUG}")
+    if output:
+        capture(candidate, Path(output), "workspace-story", ".candidate-workspace")
+    candidate.reload()
+    expect(professional).to_have_attribute("aria-pressed", "true")
+    expect(workspace).to_contain_text(success)
+    for locale_button, heading in (
+        ("RU", "Стенд воспроизведения"),
+        ("EN", "Reproduction workstation"),
+        ("UZ", "Xatoni qayta hosil qilish stendi"),
+    ):
+        candidate.get_by_role("button", name=locale_button, exact=True).click()
+        expect(workspace.get_by_role("heading", name=heading)).to_be_visible()
+    print("PASS UX-004: accepted report unlocks the private station in both presentations.")
 
 
 def run() -> None:
@@ -328,6 +364,7 @@ def run() -> None:
         login(accepted, os.environ["BOOKING_E2E_EMAIL"])
         reports = get_api(accepted, "/me/submissions")
         assert len(reports) == 1 and reports[0]["state"] == "submitted"
+        expect(accepted.locator(".candidate-workspace")).to_contain_text("Mustaqil tekshiruvchi")
         locked = get_api(accepted, "/labs")
         assert next(lab for lab in locked if lab["slug"] == REFUNDS_SLUG)["locked"]
         report = reports[0]
@@ -335,6 +372,7 @@ def run() -> None:
             staff, reviewer, actors["reviewer_id"], report["id"], report["report"]["title"],
             revision=False,
         )
+        verify_workspace(accepted)
         verify_refunds_transition(accepted)
 
         returned = browser.new_page(viewport={"width": 360, "height": 800})
@@ -345,6 +383,7 @@ def run() -> None:
         finalize_review(staff, reviewer, actors["reviewer_id"], report_id, title, revision=True)
         verify_revision(returned, report_id)
         assert_no_evidence(returned)
+        assert "first-accepted-report" not in get_api(returned, "/me/learning-progress")["achievements"]
         verify_qa_lead(browser, accepted, returned, actors)
         browser.close()
 

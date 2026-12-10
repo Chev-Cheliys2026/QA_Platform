@@ -149,6 +149,26 @@ jobs:
             -e BOOKING_SCREENSHOTS=/screenshots -v "$RUNNER_TEMP/booking-screenshots:/screenshots" \
             lab-e2e python test_booking_journey.py
           docker compose exec -T -e BOOKING_E2E_EMAIL="$booking_email" api python manage.py shell < scripts/verify_booking_journey_trace.py
+      - name: Verify review outcomes and QA Lead evidence
+        run: |
+          booking_email="booking-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.invalid"
+          actors="$(docker compose exec -T api python manage.py shell -v 0 < apps/api/fixtures/seed_booking_review_actors.py)"
+          revision_email="booking-revision-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.invalid"
+          mkdir -p "$RUNNER_TEMP/revision-screenshots"
+          printf '%s' "$actors" | docker compose --profile checks run --rm -T -e BOOKING_E2E_EMAIL="$booking_email" \
+            -e BOOKING_REVISION_E2E_EMAIL="$revision_email" -e REVISION_SCREENSHOTS=/screenshots \
+            -e BOOKING_SCREENSHOTS=/booking-screenshots \
+            -v "$RUNNER_TEMP/booking-screenshots:/booking-screenshots" \
+            -v "$RUNNER_TEMP/revision-screenshots:/screenshots" lab-e2e python test_booking_review.py
+          REVISION_CI_EMAIL="$revision_email" docker compose -f compose.yaml -f apps/web/e2e/booking-revision.compose.yaml \
+            up -d --no-deps --force-recreate --wait api
+          mkdir -p "$RUNNER_TEMP/evidence-source-screenshots"
+          printf '%s' "$actors" | docker compose --profile checks run --rm --no-deps -T -e BOOKING_REVISION_E2E_EMAIL="$revision_email" \
+            -e EVIDENCE_SOURCE_SCREENSHOTS=/screenshots -v "$RUNNER_TEMP/evidence-source-screenshots:/screenshots" \
+            lab-e2e python test_booking_review.py --complete-revision
+          docker compose exec -T -e BOOKING_REVISION_E2E_EMAIL="$revision_email" \
+            api python manage.py shell < scripts/verify_booking_revision.py
+          docker compose up -d --no-deps --force-recreate --wait api
       - name: Compare booking screenshots with baselines
         run: |
           docker compose --profile checks run --rm \
@@ -161,24 +181,6 @@ jobs:
           name: booking-screenshots
           path: ${{ runner.temp }}/booking-screenshots
           if-no-files-found: ignore
-      - name: Verify review outcomes and QA Lead evidence
-        run: |
-          booking_email="booking-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.invalid"
-          actors="$(docker compose exec -T api python manage.py shell -v 0 < apps/api/fixtures/seed_booking_review_actors.py)"
-          revision_email="booking-revision-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.invalid"
-          mkdir -p "$RUNNER_TEMP/revision-screenshots"
-          printf '%s' "$actors" | docker compose --profile checks run --rm -T -e BOOKING_E2E_EMAIL="$booking_email" \
-            -e BOOKING_REVISION_E2E_EMAIL="$revision_email" -e REVISION_SCREENSHOTS=/screenshots \
-            -v "$RUNNER_TEMP/revision-screenshots:/screenshots" lab-e2e python test_booking_review.py
-          REVISION_CI_EMAIL="$revision_email" docker compose -f compose.yaml -f apps/web/e2e/booking-revision.compose.yaml \
-            up -d --no-deps --force-recreate --wait api
-          mkdir -p "$RUNNER_TEMP/evidence-source-screenshots"
-          printf '%s' "$actors" | docker compose --profile checks run --rm --no-deps -T -e BOOKING_REVISION_E2E_EMAIL="$revision_email" \
-            -e EVIDENCE_SOURCE_SCREENSHOTS=/screenshots -v "$RUNNER_TEMP/evidence-source-screenshots:/screenshots" \
-            lab-e2e python test_booking_review.py --complete-revision
-          docker compose exec -T -e BOOKING_REVISION_E2E_EMAIL="$revision_email" \
-            api python manage.py shell < scripts/verify_booking_revision.py
-          docker compose up -d --no-deps --force-recreate --wait api
       - name: Compare guided Booking revision screenshots with baselines
         run: |
           docker compose --profile checks run --rm \
