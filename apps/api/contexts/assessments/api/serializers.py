@@ -70,12 +70,51 @@ class CreatedSubmissionSerializer(serializers.Serializer[Any]):
     rubric = serializers.CharField()
 
 
+class RevisionGuidanceSerializer(serializers.Serializer[Any]):
+    criterion = serializers.CharField(max_length=64)
+    reviewed_version = serializers.IntegerField(min_value=1)
+    notes = serializers.CharField()
+
+
 class SubmissionSerializer(CreatedSubmissionSerializer):
     attempt_remaining = serializers.IntegerField()
     next_attempt_at = serializers.DateTimeField(allow_null=True)
     result = ResultSerializer(allow_null=True)
     revision_feedback = serializers.CharField(allow_null=True)
+    revision_guidance = RevisionGuidanceSerializer(allow_null=True)
     can_appeal = serializers.BooleanField()
+
+
+class ReportHistoryCursorSerializer(serializers.Serializer[Any]):
+    before = serializers.IntegerField(required=False, min_value=1, max_value=2_147_483_647)
+
+
+class ReportVersionSummarySerializer(serializers.Serializer[Any]):
+    number = serializers.IntegerField()
+    created_at = serializers.DateTimeField()
+    submitted_at = serializers.DateTimeField(allow_null=True)
+    reviewed_at = serializers.DateTimeField(allow_null=True)
+    verdict = serializers.CharField(allow_null=True)
+
+
+class ReportHistorySerializer(serializers.Serializer[Any]):
+    versions = ReportVersionSummarySerializer(many=True)
+    next_before = serializers.IntegerField(allow_null=True)
+
+
+class HistoricalReportSerializer(serializers.Serializer[Any]):
+    title = serializers.CharField(default="")
+    environment = serializers.CharField(default="")
+    preconditions = serializers.CharField(default="")
+    steps = serializers.ListField(child=serializers.CharField(), default=list)
+    expected = serializers.CharField(default="")
+    actual = serializers.CharField(default="")
+    impact = serializers.CharField(default="")
+
+
+class ReportVersionSerializer(ReportVersionSummarySerializer):
+    report = HistoricalReportSerializer(source="payload")
+    notes = serializers.CharField(allow_null=True)
 
 
 class SubmitSerializer(serializers.Serializer[Any]):
@@ -96,6 +135,7 @@ class ScoreSerializer(serializers.Serializer[Any]):
 class FinalizeSerializer(serializers.Serializer[Any]):
     confirmed = serializers.BooleanField()
     return_for_revision = serializers.BooleanField(default=False)
+    revision_criterion = serializers.CharField(max_length=64, required=False)
 
 
 class AppealSerializer(serializers.Serializer[Any]):

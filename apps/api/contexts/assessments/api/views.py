@@ -1,6 +1,7 @@
 import uuid
 from typing import Any
 
+from django.db.models import QuerySet
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import APIException
 from rest_framework.request import Request
@@ -13,7 +14,11 @@ from contexts.assessments.api.serializers import (
     CreatedSubmissionSerializer,
     FinalizeSerializer,
     QueueItemSerializer,
+    ReportHistoryCursorSerializer,
+    ReportHistorySerializer,
     ReportSerializer,
+    ReportVersionSerializer,
+    ReportVersionSummarySerializer,
     ScoreSerializer,
     StaffQueueItemSerializer,
     SubmissionSerializer,
@@ -23,7 +28,13 @@ from contexts.assessments.errors import AssessmentError
 from contexts.assessments.models import Appeal, AssessmentScore, Submission, SubmissionVersion
 from contexts.assessments.policies import may_review
 from contexts.assessments.rubric import score_band
-from contexts.assessments.selectors import owner_reports, reviewer_queue, staff_queue
+from contexts.assessments.selectors import (
+    owner_reports,
+    report_version_history,
+    reviewer_queue,
+    staff_queue,
+    supports_guided_revision,
+)
 from contexts.assessments.services import (
     appeal_report,
     assign_review,
@@ -52,6 +63,7 @@ def report_response(
     remaining, next_attempt = attempt_limits(report.owner_id)
     result = None
     revision_feedback = None
+    revision_guidance = None
     if assessment and assessment.version_id == version.pk:
         score = assessment.score
         result = {
@@ -63,6 +75,12 @@ def report_response(
         }
     elif assessment and report.state == "needs_revision":
         revision_feedback = assessment.score.notes
+    if assessment and report.state == "needs_revision" and assessment.revision_criterion:
+        revision_guidance = {
+            "criterion": assessment.revision_criterion,
+            "reviewed_version": assessment.version.number,
+            "notes": assessment.score.notes,
+        }
     return {
         "id": report.id,
         "state": report.state,
@@ -73,6 +91,7 @@ def report_response(
         "next_attempt_at": next_attempt,
         "result": result,
         "revision_feedback": revision_feedback,
+        "revision_guidance": revision_guidance,
         "can_appeal": result is not None
         and report.state in ("needs_revision", "finalized")
         and not Appeal.objects.filter(submission=report).exists(),
@@ -179,6 +198,53 @@ class SubmissionView(AssessmentView):
         return self.versioned_response(report)
 
 
+class OwnedReportHistoryView(AssessmentView):
+    def history(self, request: Request, report_id: uuid.UUID) -> QuerySet[SubmissionVersion]:
+        report = owned_submission(authenticated_user(request).id, report_id)
+        if not supports_guided_revision(report.build):
+            raise AssessmentError("not_found", 404)
+        return report_version_history(report)
+
+
+class ReportVersionsView(OwnedReportHistoryView):
+    @extend_schema(
+        operation_id="submissions_versions_list",
+        parameters=[ReportHistoryCursorSerializer],
+        responses=ReportHistorySerializer,
+    )
+    def get(self, request: Request, report_id: uuid.UUID) -> Response:
+        history = self.history(request, report_id)
+        cursor = validate(ReportHistoryCursorSerializer(data=request.query_params))
+        if "before" in cursor:
+            history = history.filter(number__lt=cursor["before"])
+        fields = tuple(ReportVersionSummarySerializer().fields)
+        page_size = 20
+        rows = list(history.values(*fields)[: page_size + 1])
+        versions = rows[:page_size]
+        return privacy_headers(
+            Response(
+                ReportHistorySerializer(
+                    {
+                        "versions": versions,
+                        "next_before": versions[-1]["number"] if len(rows) > page_size else None,
+                    }
+                ).data
+            )
+        )
+
+
+class ReportVersionView(OwnedReportHistoryView):
+    @extend_schema(operation_id="submissions_version_retrieve", responses=ReportVersionSerializer)
+    def get(self, request: Request, report_id: uuid.UUID, number: int) -> Response:
+        history = self.history(request, report_id)
+        if not 1 <= number <= 2_147_483_647:
+            raise AssessmentError("not_found", 404)
+        version = history.filter(number=number).first()
+        if version is None:
+            raise AssessmentError("not_found", 404)
+        return privacy_headers(Response(ReportVersionSerializer(version).data))
+
+
 class SubmitView(AssessmentView):
     @extend_schema(request=SubmitSerializer, responses=SubmissionSerializer)
     def post(self, request: Request, report_id: uuid.UUID) -> Response:
@@ -274,5 +340,6 @@ class FinalizeView(AssessmentView):
             assignment_id,
             data["confirmed"],
             data["return_for_revision"],
+            data.get("revision_criterion"),
         )
         return privacy_headers(Response(status=204))

@@ -1,4 +1,4 @@
-"""Capture and compare booking journey screenshots (UX-003)."""
+"""Capture and compare journey screenshots (UX-003, ASM-009, LAB-012)."""
 
 import argparse
 from pathlib import Path
@@ -64,9 +64,9 @@ def capture(page: Page, output: Path, state: str, selector: str | None = None) -
         page.set_viewport_size(original_viewport)
 
 
-def compare(actual_dir: Path, baseline_dir: Path) -> None:
+def compare(actual_dir: Path, baseline_dir: Path, states: tuple[str, ...] = STATES) -> None:
     failures = []
-    for state in STATES:
+    for state in states:
         for device in VIEWPORTS:
             name = f"{state}-{device}"
             actual_path = actual_dir / f"{name}.png"
@@ -98,5 +98,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("actual", type=Path)
     parser.add_argument("baseline", type=Path)
+    parser.add_argument("--states", nargs="+", default=STATES)
     arguments = parser.parse_args()
-    compare(arguments.actual, arguments.baseline)
+    compare(arguments.actual, arguments.baseline, tuple(arguments.states))

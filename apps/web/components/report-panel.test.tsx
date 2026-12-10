@@ -20,7 +20,12 @@ function Panel({ refundsAvailable }: { refundsAvailable: boolean }) {
   return <ReportPanel locale="en" reports={reports} refundsAvailable={refundsAvailable} />;
 }
 
-function renderReport(report: typeof returnedReport, refundsAvailable = false) {
+type ReportFixture = Omit<typeof returnedReport, "result"> & {
+  result: typeof returnedReport.result | null;
+  revision_guidance?: { criterion: string; reviewed_version: number; notes: string };
+};
+
+function renderReport(report: ReportFixture, refundsAvailable = false) {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   client.setQueryData(["submissions"], [report]);
   render(<QueryClientProvider client={client}><Panel refundsAvailable={refundsAvailable} /></QueryClientProvider>);
@@ -39,9 +44,26 @@ describe("booking review outcome", () => {
     expect(notes.closest("article")).toBe(title.closest("article"));
   });
 
+  it("keeps the reviewed version and focuses its requested correction after saving", () => {
+    renderReport({
+      ...returnedReport,
+      version: 2,
+      result: null,
+      revision_guidance: { criterion: "expected_actual", reviewed_version: 1, notes: returnedReport.result.notes },
+    });
+    const guidance = screen.getByRole("region", { name: "Priority revision" });
+    expect(guidance.textContent).toContain("Reviewed version 1");
+    expect(guidance.textContent).toContain("Expected and actual results");
+    fireEvent.click(screen.getByRole("button", { name: "Revise report" }));
+    const expected = screen.getByLabelText("Expected result");
+    const actual = screen.getByLabelText("Actual result");
+    expect(document.activeElement).toBe(expected);
+    expect(actual.getAttribute("aria-describedby")).toBe("revision-guidance-booking-report");
+  });
+
   it.each([false, true])("shows the passport and honors the refunds unlock (unlocked: %s)", (refundsAvailable) => {
     renderReport({ ...returnedReport, state: "finalized", result: { ...returnedReport.result, band: "pass" } }, refundsAvailable);
-    expect(screen.getByRole("link", { name: "Open the skill passport" }).getAttribute("href")).toBe("/passport");
+    expect(screen.getByRole("link", { name: "Open the skill passport" }).getAttribute("href")).toBe("/passport#verified-skills");
     expect(screen.queryByRole("link", { name: "Open the refunds task" })?.getAttribute("href"))
       .toBe(refundsAvailable ? "/lab#lab-booking-refunds-lab" : undefined);
   });

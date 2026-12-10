@@ -178,6 +178,7 @@ services:
     environment:
       API_INTERNAL_BASE_URL: ${API_INTERNAL_BASE_URL:-http://api:8000/api/v1}
       PX5_TRAINER_SANDBOX: ${PX5_TRAINER_SANDBOX:-false}
+      LAB_PUBLIC_LAUNCH_URL: ${LAB_PUBLIC_LAUNCH_URL:-http://lab.localhost/launch}
     ports:
       - "3000:3000"
     depends_on:

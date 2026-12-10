@@ -13,7 +13,9 @@ from rest_framework.test import APIClient
 from contexts.assessments.errors import AssessmentError
 from contexts.assessments.models import Assessment, RubricVersion, Submission, SubmissionVersion
 from contexts.assessments.rubric import RUBRIC, WEIGHTS, needs_second_review, score_band
+from contexts.assessments.selectors import export_data
 from contexts.assessments.services import create_submission, finalize_review
+from contexts.evidence import selectors as evidence_selectors
 from contexts.evidence.models import Evidence, EvidenceRevocation
 from contexts.evidence.services import integrity_valid
 from contexts.identity.models import StaffAssignment, User
@@ -491,7 +493,7 @@ def test_tc_s4_access_001_report_and_review_boundaries(scenario: Scenario) -> No
     [("booking-lab", "requirements-analysis"), ("orders-lab", "test-design")],
 )
 def test_practice_lab_review_issues_the_configured_skill(
-    scenario: Scenario, slug: str, skill: str
+    scenario: Scenario, slug: str, skill: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     call_command("seed_shop_lab", verbosity=0)
     template = LabTemplate.objects.get(slug=slug)
@@ -515,8 +517,189 @@ def test_practice_lab_review_issues_the_configured_skill(
         _post(reviewer, f"/api/v1/review/{assignment}/finalize", {"confirmed": True}).status_code
         == 204
     )
-    passport = _client(scenario.owner).get("/api/v1/me/passport").json()
+    owner = _client(scenario.owner)
+    passport = owner.get("/api/v1/me/passport").json()
     assert [item["slug"] for item in passport["verified"]] == [skill]
+
+    # TC-EVD-008: a private source always identifies the original reviewed version.
+    evidence = Evidence.objects.get(subject_id=scenario.owner.id)
+    source_url = f"/api/v1/me/evidence/{evidence.id}/source"
+    assert passport["evidence"][0]["source_available"] is (slug == "booking-lab")
+    if slug != "booking-lab":
+        assert owner.get(source_url).status_code == 404
+        return
+    assert evidence.assessment_id is not None
+    original = Assessment.objects.get(pk=evidence.assessment_id)
+    source = owner.get(source_url)
+    assert source.status_code == 200
+    assert source["Cache-Control"] == "private, no-store"
+    payload = source.json()
+    assert payload == {
+        "mission": slug,
+        "template_version": session.template_version.version,
+        "report_version": 1,
+        "reviewed_at": original.finalized_at.isoformat().replace("+00:00", "Z"),
+        "rubric_version": evidence.rubric_version,
+    }
+    csrf = owner.cookies["csrftoken"].value
+    assert (
+        owner.put(
+            f"/api/v1/me/evidence/{evidence.id}/visibility",
+            {"published": True},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf,
+        ).status_code
+        == 204
+    )
+    public = APIClient()
+    assert public.get(source_url).status_code == 401
+    for other in (scenario.reviewer, scenario.second, scenario.staff):
+        assert _client(other).get(source_url).status_code == 404
+    verified = public.get(f"/api/v1/verify/{evidence.id}").json()
+    assert "source_available" not in verified and "report_version" not in verified
+    assert (
+        "source_available"
+        not in evidence_selectors.passport_evidence(scenario.owner.id, owner=True)[0]
+    )
+    assert (
+        "source_available"
+        not in evidence_selectors.passport_evidence(scenario.owner.id, owner=False)[0]
+    )
+    assert owner.get(source_url).json() == payload
+    assert (
+        _post(
+            _client(scenario.staff),
+            f"/api/v1/admin/evidence/{evidence.id}/revoke",
+            {"reason": "assessment_error"},
+        ).status_code
+        == 204
+    )
+    assert owner.get(source_url).json() == payload
+    with monkeypatch.context() as patch:
+        patch.setattr(evidence_selectors, "passed_review_origin", lambda **_: None)
+        assert owner.get(source_url).status_code == 404
+    monkeypatch.setattr(evidence_selectors, "integrity_valid", lambda _: False)
+    assert owner.get(source_url).status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("slug", "criterion"),
+    [
+        ("booking-lab", "expected_actual"),
+        ("booking-lab", None),
+        ("orders-lab", "reproduction"),
+        ("orders-lab", None),
+    ],
+)
+def test_guidance_follows_reviewed_version(
+    scenario: Scenario, slug: str, criterion: str | None
+) -> None:
+    """TC-ASM-009 / TC-ASM-011: an owner sees persisted guidance for the reviewed version."""
+    call_command("seed_shop_lab", verbosity=0)
+    scenario.owner, scenario.reviewer = scenario.reviewer, scenario.outsider
+    scenario.session, _ = create_session(
+        user_id=scenario.owner.id,
+        template_id=LabTemplate.objects.get(slug=slug).id,
+        idempotency_key=uuid.uuid4(),
+    )
+    choice = scenario.session.defects.select_related("defect").get()
+    scenario.report.update(
+        build=f"{scenario.session.template_version.build}-{scenario.session.seed}",
+        area=choice.defect.grading_policy["area"],
+        requirement=choice.defect.requirements_ref,
+    )
+    accept_demo_trace(scenario)
+    report_id = submit(scenario)
+    assignment = assign(scenario, report_id, scenario.reviewer)
+    owner = _client(scenario.owner)
+    reviewer = _client(scenario.reviewer)
+    score(reviewer, assignment, {**WEIGHTS, "reproduction": 10})
+    path = f"/api/v1/submissions/{report_id}"
+    finalize = f"/api/v1/review/{assignment}/finalize"
+    invalid = {"confirmed": True, "return_for_revision": True, "revision_criterion": "unknown"}
+    assert _post(reviewer, finalize, invalid).status_code == 422
+    data: dict[str, object] = {"confirmed": True, "return_for_revision": True}
+    if criterion is not None:
+        data["revision_criterion"] = criterion
+        assert _post(reviewer, finalize, {**data, "return_for_revision": False}).status_code == 422
+    assert _post(_client(scenario.second), finalize, data).status_code == 404
+    assert _post(reviewer, finalize, data).status_code == 204
+    before = owner.get(path).json()
+    guidance = (
+        {
+            "criterion": criterion,
+            "reviewed_version": 1,
+            "notes": before["result"]["notes"],
+        }
+        if criterion
+        else None
+    )
+    assert before["revision_guidance"] == guidance
+    assert _client(scenario.second).get(path).status_code == 404
+    assert not Evidence.objects.filter(subject_id=scenario.owner.id).exists()
+    csrf = owner.cookies["csrftoken"].value
+    saved = owner.patch(
+        path,
+        {"title": "A revised practice report"},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf,
+        HTTP_IF_MATCH='"1"',
+    )
+    assert saved.status_code == 200
+    assert saved.json()["version"] == 2
+    assert saved.json()["revision_guidance"] == guidance
+    assert saved.json()["revision_feedback"] == before["result"]["notes"]
+    result = Assessment.objects.get()
+    assert result.version.number == 1 and result.revision_criterion == (criterion or "")
+    exported = export_data(scenario.owner.id)["results"]
+    assert isinstance(exported, list) and exported[0]["revision_criterion"] == (criterion or "")
+
+    # TC-ASM-010: historical results stay attached to their version and private to the owner.
+    history_url = f"{path}/versions"
+    listing = owner.get(history_url)
+    assert listing.status_code == 200
+    assert listing["Cache-Control"] == "private, no-store"
+    versions = listing.json()["versions"]
+    assert [(item["number"], item["verdict"]) for item in versions] == [
+        (2, None),
+        (1, "needs_revision"),
+    ]
+    assert versions[0]["submitted_at"] is None and versions[1]["submitted_at"]
+    assert set(versions[1]) == {"number", "created_at", "submitted_at", "reviewed_at", "verdict"}
+    old = owner.get(f"{history_url}/1").json()
+    assert old["notes"] == before["result"]["notes"]
+    assert old["report"]["title"] == scenario.report["title"]
+    assert set(old["report"]) == {
+        "title",
+        "environment",
+        "preconditions",
+        "steps",
+        "expected",
+        "actual",
+        "impact",
+    }
+    assert owner.get(f"{history_url}/2").json()["report"]["title"] == "A revised practice report"
+    assert owner.get(f"{history_url}/3").status_code == 404
+    assert owner.get(f"{history_url}?before=-1").status_code == 422
+    for route in (history_url, f"{history_url}/1"):
+        assert APIClient().get(route).status_code == 401
+        for actor in (scenario.reviewer, scenario.second, scenario.staff):
+            assert _client(actor).get(route).status_code == 404
+
+    SubmissionVersion.objects.bulk_create(
+        [
+            SubmissionVersion(
+                submission_id=uuid.UUID(report_id), number=number, payload=scenario.report
+            )
+            for number in range(3, 23)
+        ]
+    )
+    page = owner.get(history_url).json()
+    assert [item["number"] for item in page["versions"]] == list(range(22, 2, -1))
+    assert page["next_before"] == 3
+    older = owner.get(f"{history_url}?before=3").json()
+    assert [item["number"] for item in older["versions"]] == [2, 1]
+    assert older["next_before"] is None
 
 
 def test_evidence_level_migration_round_trip_preserves_verification(scenario: Scenario) -> None:

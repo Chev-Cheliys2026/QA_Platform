@@ -165,7 +165,97 @@ jobs:
         run: |
           booking_email="booking-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.invalid"
           actors="$(docker compose exec -T api python manage.py shell -v 0 < apps/api/fixtures/seed_booking_review_actors.py)"
-          printf '%s' "$actors" | docker compose --profile checks run --rm -T -e BOOKING_E2E_EMAIL="$booking_email" lab-e2e python test_booking_review.py
+          revision_email="booking-revision-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.invalid"
+          mkdir -p "$RUNNER_TEMP/revision-screenshots"
+          printf '%s' "$actors" | docker compose --profile checks run --rm -T -e BOOKING_E2E_EMAIL="$booking_email" \
+            -e BOOKING_REVISION_E2E_EMAIL="$revision_email" -e REVISION_SCREENSHOTS=/screenshots \
+            -v "$RUNNER_TEMP/revision-screenshots:/screenshots" lab-e2e python test_booking_review.py
+          REVISION_CI_EMAIL="$revision_email" docker compose -f compose.yaml -f apps/web/e2e/booking-revision.compose.yaml \
+            up -d --no-deps --force-recreate --wait api
+          mkdir -p "$RUNNER_TEMP/evidence-source-screenshots"
+          printf '%s' "$actors" | docker compose --profile checks run --rm --no-deps -T -e BOOKING_REVISION_E2E_EMAIL="$revision_email" \
+            -e EVIDENCE_SOURCE_SCREENSHOTS=/screenshots -v "$RUNNER_TEMP/evidence-source-screenshots:/screenshots" \
+            lab-e2e python test_booking_review.py --complete-revision
+          docker compose exec -T -e BOOKING_REVISION_E2E_EMAIL="$revision_email" \
+            api python manage.py shell < scripts/verify_booking_revision.py
+          docker compose up -d --no-deps --force-recreate --wait api
+      - name: Compare guided Booking revision screenshots with baselines
+        run: |
+          docker compose --profile checks run --rm \
+            -v "$RUNNER_TEMP/revision-screenshots:/screenshots" \
+            -v "$GITHUB_WORKSPACE/apps/web/e2e/visual-baselines/revision:/baselines:ro" \
+            lab-e2e python visual_snapshots.py /screenshots /baselines --states revision-returned revision-editing revision-saved
+      - name: Compare Booking report-history screenshots with baselines
+        run: |
+          docker compose --profile checks run --rm \
+            -v "$RUNNER_TEMP/revision-screenshots:/screenshots" \
+            -v "$GITHUB_WORKSPACE/apps/web/e2e/visual-baselines/history:/baselines:ro" \
+            lab-e2e python visual_snapshots.py /screenshots /baselines --states history-closed history-list history-selected
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: revision-screenshots
+          path: ${{ runner.temp }}/revision-screenshots
+          if-no-files-found: ignore
+      - name: Compare Booking evidence-source screenshots with baselines
+        run: |
+          docker compose --profile checks run --rm \
+            -v "$RUNNER_TEMP/evidence-source-screenshots:/screenshots" \
+            -v "$GITHUB_WORKSPACE/apps/web/e2e/visual-baselines/evidence-source:/baselines:ro" \
+            lab-e2e python visual_snapshots.py /screenshots /baselines --states evidence-source-open evidence-source-unavailable
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: evidence-source-screenshots
+          path: ${{ runner.temp }}/evidence-source-screenshots
+          if-no-files-found: ignore
+      - name: Verify the Orders mission
+        run: |
+          orders_email="orders-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.invalid"
+          mkdir -p "$RUNNER_TEMP/orders-screenshots"
+          docker compose --profile checks run --rm -e ORDERS_E2E_EMAIL="$orders_email" \
+            -e ORDERS_SCREENSHOTS=/screenshots -v "$RUNNER_TEMP/orders-screenshots:/screenshots" \
+            lab-e2e python test_orders_mission.py
+          docker compose exec -T -e ORDERS_E2E_EMAIL="$orders_email" api python manage.py shell < scripts/verify_orders_mission_trace.py
+      - name: Compare Orders screenshots with baselines
+        run: |
+          docker compose --profile checks run --rm \
+            -v "$RUNNER_TEMP/orders-screenshots:/screenshots" \
+            -v "$GITHUB_WORKSPACE/apps/web/e2e/visual-baselines/orders:/baselines:ro" \
+            lab-e2e python visual_snapshots.py /screenshots /baselines --states orders-brief orders-active orders-draft
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: orders-screenshots
+          path: ${{ runner.temp }}/orders-screenshots
+          if-no-files-found: ignore
+      - name: Verify guided Orders revision and independent evidence
+        run: |
+          orders_email="orders-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@example.invalid"
+          actors="$(docker compose exec -T api python manage.py shell -v 0 < apps/api/fixtures/seed_booking_review_actors.py)"
+          mkdir -p "$RUNNER_TEMP/orders-revision-screenshots"
+          printf '%s' "$actors" | docker compose --profile checks run --rm -T -e ORDERS_E2E_EMAIL="$orders_email" \
+            -e REVISION_SCREENSHOTS=/screenshots -v "$RUNNER_TEMP/orders-revision-screenshots:/screenshots" \
+            lab-e2e python test_orders_revision.py
+          REVISION_CI_EMAIL="$orders_email" REVISION_CI_MISSION=orders-lab \
+            docker compose -f compose.yaml -f apps/web/e2e/booking-revision.compose.yaml up -d --no-deps --force-recreate --wait api
+          printf '%s' "$actors" | docker compose --profile checks run --rm --no-deps -T -e ORDERS_E2E_EMAIL="$orders_email" \
+            lab-e2e python test_orders_revision.py --complete
+          docker compose exec -T -e ORDERS_E2E_EMAIL="$orders_email" \
+            api python manage.py shell < scripts/verify_orders_revision.py
+          docker compose up -d --no-deps --force-recreate --wait api
+      - name: Compare guided Orders revision screenshots with baselines
+        run: |
+          docker compose --profile checks run --rm \
+            -v "$RUNNER_TEMP/orders-revision-screenshots:/screenshots" \
+            -v "$GITHUB_WORKSPACE/apps/web/e2e/visual-baselines/orders-revision:/baselines:ro" \
+            lab-e2e python visual_snapshots.py /screenshots /baselines --states orders-revision-returned orders-revision-editing orders-revision-saved
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: orders-revision-screenshots
+          path: ${{ runner.temp }}/orders-revision-screenshots
+          if-no-files-found: ignore
       - name: Verify the sandbox clarifying-question trainer
         run: |
           mkdir -p "$RUNNER_TEMP/trainer-screenshots"

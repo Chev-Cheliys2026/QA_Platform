@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
+import { ReportHistory } from "@/components/report-history";
 import { apiRequest } from "@/lib/api";
 import { type Locale, type MessageKey, translate } from "@/lib/i18n";
-import { isBookingBuild, refundsLabPath } from "@/lib/learning";
+import { isBookingBuild, refundsLabPath, supportsGuidedRevision, verifiedSkillsPath } from "@/lib/learning";
 
 export type Report = {
   title: string;
@@ -34,6 +35,7 @@ type Submission = {
   next_attempt_at: string | null;
   can_appeal: boolean;
   revision_feedback: string | null;
+  revision_guidance?: { criterion: string; reviewed_version: number; notes: string } | null;
   result: { band: string; total: number; criteria: Record<string, number>; notes: string; reproduced: boolean } | null;
 };
 
@@ -94,19 +96,36 @@ function requirementsFor(build: string): readonly (readonly [string, string])[] 
 }
 
 const longFields = ["preconditions", "steps", "expected", "actual", "evidence_refs", "impact"] as const;
+const criterionFields = new Map<string, readonly string[]>([
+  ["reproduction", ["preconditions", "steps"]],
+  ["expected_actual", ["expected", "actual"]],
+  ["evidence", ["evidence_refs"]],
+  ["impact", ["impact"]],
+  ["environment", ["environment"]],
+  ["structure", ["title"]],
+]);
 
 export function assessmentLabel(locale: Locale, key: string): string {
   return translate(locale, `assessment.${key}` as MessageKey);
 }
 
-function ReportForm({ initial, build, t, locale, availability, busy, onSave, onCancel, fromObservation = false }: {
+function ReportForm({ initial, build, t, locale, availability, busy, onSave, onCancel, fromObservation = false, guidance }: {
   initial?: Report; build: string; t: Labels; locale: Locale;
   availability?: SubmissionAvailability; busy: boolean; fromObservation?: boolean;
+  guidance?: { criterion: string; descriptionId: string };
   onSave: (report: Report) => void; onCancel: () => void;
 }) {
   const requirements = requirementsFor(build);
-  const titleInput = useRef<HTMLInputElement>(null);
-  useEffect(() => { titleInput.current?.focus(); }, []);
+  const formRef = useRef<HTMLFormElement>(null);
+  const targets = guidance ? criterionFields.get(guidance.criterion) ?? ["title"] : ["title"];
+  const firstTarget = targets[0];
+  useEffect(() => {
+    formRef.current?.querySelector<HTMLElement>(`[name="${firstTarget}"]`)?.focus();
+  }, [firstTarget]);
+
+  function describedBy(field: string) {
+    return targets.includes(field) ? guidance?.descriptionId : undefined;
+  }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -123,7 +142,7 @@ function ReportForm({ initial, build, t, locale, availability, busy, onSave, onC
   }
 
   const metadata = <>
-      <label>{t("environment")}<input name="environment" defaultValue={initial?.environment} maxLength={240} required /></label>
+      <label>{t("environment")}<input name="environment" aria-describedby={describedBy("environment")} defaultValue={initial?.environment} maxLength={240} required /></label>
       <p>{t("build")} · {build}</p>
       <label>{t("requirement")}
         <select name="requirement" defaultValue={initial?.requirement ?? ""} required>
@@ -144,10 +163,10 @@ function ReportForm({ initial, build, t, locale, availability, busy, onSave, onC
   </>;
 
   return (
-    <form className="claim-form s4-form" onSubmit={submit}>
+    <form className="claim-form s4-form" ref={formRef} data-guided-revision={guidance ? "" : undefined} onSubmit={submit}>
       <p>{t("demo")}</p>
       <SubmissionAvailabilityNotice locale={locale} availability={availability} />
-      <label>{t("title")}<input name="title" ref={titleInput} defaultValue={initial?.title} maxLength={160} required /></label>
+      <label>{t("title")}<input name="title" aria-describedby={describedBy("title")} defaultValue={initial?.title} maxLength={160} required /></label>
       {fromObservation ? (
         <details className="report-metadata">
           <summary>{translate(locale, "workbench.reportDetails")}</summary>
@@ -158,7 +177,7 @@ function ReportForm({ initial, build, t, locale, availability, busy, onSave, onC
         const value = initial?.[field];
         return (
           <label key={field}>{t(field)}
-            <textarea name={field} defaultValue={Array.isArray(value) ? value.join("\n") : value}
+            <textarea name={field} aria-describedby={describedBy(field)} defaultValue={Array.isArray(value) ? value.join("\n") : value}
               maxLength={field === "steps" ? 6000 : field === "evidence_refs" ? 2000 : 1500}
               required={field !== "evidence_refs"} rows={3} />
           </label>
@@ -241,6 +260,8 @@ export function ReportPanel({ locale, session, reports, filterBuild, refundsAvai
         const editable = entry.state === "draft" || entry.state === "needs_revision";
         const revision = entry.state === "needs_revision";
         const queued = revision && entry.result !== null;
+        const guidance = revision && supportsGuidedRevision(entry.report.build) ? entry.revision_guidance : null;
+        const guidanceId = `revision-guidance-${entry.id}`;
         const editingThis = editing !== null && editing !== "new" && editing.id === entry.id;
         const passed = entry.state === "finalized" && (entry.result?.band === "pass" || entry.result?.band === "excellent");
         const delayed = entry.next_attempt_at !== null;
@@ -250,7 +271,14 @@ export function ReportPanel({ locale, session, reports, filterBuild, refundsAvai
             <p role="status">{t(entry.state)} · {t("version")} {entry.version}</p>
             <p>{t("remaining")} {entry.attempt_remaining}</p>
             {editable && <SubmissionAvailabilityNotice locale={locale} availability={entry} />}
-            {entry.revision_feedback && (
+            {guidance && (
+              <section className="review-outcome" data-band="needs_revision" aria-labelledby={`${guidanceId}-title`}>
+                <h4 id={`${guidanceId}-title`}>{t("revisionPriority")}</h4>
+                <p>{t("reviewedVersion").replace("{version}", String(guidance.reviewed_version))} · {t(guidance.criterion)}</p>
+                <p className="review-notes" id={guidanceId}>{guidance.notes}</p>
+              </section>
+            )}
+            {!guidance && entry.revision_feedback && (
               <div className="review-outcome" data-band="needs_revision">
                 <h4>{t("notes")}</h4>
                 <p className="review-notes">{entry.revision_feedback}</p>
@@ -260,7 +288,7 @@ export function ReportPanel({ locale, session, reports, filterBuild, refundsAvai
               <div className="review-outcome" data-band={entry.result.band}>
                 <h4>{t(entry.result.band)}</h4>
                 <p>{entry.result.total}/100 · {t(entry.result.reproduced ? "reproduced" : "notReproduced")}</p>
-                {entry.result.notes && <div>
+                {!guidance && entry.result.notes && <div>
                   <h5>{t("notes")}</h5>
                   <p className="review-notes">{entry.result.notes}</p>
                 </div>}
@@ -268,15 +296,19 @@ export function ReportPanel({ locale, session, reports, filterBuild, refundsAvai
                   <summary>{translate(locale, "reviewOutcome.criteria")}</summary>
                   <dl>{Object.entries(entry.result.criteria).map(([key, value]) => <div key={key}><dt>{t(key)}</dt><dd>{value}</dd></div>)}</dl>
                 </details>
-                {passed && isBookingBuild(entry.report.build) && <div className="review-links">
-                  {refundsAvailable && <Link className="journey-primary" href={refundsLabPath}>{translate(locale, "firstPractice.refunds.action")}</Link>}
-                  <Link href="/passport">{translate(locale, "firstPractice.passport.action")}</Link>
+                {passed && supportsGuidedRevision(entry.report.build) && <div className="review-links">
+                  {refundsAvailable && isBookingBuild(entry.report.build) && <Link className="journey-primary" href={refundsLabPath}>{translate(locale, "firstPractice.refunds.action")}</Link>}
+                  <Link href={verifiedSkillsPath}>{translate(locale, "firstPractice.passport.action")}</Link>
                 </div>}
               </div>
             )}
             {editingThis && (
               <ReportForm key={editing.id} initial={editing.report} build={editing.report.build} t={t}
-                locale={locale} busy={save.isPending} onSave={(report) => save.mutate(report)} onCancel={closeEditor} />
+                locale={locale} busy={save.isPending} onSave={(report) => save.mutate(report)} onCancel={closeEditor}
+                guidance={guidance ? { criterion: guidance.criterion, descriptionId: guidanceId } : undefined} />
+            )}
+            {editingThis && guidance && save.error?.message === "conflict" && (
+              <a href="#submissions-heading" target="_blank" rel="noopener">{t("openCurrentRevision")}</a>
             )}
             {editable && !editing && (
               <div className="lab-actions">
@@ -288,6 +320,7 @@ export function ReportPanel({ locale, session, reports, filterBuild, refundsAvai
               </div>
             )}
             {queued && <p>{translate(locale, "reviewOutcome.revisionHint")}</p>}
+            {supportsGuidedRevision(entry.report.build) && <ReportHistory id={entry.id} currentVersion={entry.version} locale={locale} />}
             {entry.can_appeal && (
               <form className="claim-form s4-form" onSubmit={(event) => {
                 event.preventDefault();

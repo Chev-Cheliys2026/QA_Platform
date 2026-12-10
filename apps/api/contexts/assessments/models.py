@@ -98,6 +98,7 @@ class Assessment(models.Model):
     score = models.OneToOneField(AssessmentScore, on_delete=models.PROTECT)
     supersedes = models.OneToOneField("self", null=True, on_delete=models.PROTECT)
     verdict = models.CharField(max_length=16)
+    revision_criterion = models.CharField(max_length=64, blank=True, default="")
     gate_reproduced = models.BooleanField()
     finalized_at = models.DateTimeField(auto_now_add=True)
 

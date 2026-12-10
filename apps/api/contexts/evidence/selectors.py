@@ -6,9 +6,10 @@ from typing import TypedDict
 from django.db.models import Count, Model, OuterRef, QuerySet, Subquery
 from django.utils import timezone
 
+from contexts.assessments.selectors import passed_review_origin
 from contexts.evidence.models import Evidence, EvidenceVisibility, IssuerType
 from contexts.evidence.services import integrity_valid
-from contexts.labs.selectors import published_training_slugs
+from contexts.labs.selectors import booking_evidence_versions, published_training_slugs
 from platform_api.skill_levels import level_rank
 
 
@@ -134,12 +135,26 @@ def active_platform_levels(subject_id: uuid.UUID, skills: set[str]) -> dict[str,
     return levels
 
 
-def passport_evidence(subject_id: uuid.UUID, *, owner: bool) -> list[dict[str, object]]:
-    queryset = (
+def passport_evidence(
+    subject_id: uuid.UUID, *, owner: bool, include_booking_source: bool = False
+) -> list[dict[str, object]]:
+    include_source = owner and include_booking_source
+    evidence = list(
         records(published_only=not owner).filter(subject_id=subject_id).order_by("-issued_at")
     )
+    booking_versions = (
+        booking_evidence_versions(
+            {
+                item.template_version_id
+                for item in evidence
+                if item.issuer_type == IssuerType.PLATFORM and item.template_version_id is not None
+            }
+        )
+        if include_source
+        else {}
+    )
     result: list[dict[str, object]] = []
-    for record in queryset:
+    for record in evidence:
         state = status(record)
         if not owner and state != "active":
             continue
@@ -155,9 +170,52 @@ def passport_evidence(subject_id: uuid.UUID, *, owner: bool) -> list[dict[str, o
                 "published": bool(getattr(record, "is_published", False)),
                 "integrity_hash": record.integrity_hash,
                 "rubric_version": record.rubric_version,
+                **(
+                    {"source_available": record.template_version_id in booking_versions}
+                    if include_source
+                    else {}
+                ),
             }
         )
     return result
+
+
+def private_booking_evidence_source(
+    *, owner_id: uuid.UUID, evidence_id: uuid.UUID
+) -> dict[str, object] | None:
+    record = (
+        records()
+        .filter(pk=evidence_id, subject_id=owner_id, issuer_type=IssuerType.PLATFORM)
+        .first()
+    )
+    if (
+        record is None
+        or record.template_version_id is None
+        or record.assessment_id is None
+        or not integrity_valid(record)
+    ):
+        return None
+    version_id = record.template_version_id
+    version = booking_evidence_versions({version_id}).get(version_id)
+    if version is None:
+        return None
+    review = passed_review_origin(
+        assessment_id=record.assessment_id,
+        candidate_id=owner_id,
+        template_version_id=version_id,
+    )
+    if review is None:
+        return None
+    report_version, reviewed_at, rubric_version = review
+    if rubric_version != record.rubric_version:
+        return None
+    return {
+        "mission": "booking-lab",
+        "template_version": version,
+        "report_version": report_version,
+        "reviewed_at": reviewed_at,
+        "rubric_version": rubric_version,
+    }
 
 
 def application_evidence_snapshot(subject_id: uuid.UUID) -> list[dict[str, str]]:
