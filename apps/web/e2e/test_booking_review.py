@@ -8,7 +8,7 @@ from pathlib import Path
 
 from playwright.sync_api import Browser, Page, expect, sync_playwright
 
-from test_booking_journey import assert_no_evidence, dashboard_action, launch_browser, login, submit_booking_report
+from test_booking_journey import assert_no_evidence, dashboard_action, launch_browser, learning_action, login, submit_booking_report
 from test_lab_isolation import APP_URL
 from visual_snapshots import capture
 
@@ -115,6 +115,11 @@ def open_report_history(candidate: Page, result: str):
 def verify_revision(candidate: Page, report_id: str) -> None:
     dashboard_action(
         candidate, "/lab/booking#submissions-heading", "Izohlarni ko‘rish va hisobotni tuzatish"
+    )
+    output = os.environ.get("BOOKING_SCREENSHOTS")
+    learning_action(
+        candidate, "/lab/booking#submissions-heading", "Izohlarni ko‘rish va hisobotni tuzatish",
+        "Mustaqil tekshiruv", Path(output) if output else None,
     ).click()
     candidate.wait_for_url("**/lab/booking#submissions-heading")
     notes = candidate.get_by_text(REVIEW_FEEDBACK, exact=True)
@@ -378,6 +383,12 @@ def run() -> None:
             revision=False,
         )
         verify_workspace(accepted)
+        learning_action(
+            accepted, "/passport#verified-skills", "Ko‘nikmalar pasportini ochish", "Ko‘nikmalar pasporti",
+        ).press("Enter")
+        accepted.wait_for_url("**/passport#verified-skills")
+        expect(accepted.locator("#verified-skills .skill-row")).to_have_count(1)
+        print("PASS UX-005: accepted report leads from learning to the passport.", flush=True)
         verify_refunds_transition(accepted)
 
         returned = browser.new_page(viewport={"width": 360, "height": 800})

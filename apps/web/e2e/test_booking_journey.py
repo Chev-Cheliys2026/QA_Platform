@@ -42,6 +42,11 @@ def dashboard_action(page: Page, href: str, label: str | None = None) -> Locator
     expect(page.locator("#first-practice-reason")).not_to_be_empty()
     expect(page.locator(".dashboard-evidence-steps [aria-current=step]")).to_have_count(1)
     expect(action).to_have_attribute("aria-describedby", "first-practice-reason")
+    assert_primary_visible(page, action, label)
+    return action
+
+
+def assert_primary_visible(page: Page, action: Locator, label: str | None) -> None:
     original = page.viewport_size
     for width, height in ((320, 800), (1440, 900)):
         page.set_viewport_size({"width": width, "height": height})
@@ -54,7 +59,47 @@ def dashboard_action(page: Page, href: str, label: str | None = None) -> Locator
         assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
     if original:
         page.set_viewport_size(original)
+
+
+
+def learning_action(page: Page, href: str, label: str, state: str, screenshots: Path | None = None) -> Locator:
+    """TC-UX-005: the learning index exposes one action for the current state."""
+    page.goto(f"{APP_URL}/learn")
+    route = page.locator(".learning-route")
+    action = route.locator(".journey-primary")
+    expect(action).to_have_count(1)
+    expect(action).to_have_attribute("href", href)
+    expect(action).to_have_text(label)
+    expect(action).to_have_attribute("aria-describedby", "learning-route-reason")
+    expect(route.locator('[aria-current="step"]')).to_contain_text(state)
+    expect(page.locator("#wiki-topics")).to_be_visible()
+    assert_primary_visible(page, action, label)
+    if screenshots:
+        capture(page, screenshots, {
+            "Darsni boshlash": "learning-start",
+            "Darsni davom ettirish": "learning-resume",
+            "Izohlarni ko‘rish va hisobotni tuzatish": "learning-revision",
+        }[label], ".learning-index")
     return action
+
+
+def verify_learning_error(page: Page) -> None:
+    def unavailable(route):
+        route.fulfill(status=503, json={"code": "request_failed"})
+
+    endpoint = "**/api/v1/me/learning-progress"
+    page.route(endpoint, unavailable)
+    try:
+        page.goto(f"{APP_URL}/learn")
+        alert = page.locator(".learning-index [role=alert]")
+        expect(alert).to_be_visible()
+        expect(page.locator(".learning-route")).to_have_count(0)
+        expect(page.locator(".wiki-grid a[href='/learn/wiki/requirements']")).to_be_visible()
+    finally:
+        page.unroute(endpoint, unavailable)
+    alert.get_by_role("button").press("Enter")
+    expect(page.locator(".learning-route")).to_be_visible()
+
 
 
 def verify_navigation(page: Page) -> None:
@@ -272,6 +317,12 @@ def complete_requirements_module(page: Page, email: str, screenshots: Path | Non
             expect(page.locator(".requirements-panel legend")).to_contain_text(prompt)
         page.reload()
         expect(module).to_have_attribute("data-module-stage", "trainer")
+        learning_action(
+            page, "/learn/wiki/requirements", "Darsni davom ettirish",
+            "Talablar va aniqlashtiruvchi savollar", screenshots,
+        ).press("Enter")
+        page.wait_for_url("**/learn/wiki/requirements")
+        expect(module).to_have_attribute("data-module-stage", "trainer")
         capture(page, screenshots, "requirements-resume", ".requirements-layout")
         assert "joy bron boshlanishidan 10 daqiqa" not in page.content()
         assert not page.evaluate(
@@ -349,6 +400,9 @@ def complete_requirements_module(page: Page, email: str, screenshots: Path | Non
         try:
             fresh = fresh_context.new_page()
             login(fresh, email)
+            learning_action(
+                fresh, "/lab/booking", "Bronlash vazifasini ochish", "Bronlash laboratoriyasi va hisobot",
+            )
             fresh.goto(f"{APP_URL}/learn/wiki/requirements")
             expect(fresh.locator("[data-module-stage]")).to_have_attribute("data-module-stage", "lesson")
             saved = fresh.evaluate("fetch('/api/v1/me/learning-progress').then(response => response.json())")
@@ -363,7 +417,7 @@ def submit_booking_report(
 ) -> tuple[str, str]:
     register_from_mission(page, email, verify_guest_mission(page, screenshots), screenshots)
 
-    next_step = dashboard_action(page, "/learn/wiki/requirements", "Darsni boshlash")
+    dashboard_action(page, "/learn/wiki/requirements", "Darsni boshlash")
     reason = page.locator("#first-practice-reason")
     expect(reason).to_contain_text("48 soatlik")
     expect(reason).to_contain_text("24 soatlik")
@@ -389,11 +443,24 @@ def submit_booking_report(
         page.locator('#booking-demo a[href="/dashboard"]').click()
         dashboard_action(page, "/learn/wiki/requirements", "Darsni boshlash")
         expect(reason).to_contain_text("48 soatlik")
+    if screenshots:
+        verify_learning_error(page)
+    start = learning_action(
+        page, "/learn/wiki/requirements", "Darsni boshlash",
+        "Talablar va aniqlashtiruvchi savollar", screenshots,
+    )
+    if screenshots:
+        for button, title in (
+            ("RU", "Ваш учебный маршрут"), ("EN", "Your learning route"), ("UZ", "O‘quv yo‘lingiz"),
+        ):
+            page.get_by_role("button", name=button, exact=True).click()
+            expect(page.get_by_role("region", name=title)).to_be_visible()
+            expect(start).to_have_attribute("href", "/learn/wiki/requirements")
     with page.expect_response(
         lambda response: response.request.method == "POST"
         and response.url.endswith("/learn/wiki/requirements")
     ) as lesson_visit:
-        next_step.click()
+        start.press("Enter")
     assert lesson_visit.value.ok
     page.wait_for_url("**/learn/wiki/requirements")
     breadcrumbs = page.get_by_role("navigation", name="Sahifa yo‘li")
@@ -406,7 +473,10 @@ def submit_booking_report(
     resume.click()
     page.wait_for_url("**/learn/wiki/requirements")
     complete_requirements_module(page, email, screenshots)
-    dashboard_action(page, "/lab/booking", "Bronlash vazifasini ochish").click()
+    dashboard_action(page, "/lab/booking", "Bronlash vazifasini ochish")
+    learning_action(
+        page, "/lab/booking", "Bronlash vazifasini ochish", "Bronlash laboratoriyasi va hisobot",
+    ).click()
     page.wait_for_url("**/lab/booking")
     run_check = page.get_by_test_id("booking-run")
     rule = page.locator('section[aria-labelledby="booking-brief"]')
@@ -454,11 +524,13 @@ def submit_booking_report(
     report_id = saved.value.json()["id"]
     title = saved.value.json()["report"]["title"]
 
-    next_step = dashboard_action(page, "/lab/booking#submissions-heading", "Qoralamaga qaytish")
+    dashboard_action(page, "/lab/booking#submissions-heading", "Qoralamaga qaytish")
     expect(reason).not_to_contain_text("48 soatlik")
     if screenshots:
         capture(page, screenshots, "dashboard-draft", 'section[aria-labelledby="first-practice-title"]')
-    next_step.click()
+    learning_action(
+        page, "/lab/booking#submissions-heading", "Qoralamaga qaytish", "Bronlash laboratoriyasi va hisobot",
+    ).click()
     page.wait_for_url("**/lab/booking#submissions-heading")
     draft = page.locator("article").filter(has=page.get_by_role("heading", name=title, exact=True))
     expect(draft).to_be_visible()
@@ -466,6 +538,9 @@ def submit_booking_report(
         draft.get_by_role("button", name="Tekshiruvga yuborish", exact=True).click()
     assert sent.value.ok and sent.value.json()["state"] == "submitted"
     dashboard_action(page, "/lab/booking#submissions-heading", "Hisobot holatini ko‘rish")
+    learning_action(
+        page, "/lab/booking#submissions-heading", "Hisobot holatini ko‘rish", "Mustaqil tekshiruv",
+    )
     assert_no_evidence(page)
     print("PASS 24-hour lab report submitted with no verified evidence.", flush=True)
     return report_id, title
