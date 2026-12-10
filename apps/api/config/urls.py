@@ -5,9 +5,16 @@ from contexts.identity.api.data_deletion import MyDataDeletionView
 from contexts.notifications.api.views import NotificationPreferencesView
 from platform_api.data_export import MyDataExportView
 from platform_api.learning import MyLearningPointsView, MyLearningProgressView
+from platform_api.trainer import MyTrainerAnswerView, MyTrainerAttemptsView
 from platform_api.views import HealthView, ReadinessView
 
 urlpatterns = [
+    path("api/v1/me/trainer-attempts", MyTrainerAttemptsView.as_view(), name="my-trainer-attempts"),
+    path(
+        "api/v1/me/trainer-attempts/<uuid:attempt_id>/answer",
+        MyTrainerAnswerView.as_view(),
+        name="my-trainer-answer",
+    ),
     path("api/v1/auth/", include("contexts.identity.api.urls")),
     path("api/v1/", include("contexts.consent.api.urls")),
     path("api/v1/", include("contexts.orgs.api.urls")),

@@ -170,6 +170,10 @@ def run() -> None:
         for topic in ("requirements", "test-cases", "bug-reports"):
             page.locator(f'main a[href="/learn/wiki/{topic}"]').click()
             page.wait_for_url(f"**/learn/wiki/{topic}")
+            if topic == "requirements":
+                expect(page.locator("[data-module-stage]")).to_have_attribute("data-module-stage", "lesson")
+                expect(page.get_by_test_id("requirements-submit")).to_be_visible()
+                continue
             exercise = page.locator(".wiki-exercise")
             for index in (1, 0):
                 exercise.get_by_role("radio").nth(index).focus()

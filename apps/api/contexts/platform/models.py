@@ -41,3 +41,26 @@ class LearningPoint(models.Model):
         indexes = [
             models.Index(fields=["user_id", "-earned_at", "-id"], name="platform_point_history")
         ]
+
+
+class TrainerAttempt(models.Model):
+    id = models.UUIDField(primary_key=True, editable=False)
+    user_id = models.UUIDField()
+    request_key = models.UUIDField()
+    scenario = models.CharField(max_length=24)
+    version = models.PositiveSmallIntegerField()
+    variant = models.PositiveSmallIntegerField()
+    choice = models.CharField(max_length=24, blank=True)
+    accepted = models.BooleanField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    answered_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user_id", "request_key"], name="platform_trainer_unique_request"
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["user_id", "-created_at", "-id"], name="platform_trainer_history"),
+        ]

@@ -10,6 +10,7 @@ VIEWPORTS = {"phone": (320, 800), "desktop": (1440, 900)}
 STATES = (
     "landing-start", "landing-demo", "landing-story", "register-mission",
     "booking-task", "dashboard-draft", "dashboard-first",
+    "requirements-lesson", "requirements-feedback", "requirements-resume", "requirements-transfer",
 )
 CHANNEL_TOLERANCE = 24
 CHANGED_PIXEL_LIMIT = 0.003
@@ -26,6 +27,7 @@ def assert_no_horizontal_overflow(
         page.wait_for_function(
             "(expected) => innerWidth === expected", arg=available_width
         )
+        page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
         content_width, viewport_width = page.evaluate(
             "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]"
         )

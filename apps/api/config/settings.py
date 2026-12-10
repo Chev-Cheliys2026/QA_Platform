@@ -62,6 +62,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "unsafe-development-only-key")
 DEBUG = os.getenv("DJANGO_DEBUG", "false").lower() == "true"
+PX5_TRAINER_SANDBOX = os.getenv("PX5_TRAINER_SANDBOX", "false").lower() == "true"
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
