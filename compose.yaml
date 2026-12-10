@@ -9,6 +9,7 @@ x-api-environment: &api-environment
   DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-only-django-key-change-me}
   DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,api,app.localhost}
   DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
+  PX5_TRAINER_SANDBOX: ${PX5_TRAINER_SANDBOX:-false}
   AUTH_TOKEN_KEY: ${AUTH_TOKEN_KEY:-dev-only-auth-token-key-change-me}
   AUTH_FIELD_KEY: ${AUTH_FIELD_KEY:-dev-only-field-key-change-me}
   AUTH_BASE_URL: ${AUTH_BASE_URL:-http://localhost:3000}
@@ -176,6 +177,8 @@ services:
       context: ./apps/web
     environment:
       API_INTERNAL_BASE_URL: ${API_INTERNAL_BASE_URL:-http://api:8000/api/v1}
+      PX5_TRAINER_SANDBOX: ${PX5_TRAINER_SANDBOX:-false}
+      LAB_PUBLIC_LAUNCH_URL: ${LAB_PUBLIC_LAUNCH_URL:-http://lab.localhost/launch}
     ports:
       - "3000:3000"
     depends_on:

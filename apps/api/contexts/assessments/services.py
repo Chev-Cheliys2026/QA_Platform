@@ -21,6 +21,7 @@ from contexts.assessments.models import (
 )
 from contexts.assessments.policies import may_review, owns_submission
 from contexts.assessments.rubric import advisory, needs_second_review, score_band
+from contexts.assessments.selectors import supports_guided_revision
 from contexts.assessments.similarity import save_review_similarity
 from contexts.audit.services import record
 from contexts.identity.selectors import is_active_staff, is_verified_user, lock_active_user
@@ -97,7 +98,7 @@ def current_version(report: Submission) -> SubmissionVersion:
 def current_assessment(report: Submission) -> Assessment | None:
     return (
         Assessment.objects.filter(version__submission=report)
-        .select_related("score")
+        .select_related("score", "version")
         .order_by("-finalized_at", "-pk")
         .first()
     )
@@ -125,11 +126,11 @@ def set_state(report: Submission, state: str) -> None:
     report.save(update_fields=["state"])
 
 
-def attempt_limits(actor: uuid.UUID) -> tuple[int, datetime | None]:
+def attempt_limits(actor: uuid.UUID, *, now: datetime | None = None) -> tuple[int, datetime | None]:
     attempts = ReproductionCheck.objects.filter(version__submission__owner_id=actor)
     last = attempts.order_by("-created_at").first()
     available_at = last.created_at + timedelta(hours=24) if last else None
-    if available_at is not None and available_at <= timezone.now():
+    if available_at is not None and available_at <= (now or timezone.now()):
         available_at = None
     return max(0, 3 - attempts.count()), available_at
 
@@ -248,7 +249,11 @@ def score_review(
 
 @transaction.atomic
 def finalize_review(
-    actor: uuid.UUID, assignment_id: uuid.UUID, confirmed: bool, return_for_revision: bool
+    actor: uuid.UUID,
+    assignment_id: uuid.UUID,
+    confirmed: bool,
+    return_for_revision: bool,
+    revision_criterion: str | None = None,
 ) -> Submission:
     from contexts.evidence.services import apply_final_assessment
     from contexts.platform.points import award_review_points
@@ -258,6 +263,12 @@ def finalize_review(
     active_candidate = lock_active_user(assignment.version.submission.owner_id)
     report = Submission.objects.select_for_update().get(pk=assignment.version.submission_id)
     require_current_assignment(assignment, report)
+    if revision_criterion is not None and (
+        not return_for_revision
+        or not supports_guided_revision(report.build)
+        or revision_criterion not in report.rubric.weights
+    ):
+        raise AssessmentError("validation_failed", 422)
     score = AssessmentScore.objects.filter(assignment=assignment).first()
     if score is None:
         raise AssessmentError()
@@ -278,6 +289,7 @@ def finalize_review(
         score=score,
         supersedes=prior,
         verdict="pass" if band == "excellent" else band,
+        revision_criterion=revision_criterion or "",
         gate_reproduced=gate,
     )
     set_state(report, "needs_revision" if band == "needs_revision" else "finalized")

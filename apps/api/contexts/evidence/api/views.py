@@ -8,11 +8,17 @@ from rest_framework.views import APIView
 from contexts.evidence.api.serializers import (
     EvidenceVisibilitySerializer,
     OrganizationRevocationSerializer,
+    PrivateEvidenceSourceSerializer,
     RevocationSerializer,
     VerifySerializer,
 )
 from contexts.evidence.models import Evidence
-from contexts.evidence.selectors import issuer_details, records, status
+from contexts.evidence.selectors import (
+    issuer_details,
+    private_booking_evidence_source,
+    records,
+    status,
+)
 from contexts.evidence.services import revoke, revoke_organization_evidence, set_visibility
 from contexts.identity.api.views import AuthenticatedView
 from contexts.identity.authentication import authenticated_user
@@ -58,6 +64,17 @@ class VerifyView(APIView):
         )
         response["Referrer-Policy"] = "no-referrer"
         return response
+
+
+class EvidenceSourceView(AuthenticatedView):
+    @extend_schema(responses=PrivateEvidenceSourceSerializer)
+    def get(self, request: Request, evidence_id: uuid.UUID) -> Response:
+        source = private_booking_evidence_source(
+            owner_id=authenticated_user(request).id, evidence_id=evidence_id
+        )
+        if source is None:
+            return concealed(request)
+        return privacy_headers(Response(PrivateEvidenceSourceSerializer(source).data))
 
 
 class VisibilityView(AuthenticatedView):

@@ -238,6 +238,126 @@ def register_from_mission(
     print("PASS guest demo, Mailpit link, explicit email confirmation, sign-in, and empty passport.", flush=True)
 
 
+def complete_requirements_module(page: Page, email: str, screenshots: Path | None) -> None:
+    """TC-LRN-003 [LRN-001/002/003]: transfer a practice result to the Booking journey."""
+    module = page.locator("[data-module-stage]")
+    submit = page.get_by_test_id("requirements-submit")
+    advance = page.get_by_test_id("requirements-continue")
+    feedback = page.get_by_test_id("requirements-feedback")
+    expect(module).to_have_attribute("data-module-stage", "lesson")
+    if screenshots:
+        capture(page, screenshots, "requirements-lesson", ".requirements-layout")
+    submit.press("Enter")
+    expect(module).to_have_attribute("data-module-stage", "retrieval")
+    expect(page.locator("#requirements-module-title")).to_be_focused()
+    page.locator('input[value="actor"]').check()
+    submit.press("Enter")
+    expect(advance).to_be_visible()
+    advance.press("Enter")
+    expect(module).to_have_attribute("data-module-stage", "trainer")
+    page.locator('input[value="screen"]').check()
+    submit.press("Enter")
+    expect(feedback).to_contain_text("muddat")
+    expect(advance).to_have_count(0)
+    if screenshots:
+        capture(page, screenshots, "requirements-feedback", ".requirements-layout")
+        for label, locale, prompt in (
+            ("RU", "ru-UZ", "Какой вопрос"),
+            ("EN", "en", "Which question"),
+            ("UZ", "uz-Latn-UZ", "Qaysi savol"),
+        ):
+            page.get_by_role("button", name=label, exact=True).click()
+            expect(page.locator("html")).to_have_attribute("lang", locale)
+            expect(module).to_have_attribute("data-module-stage", "trainer")
+            expect(page.locator(".requirements-panel legend")).to_contain_text(prompt)
+        page.reload()
+        expect(module).to_have_attribute("data-module-stage", "trainer")
+        capture(page, screenshots, "requirements-resume", ".requirements-layout")
+        assert "joy bron boshlanishidan 10 daqiqa" not in page.content()
+        assert not page.evaluate(
+            """async () => {
+              const scripts = Array.from(document.scripts).filter(
+                script => script.src && new URL(script.src).origin === location.origin
+              );
+              const chunks = await Promise.all(scripts.map(
+                async ({src}) => (await fetch(src)).text()
+              ));
+              return chunks.some(chunk => chunk.includes("joy bron boshlanishidan 10 daqiqa"));
+            }"""
+        )
+        original = page.viewport_size
+        page.set_viewport_size({"width": 720, "height": 450})
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+        expect(submit).to_be_visible()
+        if original:
+            page.set_viewport_size(original)
+    equivalent = page.locator('input[value="boundary"]')
+    equivalent.check()
+    if screenshots:
+        def interrupt_answer(route):
+            if route.request.method == "POST":
+                route.abort()
+            else:
+                route.continue_()
+
+        page.route("**/learn/wiki/requirements", interrupt_answer)
+        try:
+            submit.press("Enter")
+            expect(module.get_by_role("alert")).to_contain_text("Ulanish uzildi")
+            expect(equivalent).to_be_checked()
+        finally:
+            page.unroute("**/learn/wiki/requirements", interrupt_answer)
+    submit.press("Enter")
+    expect(advance).to_be_visible()
+    advance.press("Enter")
+    expect(module).to_have_attribute("data-module-stage", "practice")
+    submit.press("Enter")
+    expect(feedback).to_contain_text("10 daqiqa")
+    advance.press("Enter")
+    expect(module).to_have_attribute("data-module-stage", "ready")
+    assert_no_evidence(page)
+    complete_button = page.get_by_role("button", name="Darsni tugallangan deb belgilash", exact=True)
+    if screenshots:
+        def limit_completion(route):
+            if route.request.method == "POST":
+                route.fulfill(status=429, json={"code": "rate_limited"}, headers={"Retry-After": "2"})
+            else:
+                route.continue_()
+
+        page.route("**/api/v1/me/learning-progress", limit_completion)
+        try:
+            complete_button.click()
+            expect(module.get_by_role("alert")).to_contain_text("So‘rovlar juda ko‘p")
+            expect(complete_button).to_be_disabled()
+        finally:
+            page.unroute("**/api/v1/me/learning-progress", limit_completion)
+        expect(complete_button).to_be_enabled()
+    with page.expect_response(
+        lambda response: response.request.method == "POST"
+        and response.url.endswith("/me/learning-progress")
+    ) as completed:
+        complete_button.click()
+    assert completed.value.ok
+    payload = completed.value.json()
+    assert payload["lessons"].count("requirements") == 1
+    expect(module.locator('a[href="/lab/booking"]')).to_be_visible()
+    if screenshots:
+        capture(page, screenshots, "requirements-transfer", ".requirements-layout")
+        browser = page.context.browser
+        assert browser is not None
+        fresh_context = browser.new_context()
+        try:
+            fresh = fresh_context.new_page()
+            login(fresh, email)
+            fresh.goto(f"{APP_URL}/learn/wiki/requirements")
+            expect(fresh.locator("[data-module-stage]")).to_have_attribute("data-module-stage", "lesson")
+            saved = fresh.evaluate("fetch('/api/v1/me/learning-progress').then(response => response.json())")
+            assert saved["lessons"].count("requirements") == 1
+        finally:
+            fresh_context.close()
+    assert_no_evidence(page)
+
+
 def submit_booking_report(
     page: Page, email: str, screenshots: Path | None = None
 ) -> tuple[str, str]:
@@ -253,6 +373,7 @@ def submit_booking_report(
         verify_locales(page)
         expect(page.get_by_text("Hali ball olinmagan.", exact=True)).to_be_visible()
         expect(page.get_by_role("link", name="Bronlash · Pulni qaytarish", exact=True)).to_be_visible()
+        expect(page.locator(".candidate-workspace")).to_contain_text("Mustaqil tekshiruvchi")
         capture(page, screenshots, "dashboard-first")
         page.context.clear_cookies(name="qa_uz_booking_demo")
         dashboard_action(page, "/learn/wiki/requirements", "Darsni boshlash")
@@ -284,12 +405,7 @@ def submit_booking_report(
     expect(reason).not_to_contain_text("48 soatlik")
     resume.click()
     page.wait_for_url("**/learn/wiki/requirements")
-    with page.expect_response(
-        lambda response: response.request.method in ("POST", "PUT")
-        and response.url.endswith("/me/learning-progress")
-    ) as completed:
-        page.get_by_role("button", name="Darsni tugallangan deb belgilash", exact=True).click()
-    assert completed.value.ok
+    complete_requirements_module(page, email, screenshots)
     dashboard_action(page, "/lab/booking", "Bronlash vazifasini ochish").click()
     page.wait_for_url("**/lab/booking")
     run_check = page.get_by_test_id("booking-run")

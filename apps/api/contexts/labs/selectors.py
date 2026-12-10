@@ -92,6 +92,14 @@ def lab_skill_and_difficulty(version_id: uuid.UUID) -> tuple[str, str]:
     return version.skill_slug, version.difficulty
 
 
+def booking_evidence_versions(version_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+    return dict(
+        LabTemplateVersion.objects.filter(
+            pk__in=version_ids, template__slug="booking-lab", template__is_training=True
+        ).values_list("pk", "version")
+    )
+
+
 def published_training_slugs(version_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
     return dict(
         LabTemplateVersion.objects.filter(

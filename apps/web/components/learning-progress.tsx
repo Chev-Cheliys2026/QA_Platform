@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { apiRequest } from "@/lib/api";
+import { ApiRequestError, apiRequest } from "@/lib/api";
 import { LabUnlockRequirements } from "@/components/lab-unlock-requirements";
 import { useReportSubmissions } from "@/components/report-panel";
 import { type LabCatalogEntry, labCatalogKey } from "@/lib/lab-unlocks";
@@ -16,7 +16,7 @@ const path = "/me/learning-progress";
 const queryKey = ["personal-learning-progress"];
 const lessonCount = learningTopics.length + 1;
 type Lesson = (typeof learningTopics)[number] | "http-request";
-type Achievement = "foundations" | "first-report" | "two-labs";
+type Achievement = "foundations" | "first-report" | "two-labs" | "first-accepted-report";
 type Progress = {
   lessons: Lesson[];
   labs: number;
@@ -178,6 +178,46 @@ export function FirstPracticePanel({ locale, fromBookingDemo, startedRequirement
   );
 }
 
+export function CandidateWorkspace({ locale }: { locale: Locale }) {
+  const progress = useProgress();
+  const [presentation, setPresentation] = useState<"professional" | "story">("professional");
+  const t = (key: MessageKey) => translate(locale, key);
+
+  if (!progress.isSuccess) return null;
+
+  const unlocked = progress.data.achievements.includes("first-accepted-report");
+
+  return (
+    <section className="candidate-workspace" aria-labelledby="candidate-workspace-title">
+      <div className="candidate-workspace-copy">
+        <h2 id="candidate-workspace-title">{t("workspaceStation.title")}</h2>
+        <p className="candidate-workspace-status">
+          {t(unlocked ? "progress.first-accepted-report" : "workspaceStation.locked")}
+        </p>
+        {unlocked && (
+          <>
+            <p>{t("workspaceStation.unlocked")}</p>
+            <Link href={verifiedSkillsPath}>{t("workspaceStation.passport")}</Link>
+            <div className="candidate-workspace-modes" role="group" aria-label={t("workspaceStation.presentation")}>
+              {(["professional", "story"] as const).map((mode) => (
+                <button key={mode} type="button" aria-pressed={presentation === mode}
+                  onClick={() => setPresentation(mode)}
+                >{t(`workspaceStation.${mode}`)}</button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+      {unlocked && presentation === "story" && (
+        <div className="candidate-workspace-illustration" aria-hidden="true">
+          <span className="candidate-workspace-journal" />
+          <span className="candidate-workspace-monitor" />
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function LearningProgressPanel({ locale }: { locale: Locale }) {
   const progress = useProgress();
   const heading = translate(locale, "progress.title");
@@ -237,10 +277,11 @@ export function LearningProgressPanel({ locale }: { locale: Locale }) {
   );
 }
 
-export function CompleteLesson({ lesson, locale, onStart }: {
+export function CompleteLesson({ lesson, locale, children, showLoading }: {
   lesson: Lesson;
   locale: Locale;
-  onStart?: () => Promise<void>;
+  children?: React.ReactNode;
+  showLoading?: boolean;
 }) {
   const progress = useProgress();
   const query = useQueryClient();
@@ -255,20 +296,42 @@ export function CompleteLesson({ lesson, locale, onStart }: {
       void query.invalidateQueries({ queryKey: labCatalogKey });
     },
   });
-  const needsResume = Boolean(progress.data && !progress.data.lessons.includes(lesson));
+  const error = completion.error ?? progress.error;
+  const retryAt = showLoading && error instanceof ApiRequestError ? error.retryAt : undefined;
+  const [expiredRetry, setExpiredRetry] = useState<number>();
   useEffect(() => {
-    if (needsResume && onStart) void onStart().catch(() => undefined);
-  }, [needsResume, onStart]);
+    if (retryAt === undefined) return;
+    const timeout = window.setTimeout(() => setExpiredRetry(retryAt), Math.max(0, retryAt - Date.now()));
+    return () => window.clearTimeout(timeout);
+  }, [retryAt]);
+  const waiting = retryAt !== undefined && expiredRetry !== retryAt;
+  const rateLimited = showLoading && error instanceof ApiRequestError && error.status === 429;
 
+  if (showLoading && error instanceof ApiRequestError && error.status === 401) {
+    return <p role="alert">{translate(locale, "requirements.signIn")} <Link href="/login">{translate(locale, "nav.login")}</Link></p>;
+  }
+  if (showLoading && error instanceof ApiRequestError && error.status === 403) {
+    return <p role="alert">{translate(locale, "requirements.denied")} <Link href="/learn">{translate(locale, "learn.return")}</Link></p>;
+  }
   if (progress.data?.lessons.includes(lesson)) {
-    return <p role="status">{translate(locale, "progress.complete")}</p>;
+    return <><p role="status">{translate(locale, "progress.complete")}</p>{children}</>;
+  }
+  if (showLoading && progress.isPending) {
+    return <p role="status">{translate(locale, "progress.loading")}</p>;
+  }
+  if (showLoading && progress.isError) {
+    return <div>
+      <p role="alert">{translate(locale, rateLimited ? "requirements.rateLimited" : "progress.error")}</p>
+      <button type="button" className="journey-primary" disabled={waiting} onClick={() => void progress.refetch()}>{translate(locale, "requirements.retry")}</button>
+    </div>;
   }
   return (
     <div>
-      <button type="button" disabled={completion.isPending} onClick={() => completion.mutate()}>
+      <button type="button" className={showLoading ? "journey-primary" : undefined}
+        disabled={completion.isPending || waiting} onClick={() => completion.mutate()}>
         {translate(locale, completion.isPending ? "progress.loading" : "progress.mark")}
       </button>
-      {completion.isError && <p role="alert">{translate(locale, "progress.error")}</p>}
+      {completion.isError && <p role="alert">{translate(locale, rateLimited ? "requirements.rateLimited" : "progress.error")}</p>}
     </div>
   );
 }

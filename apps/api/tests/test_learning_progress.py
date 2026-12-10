@@ -3,12 +3,13 @@ import uuid
 import pytest
 from django.core.management import call_command
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from contexts.evidence.models import Evidence
 from contexts.labs.models import LabTemplate
 from contexts.labs.services import create_session
-from contexts.platform.models import LessonCompletion
+from contexts.platform.models import LearningPoint, LessonCompletion
 from tests.test_assessments_s4 import Scenario, submit
 from tests.test_assessments_s4 import scenario as scenario
 from tests.test_labs_s3 import _client, _post
@@ -73,4 +74,32 @@ def test_learning_progress_is_private_idempotent_and_separate_from_evidence(
     assert progress["points"] == 40
     assert progress["achievements"] == ["foundations", "first-report", "two-labs"]
     assert not Evidence.objects.filter(subject_id=scenario.owner.id).exists()
+    assert owner.get("/api/v1/me/passport").json()["verified"] == []
+
+
+def test_first_accepted_report_is_private_and_does_not_award_points(scenario: Scenario) -> None:
+    """TC-UX-004: project the acceptance recorded in the existing private ledger."""
+    owner = _client(scenario.owner)
+    path = "/api/v1/me/learning-progress"
+    for mission in ("booking-lab", "orders-lab"):
+        LearningPoint.objects.create(
+            user_id=scenario.owner.id,
+            event=LearningPoint.Event.REPORT,
+            source_key=mission,
+            source_ref=str(uuid.uuid4()),
+            source_label=mission,
+            points=15,
+            earned_at=timezone.now(),
+        )
+
+    for _ in range(2):
+        response = owner.get(path)
+        assert response.status_code == 200
+        assert response.headers["Cache-Control"] == "private, no-store"
+        progress = response.json()
+        assert progress["achievements"] == ["first-accepted-report"]
+        assert progress["points"] == 30
+
+    assert LearningPoint.objects.filter(user_id=scenario.owner.id).count() == 2
+    assert _client(scenario.outsider).get(path).json()["achievements"] == []
     assert owner.get("/api/v1/me/passport").json()["verified"] == []

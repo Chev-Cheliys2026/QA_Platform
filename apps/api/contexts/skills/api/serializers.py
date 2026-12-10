@@ -50,3 +50,11 @@ class PassportSerializer(ApiSerializer):
     course = SkillSerializer(many=True)
     verified = VerifiedSkillSerializer(many=True)
     evidence = PassportEvidenceSerializer(many=True)
+
+
+class OwnerPassportEvidenceSerializer(PassportEvidenceSerializer):
+    source_available = serializers.BooleanField()
+
+
+class OwnerPassportSerializer(PassportSerializer):
+    evidence = OwnerPassportEvidenceSerializer(many=True)

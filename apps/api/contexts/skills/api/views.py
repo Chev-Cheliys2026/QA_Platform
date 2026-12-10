@@ -19,6 +19,7 @@ from contexts.profiles.selectors import find_profile_by_public_id
 from contexts.skills.api.serializers import (
     ClaimCreateSerializer,
     ClaimSerializer,
+    OwnerPassportSerializer,
     PassportSerializer,
     TaxonomySerializer,
 )
@@ -53,8 +54,10 @@ def claim_payloads(user_id: uuid.UUID, locale: str) -> list[dict[str, object]]:
     ]
 
 
-def passport_payload(user_id: uuid.UUID, locale: str, *, owner: bool) -> dict[str, object]:
-    entries = passport_evidence(user_id, owner=owner)
+def passport_payload(
+    user_id: uuid.UUID, locale: str, *, owner: bool, include_booking_source: bool = False
+) -> dict[str, object]:
+    entries = passport_evidence(user_id, owner=owner, include_booking_source=include_booking_source)
     _, localized = list_localized_skills(locale)
     names = {skill.slug: skill for skill in localized}
     active: dict[str, dict[str, object]] = {}
@@ -148,10 +151,14 @@ class MyClaimRevokeView(AuthenticatedView):
 
 
 class MyPassportView(AuthenticatedView):
-    @extend_schema(responses={200: PassportSerializer})
+    @extend_schema(responses={200: OwnerPassportSerializer})
     def get(self, request: Request) -> Response:
         user = authenticated_user(request)
-        return privacy_headers(Response(passport_payload(user.id, user.locale, owner=True)))
+        return privacy_headers(
+            Response(
+                passport_payload(user.id, user.locale, owner=True, include_booking_source=True)
+            )
+        )
 
 
 class CandidatePassportView(APIView):

@@ -1,0 +1,8 @@
+services:
+  api:
+    environment:
+      REVISION_CI_MISSION: ${REVISION_CI_MISSION:-booking-lab}
+      REVISION_CI_EMAIL: ${REVISION_CI_EMAIL:?synthetic CI email is required}
+    volumes:
+      - ./apps/web/e2e/booking_revision_clock.py:/booking_revision_clock.py:ro
+    command: ["python", "manage.py", "shell", "-c", "exec(open('/booking_revision_clock.py').read())"]

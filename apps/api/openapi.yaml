@@ -1685,6 +1685,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/Task'
           description: ''
+  /api/v1/me/evidence/{evidence_id}/source:
+    get:
+      operationId: me_evidence_source_retrieve
+      parameters:
+      - in: path
+        name: evidence_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivateEvidenceSource'
+          description: ''
   /api/v1/me/evidence/{evidence_id}/visibility:
     put:
       operationId: me_evidence_visibility_update
@@ -2141,7 +2162,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Passport'
+                $ref: '#/components/schemas/OwnerPassport'
           description: ''
   /api/v1/me/profile:
     get:
@@ -2196,6 +2217,93 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Submission'
+          description: ''
+  /api/v1/me/trainer-attempts:
+    get:
+      operationId: me_trainer_attempts_retrieve
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          maximum: 10000
+          minimum: 1
+          default: 1
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainerHistory'
+          description: ''
+    post:
+      operationId: me_trainer_attempts_create
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrainerStart'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TrainerStart'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TrainerStart'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainerAttempt'
+          description: ''
+  /api/v1/me/trainer-attempts/{attempt_id}/answer:
+    put:
+      operationId: me_trainer_attempts_answer_update
+      parameters:
+      - in: path
+        name: attempt_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrainerAnswer'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TrainerAnswer'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TrainerAnswer'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainerAttempt'
           description: ''
   /api/v1/me/visibility:
     get:
@@ -2709,6 +2817,59 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Submission'
+          description: ''
+  /api/v1/submissions/{report_id}/versions:
+    get:
+      operationId: submissions_versions_list
+      parameters:
+      - in: query
+        name: before
+        schema:
+          type: integer
+          maximum: 2147483647
+          minimum: 1
+      - in: path
+        name: report_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - submissions
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportHistory'
+          description: ''
+  /api/v1/submissions/{report_id}/versions/{number}:
+    get:
+      operationId: submissions_version_retrieve
+      parameters:
+      - in: path
+        name: number
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: report_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - submissions
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportVersion'
           description: ''
   /api/v1/verify/{evidence_id}:
     get:
@@ -3377,6 +3538,9 @@ components:
         return_for_revision:
           type: boolean
           default: false
+        revision_criterion:
+          type: string
+          maxLength: 64
       required:
       - confirmed
     GoalEnum:
@@ -3446,6 +3610,31 @@ components:
         reason:
           type: string
           maxLength: 120
+    HistoricalReport:
+      type: object
+      properties:
+        title:
+          type: string
+          default: ''
+        environment:
+          type: string
+          default: ''
+        preconditions:
+          type: string
+          default: ''
+        steps:
+          type: array
+          items:
+            type: string
+        expected:
+          type: string
+          default: ''
+        actual:
+          type: string
+          default: ''
+        impact:
+          type: string
+          default: ''
     HoursEnum:
       enum:
       - 23
@@ -4472,6 +4661,92 @@ components:
       - name
       - registration
       - size
+    OwnerPassport:
+      type: object
+      properties:
+        claimed:
+          type: array
+          items:
+            $ref: '#/components/schemas/Claim'
+        course:
+          type: array
+          items:
+            $ref: '#/components/schemas/Skill'
+        verified:
+          type: array
+          items:
+            $ref: '#/components/schemas/VerifiedSkill'
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/OwnerPassportEvidence'
+      required:
+      - claimed
+      - course
+      - evidence
+      - verified
+    OwnerPassportEvidence:
+      type: object
+      properties:
+        confirmed_level:
+          $ref: '#/components/schemas/LevelEnum'
+        issuer_type:
+          $ref: '#/components/schemas/IssuerTypeEnum'
+        issuer_organization:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        issuer_organization_name:
+          type:
+          - string
+          - 'null'
+        employer_task_title:
+          type:
+          - string
+          - 'null'
+        id:
+          type: string
+          format: uuid
+        skill_slug:
+          type: string
+        issuer:
+          type: string
+        issued_at:
+          type: string
+          format: date-time
+        valid_until:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+        published:
+          type: boolean
+        integrity_hash:
+          type: string
+        rubric_version:
+          type: string
+        skill:
+          type: string
+        source_available:
+          type: boolean
+      required:
+      - confirmed_level
+      - employer_task_title
+      - id
+      - integrity_hash
+      - issued_at
+      - issuer
+      - issuer_organization
+      - issuer_organization_name
+      - issuer_type
+      - published
+      - rubric_version
+      - skill
+      - skill_slug
+      - source_available
+      - status
+      - valid_until
     PaginatedOrganizationSummaryList:
       type: object
       required:
@@ -4695,6 +4970,27 @@ components:
           type: string
       required:
       - status
+    PrivateEvidenceSource:
+      type: object
+      properties:
+        mission:
+          type: string
+        template_version:
+          type: string
+        report_version:
+          type: integer
+          minimum: 1
+        reviewed_at:
+          type: string
+          format: date-time
+        rubric_version:
+          type: string
+      required:
+      - mission
+      - report_version
+      - reviewed_at
+      - rubric_version
+      - template_version
     Profile:
       type: object
       properties:
@@ -4974,6 +5270,20 @@ components:
       - severity
       - steps
       - title
+    ReportHistory:
+      type: object
+      properties:
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportVersionSummary'
+        next_before:
+          type:
+          - integer
+          - 'null'
+      required:
+      - next_before
+      - versions
     ReportSimilarity:
       type: object
       properties:
@@ -4987,6 +5297,70 @@ components:
       required:
       - report_id
       - score
+    ReportVersion:
+      type: object
+      properties:
+        number:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        submitted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        reviewed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        verdict:
+          type:
+          - string
+          - 'null'
+        report:
+          $ref: '#/components/schemas/HistoricalReport'
+        notes:
+          type:
+          - string
+          - 'null'
+      required:
+      - created_at
+      - notes
+      - number
+      - report
+      - reviewed_at
+      - submitted_at
+      - verdict
+    ReportVersionSummary:
+      type: object
+      properties:
+        number:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        submitted_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        reviewed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        verdict:
+          type:
+          - string
+          - 'null'
+      required:
+      - created_at
+      - number
+      - reviewed_at
+      - submitted_at
+      - verdict
     ReproducibilityEnum:
       enum:
       - always
@@ -5069,6 +5443,21 @@ components:
       required:
       - feedback
       - passed
+    RevisionGuidance:
+      type: object
+      properties:
+        criterion:
+          type: string
+          maxLength: 64
+        reviewed_version:
+          type: integer
+          minimum: 1
+        notes:
+          type: string
+      required:
+      - criterion
+      - notes
+      - reviewed_version
     Revocation:
       type: object
       properties:
@@ -5111,6 +5500,14 @@ components:
         * `pending` - pending
         * `clean` - clean
         * `rejected` - rejected
+    ScenarioEnum:
+      enum:
+      - class-pass
+      - library-seat
+      type: string
+      description: |-
+        * `class-pass` - class-pass
+        * `library-seat` - library-seat
     Score:
       type: object
       properties:
@@ -5236,6 +5633,10 @@ components:
           type:
           - string
           - 'null'
+        revision_guidance:
+          oneOf:
+          - $ref: '#/components/schemas/RevisionGuidance'
+          - type: 'null'
         can_appeal:
           type: boolean
       required:
@@ -5246,6 +5647,7 @@ components:
       - report
       - result
       - revision_feedback
+      - revision_guidance
       - rubric
       - state
       - version
@@ -5413,6 +5815,75 @@ components:
       required:
       - recovery_codes
       - secret
+    TrainerAnswer:
+      type: object
+      properties:
+        choice:
+          type: string
+          maxLength: 24
+      required:
+      - choice
+    TrainerAttempt:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        scenario:
+          $ref: '#/components/schemas/ScenarioEnum'
+        version:
+          type: integer
+        options:
+          type: array
+          items:
+            type: string
+        choice:
+          type: string
+        accepted:
+          type:
+          - boolean
+          - 'null'
+        explanation:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+        answered_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - accepted
+      - answered_at
+      - choice
+      - created_at
+      - explanation
+      - id
+      - options
+      - scenario
+      - version
+    TrainerHistory:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrainerAttempt'
+        has_next:
+          type: boolean
+      required:
+      - entries
+      - has_next
+    TrainerStart:
+      type: object
+      properties:
+        scenario:
+          $ref: '#/components/schemas/ScenarioEnum'
+      required:
+      - scenario
     TwoFactor:
       type: object
       properties:
