@@ -16,7 +16,7 @@ const path = "/me/learning-progress";
 const queryKey = ["personal-learning-progress"];
 const lessonCount = learningTopics.length + 1;
 type Lesson = (typeof learningTopics)[number] | "http-request";
-type Achievement = "foundations" | "first-report" | "two-labs";
+type Achievement = "foundations" | "first-report" | "two-labs" | "first-accepted-report";
 type Progress = {
   lessons: Lesson[];
   labs: number;
@@ -174,6 +174,46 @@ export function FirstPracticePanel({ locale, fromBookingDemo, startedRequirement
         {refundsAvailable && <Link href={verifiedSkillsPath}>{translate(locale, "firstPractice.passport.action")}</Link>}
         <Link href={bookingReportsPath}>{translate(locale, "firstPractice.feedback.action")}</Link>
       </div>}
+    </section>
+  );
+}
+
+export function CandidateWorkspace({ locale }: { locale: Locale }) {
+  const progress = useProgress();
+  const [presentation, setPresentation] = useState<"professional" | "story">("professional");
+  const t = (key: MessageKey) => translate(locale, key);
+
+  if (!progress.isSuccess) return null;
+
+  const unlocked = progress.data.achievements.includes("first-accepted-report");
+
+  return (
+    <section className="candidate-workspace" aria-labelledby="candidate-workspace-title">
+      <div className="candidate-workspace-copy">
+        <h2 id="candidate-workspace-title">{t("workspaceStation.title")}</h2>
+        <p className="candidate-workspace-status">
+          {t(unlocked ? "progress.first-accepted-report" : "workspaceStation.locked")}
+        </p>
+        {unlocked && (
+          <>
+            <p>{t("workspaceStation.unlocked")}</p>
+            <Link href={verifiedSkillsPath}>{t("workspaceStation.passport")}</Link>
+            <div className="candidate-workspace-modes" role="group" aria-label={t("workspaceStation.presentation")}>
+              {(["professional", "story"] as const).map((mode) => (
+                <button key={mode} type="button" aria-pressed={presentation === mode}
+                  onClick={() => setPresentation(mode)}
+                >{t(`workspaceStation.${mode}`)}</button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+      {unlocked && presentation === "story" && (
+        <div className="candidate-workspace-illustration" aria-hidden="true">
+          <span className="candidate-workspace-journal" />
+          <span className="candidate-workspace-monitor" />
+        </div>
+      )}
     </section>
   );
 }
