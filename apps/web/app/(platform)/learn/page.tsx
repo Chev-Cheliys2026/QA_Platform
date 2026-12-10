@@ -1,18 +1,19 @@
 import Link from "next/link";
 
+import { LearningRoute } from "@/components/learning-progress";
 import { PlatformPageHeader } from "@/components/platform-page-header";
 import { currentLocale } from "@/components/site-shell";
 import { translate } from "@/lib/i18n";
 import { learningTopics } from "@/lib/learning";
+import { hasStartedRequirements } from "@/lib/lesson-resume";
 
 export default async function LearningPage() {
-  const locale = await currentLocale();
+  const [locale, startedRequirements] = await Promise.all([currentLocale(), hasStartedRequirements()]);
   const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
   return (
-    <main className="page wiki-page">
-      <PlatformPageHeader locale={locale} title={t("learn.title")} description={t("learn.intro")}>
-        <a href="#wiki-topics">{t("wiki.start")}</a>
-      </PlatformPageHeader>
+    <main className="page wiki-page learning-index">
+      <PlatformPageHeader locale={locale} title={t("learn.title")} />
+      <LearningRoute locale={locale} startedRequirements={startedRequirements} />
       <h2 id="wiki-topics">{t("learn.wiki")}</h2>
       <ol className="wiki-grid">
         {learningTopics.map((topic) => (

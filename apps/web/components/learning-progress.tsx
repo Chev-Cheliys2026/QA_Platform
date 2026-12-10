@@ -115,37 +115,51 @@ const stepBeforeEvidence = {
   passport: "evidence",
 } as const;
 
+function useFirstPractice(startedRequirements: boolean) {
+  const progress = useProgress();
+  const reports = useReportSubmissions();
+  const error = progress.error ?? reports.error;
+  const step = progress.data && reports.data
+    ? firstPracticeStep(progress.data.lessons, reports.data, startedRequirements)
+    : null;
+  return {
+    error,
+    step,
+    lessonComplete: progress.data?.lessons.includes("requirements") ?? false,
+    retry: () => { void progress.refetch(); void reports.refetch(); },
+  };
+}
+
+function PracticeFeedback({ locale, error, retry }: {
+  locale: Locale;
+  error: Error | null;
+  retry: () => void;
+}) {
+  if (!error) return <p className="dashboard-next" role="status">{translate(locale, "progress.loading")}</p>;
+  if (error.message === "unauthenticated" || error.message === "forbidden") {
+    return <div className="dashboard-next" role="alert">
+      <p>{translate(locale, error.message === "unauthenticated" ? "shell.sessionExpired" : "shell.denied")}</p>
+      {error.message === "unauthenticated" && <Link href="/login">{translate(locale, "nav.login")}</Link>}
+    </div>;
+  }
+  return <div className="dashboard-next" role="alert">
+    <p>{translate(locale, error.message === "rate_limited" ? "shell.rateLimited" : "progress.error")}</p>
+    <button type="button" onClick={retry}>{translate(locale, "progress.retry")}</button>
+  </div>;
+}
+
 export function FirstPracticePanel({ locale, fromBookingDemo, startedRequirements }: {
   locale: Locale;
   fromBookingDemo: boolean;
   startedRequirements: boolean;
 }) {
-  const progress = useProgress();
-  const reports = useReportSubmissions();
-  const step = progress.data && reports.data ? firstPracticeStep(progress.data.lessons, reports.data, startedRequirements) : null;
+  const { error, step, retry } = useFirstPractice(startedRequirements);
   const catalog = useQuery({
     queryKey: labCatalogKey,
     queryFn: () => apiRequest<LabCatalogEntry[]>("/labs"),
     enabled: step === "passport",
   });
-  const error = progress.error ?? reports.error;
-  if (error) {
-    if (error.message === "unauthenticated" || error.message === "forbidden") {
-      return <div className="dashboard-next" role="alert">
-        <p>{translate(locale, error.message === "unauthenticated" ? "shell.sessionExpired" : "shell.denied")}</p>
-        {error.message === "unauthenticated" && <Link href="/login">{translate(locale, "nav.login")}</Link>}
-      </div>;
-    }
-    return <div className="dashboard-next" role="alert">
-      <p>{translate(locale, error.message === "rate_limited" ? "shell.rateLimited" : "progress.error")}</p>
-      <button type="button" onClick={() => { void progress.refetch(); void reports.refetch(); }}>
-        {translate(locale, "progress.retry")}
-      </button>
-    </div>;
-  }
-  if (!step) {
-    return <p className="dashboard-next" role="status">{translate(locale, "progress.loading")}</p>;
-  }
+  if (error || !step) return <PracticeFeedback locale={locale} error={error} retry={retry} />;
   const refundsAvailable = step === "passport" && catalog.data?.some(({ slug, locked }) => slug === refundsLabSlug && !locked);
   if (step === "passport" && catalog.isPending) {
     return <p className="dashboard-next" role="status">{translate(locale, "progress.loading")}</p>;
@@ -174,6 +188,39 @@ export function FirstPracticePanel({ locale, fromBookingDemo, startedRequirement
         {refundsAvailable && <Link href={verifiedSkillsPath}>{translate(locale, "firstPractice.passport.action")}</Link>}
         <Link href={bookingReportsPath}>{translate(locale, "firstPractice.feedback.action")}</Link>
       </div>}
+    </section>
+  );
+}
+
+export function LearningRoute({ locale, startedRequirements }: { locale: Locale; startedRequirements: boolean }) {
+  const { error, step, lessonComplete, retry } = useFirstPractice(startedRequirements);
+  const t = (key: MessageKey) => translate(locale, key);
+
+  if (error || !step) return <PracticeFeedback locale={locale} error={error} retry={retry} />;
+
+  const current = stepBeforeEvidence[step];
+  const completed = {
+    lesson: lessonComplete,
+    practice: current === "review" || current === "evidence",
+    review: current === "evidence",
+    evidence: false,
+  };
+
+  return (
+    <section className="dashboard-next learning-route" aria-labelledby="learning-route-title">
+      <h2 id="learning-route-title">{t("learningRoute.title")}</h2>
+      <p id="learning-route-reason">{t(step === "passport" ? "learningRoute.accepted" : `firstPractice.${step}.body`)}</p>
+      <Link className="journey-primary" href={firstPracticeLinks[step]} aria-describedby="learning-route-reason">
+        {t(`firstPractice.${step}.action`)}
+      </Link>
+      <ol className="learning-route-steps" aria-label={t("learningRoute.title")}>
+        {evidenceSteps.map((phase) => (
+          <li key={phase} aria-current={phase === current ? "step" : undefined}>
+            <span>{t(`learningRoute.${phase}`)}</span>
+            {completed[phase] && <span className="learning-route-state">{t("learningRoute.done")}</span>}
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
