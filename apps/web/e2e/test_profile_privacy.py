@@ -167,8 +167,11 @@ def run() -> None:
         page.locator('header nav a[href="/learn"]').click()
         page.wait_for_url("**/learn")
         assert page.locator("main h1").inner_text() == "Boshlovchilar uchun QA amaliyoti"
+        expect(page.locator(".learning-route .journey-primary")).to_have_attribute(
+            "href", "/learn/wiki/requirements"
+        )
         for topic in ("requirements", "test-cases", "bug-reports"):
-            page.locator(f'main a[href="/learn/wiki/{topic}"]').click()
+            page.locator(f'.wiki-grid a[href="/learn/wiki/{topic}"]').click()
             page.wait_for_url(f"**/learn/wiki/{topic}")
             if topic == "requirements":
                 expect(page.locator("[data-module-stage]")).to_have_attribute("data-module-stage", "lesson")
