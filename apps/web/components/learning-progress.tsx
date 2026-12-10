@@ -127,7 +127,7 @@ function useFirstPractice(startedRequirements: boolean) {
     step,
     lessonComplete: progress.data?.lessons.includes("requirements") ?? false,
     retry: () => { void progress.refetch(); void reports.refetch(); },
-  };
+  } as const;
 }
 
 function PracticeFeedback({ locale, error, retry }: {
