@@ -253,6 +253,7 @@ def submit_booking_report(
         verify_locales(page)
         expect(page.get_by_text("Hali ball olinmagan.", exact=True)).to_be_visible()
         expect(page.get_by_role("link", name="Bronlash · Pulni qaytarish", exact=True)).to_be_visible()
+        expect(page.locator(".candidate-workspace")).to_contain_text("Mustaqil tekshiruvchi")
         capture(page, screenshots, "dashboard-first")
         page.context.clear_cookies(name="qa_uz_booking_demo")
         dashboard_action(page, "/learn/wiki/requirements", "Darsni boshlash")

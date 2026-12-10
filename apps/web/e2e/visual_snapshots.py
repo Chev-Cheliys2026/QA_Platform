@@ -9,7 +9,7 @@ from playwright.sync_api import Page, expect
 VIEWPORTS = {"phone": (320, 800), "desktop": (1440, 900)}
 STATES = (
     "landing-start", "landing-demo", "landing-story", "register-mission",
-    "booking-task", "dashboard-draft", "dashboard-first",
+    "booking-task", "dashboard-draft", "dashboard-first", "workspace-professional", "workspace-story",
 )
 CHANNEL_TOLERANCE = 24
 CHANGED_PIXEL_LIMIT = 0.003
