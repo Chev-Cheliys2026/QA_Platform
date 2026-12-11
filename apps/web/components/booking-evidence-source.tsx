@@ -7,7 +7,7 @@ import { useState } from "react";
 import { trainingLabTitle } from "@/components/confirmed-skill-levels";
 import { apiRequest } from "@/lib/api";
 import { type Locale, type MessageKey, translate } from "@/lib/i18n";
-import { bookingPracticePath } from "@/lib/learning";
+import { bookingReportsPath } from "@/lib/learning";
 
 type Source = {
   mission: string;
@@ -48,7 +48,7 @@ function SourceContents({ id, locale }: { id: string; locale: Locale }) {
       <dd><time dateTime={data.reviewed_at}>{reviewed}</time></dd>
       <dt>{t("assessment.sourceRubric")}</dt><dd>{data.rubric_version}</dd>
     </dl>
-    <Link href={bookingPracticePath}>{t("firstPractice.practice.action")}</Link>
+    <Link href={bookingReportsPath}>{t("passport.bookingReports")}</Link>
   </>;
 }
 
