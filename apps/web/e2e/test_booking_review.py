@@ -448,6 +448,7 @@ def verify_evidence_source(page: Page, browser: Browser, requests: list[str]) ->
     public = browser.new_page()
     assert public.goto(APP_URL + public_path).status == 404
     open_link = card.get_by_role("button", name="Tekshiruv havolasini ochish", exact=True)
+    expect(open_link).to_have_accessible_description("Havola yopiq · ochiq tekshiruv mavjud emas")
     publication_endpoint = "**/api/v1/me/evidence/*/visibility"
 
     def fail_publication(route):
@@ -464,7 +465,9 @@ def verify_evidence_source(page: Page, browser: Browser, requests: list[str]) ->
         open_link.press("Enter")
     assert published.value.ok
     expect(card.locator(".passport-publication [role=status]")).to_contain_text("Havola ochiq")
-    expect(card.get_by_role("button", name="Tekshiruv havolasini yopish", exact=True)).to_be_focused()
+    close_link = card.get_by_role("button", name="Tekshiruv havolasini yopish", exact=True)
+    expect(close_link).to_be_focused()
+    expect(close_link).to_have_accessible_description("Havola ochiq · havolasi bor har kim tekshira oladi")
     if output:
         evidence_snapshot(page, output, "passport-published")
     page.get_by_role("button", name="E’lon qilingan amaldagi tasdiqlar", exact=True).press("Enter")

@@ -94,6 +94,7 @@ export function PassportPanel({ locale, labels }: Readonly<{ locale: Locale; lab
           </>
         )}
         {evidence.map((entry) => {
+          const publicationStatusId = `passport-publication-${entry.id}`;
           const changingThis = visibility.isPending && visibility.variables.id === entry.id;
           const failedThis = visibility.isError && visibility.variables.id === entry.id;
           return (
@@ -108,8 +109,8 @@ export function PassportPanel({ locale, labels }: Readonly<{ locale: Locale; lab
               <div className="passport-publication">
                 {owner && (
                   <>
-                    <p role="status">{translate(locale, entry.published ? "passport.linkOn" : "passport.linkOff")}</p>
-                    <button type="button" aria-busy={changingThis} aria-disabled={visibility.isPending}
+                    <p id={publicationStatusId} role="status">{translate(locale, entry.published ? "passport.linkOn" : "passport.linkOff")}</p>
+                    <button type="button" aria-describedby={publicationStatusId} aria-busy={changingThis} aria-disabled={visibility.isPending}
                       onClick={() => {
                         if (!visibility.isPending) visibility.mutate({ id: entry.id, published: !entry.published });
                       }}
