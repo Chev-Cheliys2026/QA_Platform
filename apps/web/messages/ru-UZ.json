@@ -359,6 +359,7 @@
   "learningRoute.practice": "Лаборатория Booking и отчёт",
   "learningRoute.review": "Независимое ревью",
   "learningRoute.evidence": "Паспорт навыков",
+  "learningRoute.current": "Текущий этап",
   "learningRoute.done": "Пройдено",
   "learn.intro": "Прочитайте требование, составьте тесты, затем оформите результат проверки в Shop Lab.",
   "learn.wiki": "Справочник QA",

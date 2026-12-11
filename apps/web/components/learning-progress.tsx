@@ -217,7 +217,11 @@ export function LearningRoute({ locale, startedRequirements }: { locale: Locale;
         {evidenceSteps.map((phase) => (
           <li key={phase} aria-current={phase === current ? "step" : undefined}>
             <span>{t(`learningRoute.${phase}`)}</span>
-            {completed[phase] && <span className="learning-route-state">{t("learningRoute.done")}</span>}
+            {(phase === current || completed[phase]) && (
+              <span className="learning-route-state">
+                {t(phase === current ? "learningRoute.current" : "learningRoute.done")}
+              </span>
+            )}
           </li>
         ))}
       </ol>

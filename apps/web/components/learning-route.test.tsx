@@ -24,7 +24,8 @@ describe("UX-005 learning route", () => {
   it("offers the first lesson without a fabricated completion", () => {
     const route = renderRoute([]);
     expect(within(route).getByRole("link").getAttribute("href")).toBe("/learn/wiki/requirements");
-    expect(route.querySelector('[aria-current="step"]')?.textContent).toBe("Requirements and clarifying questions");
+    expect(route.querySelector('[aria-current="step"]')?.textContent).toContain("Requirements and clarifying questions");
+    expect(within(route).getByText("Current step").closest("li")?.getAttribute("aria-current")).toBe("step");
     expect(within(route).queryByText("Completed")).toBeNull();
   });
 
@@ -36,7 +37,7 @@ describe("UX-005 learning route", () => {
   it("prioritizes the saved report without completing a missing lesson", () => {
     const route = renderRoute([], { state: "needs_revision", band: "needs_revision" }, true);
     expect(within(route).getByRole("link").getAttribute("href")).toBe("/lab/booking#submissions-heading");
-    expect(route.querySelector('[aria-current="step"]')?.textContent).toBe("Independent review");
+    expect(route.querySelector('[aria-current="step"]')?.textContent).toContain("Independent review");
     expect(within(route).queryByText("Requirements and clarifying questions")?.closest("li")?.textContent)
       .toBe("Requirements and clarifying questions");
   });
@@ -44,7 +45,7 @@ describe("UX-005 learning route", () => {
   it("describes acceptance and directs the candidate to check evidence in the passport", () => {
     const route = renderRoute(["requirements"], { state: "finalized", band: "pass" });
     expect(within(route).getByRole("link").getAttribute("href")).toBe("/passport#verified-skills");
-    expect(route.querySelector('[aria-current="step"]')?.textContent).toBe("Skill passport");
+    expect(route.querySelector('[aria-current="step"]')?.textContent).toContain("Skill passport");
     expect(within(route).getByText(/check the current evidence/)).toBeTruthy();
   });
 });

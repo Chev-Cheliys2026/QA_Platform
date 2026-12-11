@@ -359,6 +359,7 @@
   "learningRoute.practice": "Booking lab and report",
   "learningRoute.review": "Independent review",
   "learningRoute.evidence": "Skill passport",
+  "learningRoute.current": "Current step",
   "learningRoute.done": "Completed",
   "learn.intro": "Read a requirement, design tests, then document a finding from Shop Lab.",
   "learn.wiki": "QA reference",

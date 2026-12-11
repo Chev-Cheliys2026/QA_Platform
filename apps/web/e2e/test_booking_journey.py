@@ -71,7 +71,9 @@ def learning_action(page: Page, href: str, label: str, state: str, screenshots: 
     expect(action).to_have_attribute("href", href)
     expect(action).to_have_text(label)
     expect(action).to_have_attribute("aria-describedby", "learning-route-reason")
-    expect(route.locator('[aria-current="step"]')).to_contain_text(state)
+    current = route.locator('[aria-current="step"]')
+    expect(current).to_contain_text(state)
+    expect(current).to_contain_text("Joriy bosqich")
     expect(page.locator("#wiki-topics")).to_be_visible()
     assert_primary_visible(page, action, label)
     if screenshots:

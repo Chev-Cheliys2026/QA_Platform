@@ -359,6 +359,7 @@
   "learningRoute.practice": "Bronlash laboratoriyasi va hisobot",
   "learningRoute.review": "Mustaqil tekshiruv",
   "learningRoute.evidence": "Ko‘nikmalar pasporti",
+  "learningRoute.current": "Joriy bosqich",
   "learningRoute.done": "Tugallandi",
   "learn.intro": "Talabni o‘qing, test ssenariylarini yozing va Shop Lab’dagi tekshiruv natijasini hujjatlashtiring.",
   "learn.wiki": "QA ma’lumotnomasi",
