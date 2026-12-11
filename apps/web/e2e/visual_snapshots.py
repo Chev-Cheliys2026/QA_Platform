@@ -12,6 +12,7 @@ STATES = (
     "booking-task", "dashboard-draft", "dashboard-first",
     "requirements-lesson", "requirements-feedback", "requirements-resume", "requirements-transfer",
     "workspace-professional", "workspace-story", "passport-empty",
+    "learning-start", "learning-resume", "learning-revision",
 )
 CHANNEL_TOLERANCE = 24
 CHANGED_PIXEL_LIMIT = 0.003

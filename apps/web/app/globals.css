@@ -1009,3 +1009,41 @@ a {
 @media (max-width: 640px) {
   .passport-evidence { flex-direction: column; align-items: stretch; }
 }
+
+.learning-index {
+  --dashboard-inset: clamp(1rem, 4vw, 2rem);
+}
+
+.learning-index > .platform-page-header { margin: 0; }
+.learning-route { gap: .65rem; }
+
+.learning-route-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: .5rem;
+  width: 100%;
+  margin: .4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.learning-route-steps li {
+  display: grid;
+  align-content: start;
+  gap: .25rem;
+  padding: .65rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  overflow-wrap: anywhere;
+}
+
+.learning-route-steps [aria-current="step"] {
+  border-color: var(--proof);
+  font-weight: 750;
+}
+
+.learning-route-state {
+  color: var(--fg-muted);
+  font-size: .825rem;
+  font-weight: 400;
+}
