@@ -4,7 +4,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from contexts.assessments.rubric import WEIGHTS
-from contexts.jobs.models import ApplicationEvent, Job
+from contexts.jobs.models import ApplicationEvent, Job, JobChange
 from contexts.orgs.models import Organization, OrgMembership
 from tests.test_assessments_s4 import (
     Scenario,
@@ -61,6 +61,13 @@ def test_application_consent_status_and_organization_scope() -> None:
     assert _post(applicant, path, data, idempotency_key=key).status_code == 403
     job.content["application_policy"] = "open"
     job.save(update_fields=["content"])
+    JobChange.objects.create(
+        job=job,
+        revision=job.revision,
+        actor_user_id=employer.id,
+        state=job.state,
+        content=job.content,
+    )
     first = _post(applicant, path, data, idempotency_key=key)
     assert first.status_code == 201
     assert _post(applicant, path, data, idempotency_key=key).json() == first.json()
@@ -82,6 +89,8 @@ def test_application_consent_status_and_organization_scope() -> None:
     profile.save(update_fields=["display_name"])
     item = company.get(inbox).json()[0]
     assert item["profile_snapshot"]["display_name"] == "Snapshot name"
+    assert item["evidence_snapshot"] == []
+    assert item["can_compare"] is True
     assert "contact_email" not in item["profile_snapshot"]
     assert [event["status"] for event in item["history"]] == ["submitted", "screening"]
     assert _post(applicant, path, data, idempotency_key=key).json() == first.json()
@@ -92,12 +101,17 @@ def test_application_consent_status_and_organization_scope() -> None:
     )
     withdrawn = company.get(inbox).json()[0]
     assert withdrawn["status"] == "withdrawn"
+    assert withdrawn["can_compare"] is False
     assert withdrawn["profile_snapshot"] == {}
     assert withdrawn["cover_letter"] == ""
     mine = applicant.get("/api/v1/me/applications").json()[0]
     assert [event["status"] for event in mine["history"]] == ["submitted", "screening", "withdrawn"]
     assert mine["allowed_statuses"] == []
+    assert mine["can_compare"] is False
     assert _post(applicant, path, data, idempotency_key=uuid.uuid4()).status_code == 201
+    candidate.is_active = False
+    candidate.save(update_fields=["is_active"])
+    assert all(not entry["can_compare"] for entry in company.get(inbox).json())
 
 
 def test_verified_application_copies_active_evidence(scenario: Scenario) -> None:

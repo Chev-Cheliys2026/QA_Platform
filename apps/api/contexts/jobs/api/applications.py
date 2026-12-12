@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from contexts.evidence.selectors import application_evidence_context
 from contexts.identity.api.views import AuthenticatedView
 from contexts.identity.authentication import authenticated_user
-from contexts.identity.selectors import get_user_email_and_locale
+from contexts.identity.selectors import active_verified_user_ids, get_user_email_and_locale
 from contexts.jobs.access import MANAGE_ROLES, company_applications
 from contexts.jobs.applications import NEXT, TERMINAL, apply, change_status
 from contexts.jobs.models import Application, ContactRequest, JobAccess, JobChange
@@ -64,6 +64,7 @@ class ApplicationSerializer(serializers.Serializer[Any]):
     contact_status = serializers.CharField(allow_null=True)
     contact_email = serializers.EmailField(allow_null=True)
     can_request_contact = serializers.BooleanField()
+    can_compare = serializers.BooleanField()
 
 
 def hides_candidate_details(application: Application, role: str) -> bool:
@@ -74,6 +75,7 @@ def application_response(
     application: Application,
     *,
     candidate: bool,
+    candidate_active: bool = False,
     job_content: dict[str, Any] | None = None,
     company_role: str = "",
     evidence_context: dict[str, dict[str, object]] | None = None,
@@ -89,6 +91,7 @@ def application_response(
         )
     hidden = not candidate and hides_candidate_details(application, company_role)
     current = evidence_context or {}
+    can_compare = not candidate and not hidden and candidate_active and job_content is not None
     try:
         contact = application.contact_request
     except ObjectDoesNotExist:
@@ -133,6 +136,7 @@ def application_response(
         "contact_status": None if company_role == JobAccess.Role.OBSERVER else contact_status,
         "contact_email": email,
         "can_request_contact": can_manage and not hidden and contact is None,
+        "can_compare": can_compare,
     }
 
 
@@ -181,6 +185,9 @@ class EmployerApplicationsView(AuthenticatedView):
             .prefetch_related("events")
             .order_by("-created_at", "-id")
         )
+        active_candidates = set(
+            active_verified_user_ids().filter(user_id__in={item.candidate_id for item in items})
+        )
         revisions = JobChange.objects.filter(
             job_id__in={item.job_id for item in items},
             revision__in={item.job_revision for item in items},
@@ -198,6 +205,7 @@ class EmployerApplicationsView(AuthenticatedView):
             application_response(
                 item,
                 candidate=False,
+                candidate_active=item.candidate_id in active_candidates,
                 job_content=revisions_by_key.get((item.job_id, item.job_revision)),
                 company_role=getattr(item, "company_role", ""),
                 evidence_context=evidence_context,
