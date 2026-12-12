@@ -519,6 +519,26 @@ def submit_booking_report(
     expect(form.locator('[name="title"]')).to_be_focused()
     expect(form.locator('[name="expected"]')).to_have_value(expected)
     expect(form.locator('[name="actual"]')).to_have_value(actual)
+    # I18N-005: native select options must fit inside their report label.
+    page.set_viewport_size({"width": 320, "height": 800})
+    details = form.locator(".report-metadata summary")
+    details.click()
+    requirement = form.locator('select[name="requirement"]')
+    expect(requirement).to_be_visible()
+    assert requirement.evaluate("""select => {
+        const option = select.selectedOptions[0];
+        const original = option.textContent;
+        try {
+            option.textContent = original + " " + "Qo‘shimcha izoh ".repeat(8);
+            const label = select.closest("label");
+            return select.getBoundingClientRect().width <= label.clientWidth
+                && label.scrollWidth <= label.clientWidth + 1;
+        } finally {
+            option.textContent = original;
+        }
+    }""")
+    details.click()
+    page.set_viewport_size({"width": 360, "height": 800})
     form.locator('[name="impact"]').fill("Mijoz bandlovni bekor qilish qoidasiga tayana olmaydi.")
     with page.expect_response(lambda response: "/lab-sessions/" in response.url and response.url.endswith("/submissions")) as saved:
         form.get_by_role("button", name="Qoralamani saqlash", exact=True).click()

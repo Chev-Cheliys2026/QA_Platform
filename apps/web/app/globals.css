@@ -680,7 +680,18 @@ a {
 .workbench-results dd { margin: 0; }
 .report-metadata { grid-column: 1 / -1; }
 .report-metadata summary { min-height: 2rem; cursor: pointer; }
-.report-metadata label { display: grid; margin-top: .6rem; max-width: 32rem; }
+.report-metadata label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: .6rem;
+  max-width: 32rem;
+}
+
+.report-metadata :is(input, select) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
 
 @media (max-width: 830px) {
   .booking-workspace-grid { grid-template-columns: minmax(0, 1fr); }
