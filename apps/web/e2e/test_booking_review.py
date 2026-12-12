@@ -252,7 +252,7 @@ def verify_application_layout(lead: Page, job_title: str) -> None:
     vacancy = lead.get_by_role("region", name=job_title, exact=True)
     cards = vacancy.get_by_role("article")
     expect(cards).to_have_count(2)
-    names = vacancy.get_by_role("heading", level=3)
+    names = cards.get_by_role("heading", level=3)
     expect(names).to_have_count(2)
     labels = names.all_text_contents()
     assert len(set(labels)) == 2, labels
@@ -294,6 +294,24 @@ def verify_qa_lead(browser: Browser, accepted: Page, returned: Page, actors: dic
     expect(lead.get_by_role("button", name="Kontaktni so‘rash", exact=True)).to_have_count(0)
     expect(confirmed.locator('a[href^="/verify/"]')).to_have_count(0)
     verify_application_layout(lead, actors["job_title"])
+    comparison = lead.get_by_role(
+        "region", name=f'Arizalarni taqqoslash · {actors["job_title"]}', exact=True
+    )
+    choices = comparison.locator("button[aria-pressed]")
+    expect(choices).to_have_count(2)
+    choices.first.press("Enter")
+    expect(choices.first).to_have_attribute("aria-pressed", "true")
+    choices.last.press("Enter")
+    expect(comparison.locator('[data-coverage="confirmed"]')).to_have_count(1)
+    expect(comparison.locator('[data-coverage="missing"]')).to_have_count(1)
+    expect(comparison.get_by_text("Ochiq tekshiruv mavjud emas", exact=True)).to_be_visible()
+    expect(comparison.locator('a[href^="mailto:"]')).to_have_count(0)
+    lead.set_viewport_size({"width": 320, "height": 800})
+    assert lead.evaluate(
+        "document.documentElement.scrollWidth === document.documentElement.clientWidth"
+    )
+    choices.last.press("Enter")
+    expect(comparison.locator('[data-coverage="confirmed"]')).to_have_count(0)
 
     outsider = actor_page(browser, actors["outsider"])
     outsider.goto(inbox)

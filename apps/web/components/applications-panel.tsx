@@ -2,18 +2,19 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 
 import { trainingLabTitle } from "@/components/confirmed-skill-levels";
 import { apiRequest } from "@/lib/api";
 import { translate, type Locale, type MessageKey } from "@/lib/i18n";
 import { useJobSkills } from "@/lib/job-skills";
-import { isSkillLevel } from "@/lib/skill-levels";
+import { isSkillLevel, skillLevels } from "@/lib/skill-levels";
 
 type Application = {
   id: string;
   job_id: string;
   job_title: string;
+  job_revision: number;
   status: string;
   version: number;
   allowed_statuses: string[];
@@ -28,6 +29,7 @@ type Application = {
   contact_status: string | null;
   contact_email: string | null;
   can_request_contact: boolean;
+  can_compare: boolean;
   history: { version: number; status: string; created_at: string }[];
 };
 
@@ -194,6 +196,94 @@ function ApplicationCard({ item, candidate, jobTitle, locale, queryKey, skillNam
   );
 }
 
+function applicationName(item: Application, t: ReturnType<typeof labels>) {
+  return item.profile_snapshot.display_name || `${t("unnamedApplication")} · ${item.id.slice(-8)}`;
+}
+
+function comparisonEvidence(item: Application, slug: string) {
+  return item.evidence_snapshot
+    .filter((entry) => entry.skill_slug === slug)
+    .sort((left, right) => {
+      const rank = (level?: string) => level && isSkillLevel(level) ? skillLevels.indexOf(level) : -1;
+      return rank(right.confirmed_level) - rank(left.confirmed_level);
+    })[0];
+}
+
+function ApplicationComparison({ items, title, locale, skillName }: {
+  items: Application[];
+  title: string;
+  locale: Locale;
+  skillName: (slug: string) => string;
+}) {
+  const t = labels(locale);
+  const heading = useId();
+  const [selected, setSelected] = useState<string[]>([]);
+  const available = items.filter((item) => item.can_compare === true);
+  const eligible = selected.filter((id) => available.some((item) => item.id === id));
+  if (eligible.length !== selected.length) setSelected(eligible);
+  if (available.length === 0) return null;
+  const pair = eligible.map((id) => available.find((item) => item.id === id)!);
+  const first = pair[0]?.relevance;
+  const sameRevision = pair.length === 2 && pair[0].job_revision === pair[1].job_revision;
+  const requirements = first ? [...first.confirmed, ...first.missing] : [];
+  const levelLabel = (level?: string) => level && isSkillLevel(level) ? translate(locale, `passport.${level}`) : null;
+  const shortDate = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Asia/Tashkent" });
+
+  return (
+    <section className="application-comparison" aria-labelledby={heading}>
+      <h3 id={heading}>{t("comparisonTitle")} · {title}</h3>
+      <p role="status">{available.length < 2
+        ? t("comparisonInsufficient")
+        : `${t("comparisonPick")} (${eligible.length}/2)`}</p>
+      {available.length >= 2 && <div className="application-comparison-picks">
+        {available.map((item) => (
+          <button type="button" key={item.id} aria-pressed={eligible.includes(item.id)}
+            aria-disabled={eligible.length === 2 && !eligible.includes(item.id)}
+            onClick={() => {
+              if (eligible.includes(item.id)) setSelected(eligible.filter((id) => id !== item.id));
+              else if (eligible.length < 2) setSelected([...eligible, item.id]);
+            }}>
+            {applicationName(item, t)}
+          </button>
+        ))}
+      </div>}
+      {pair.length === 2 && !sameRevision && <p role="status">{t("comparisonDifferentRevision")}</p>}
+      {sameRevision && <>
+        <p>{t("comparisonSnapshot")}</p>
+        {requirements.length === 0 && <p>{t("comparisonNoRequirements")}</p>}
+        <ul className="application-comparison-requirements">
+          {requirements.map((slug) => {
+            const required = levelLabel(first?.required_levels?.[slug]);
+            return <li key={slug}>
+              <h4>{skillName(slug)}{required && <> · {required}</>}</h4>
+              <div className="application-comparison-results">
+                {pair.map((item) => {
+                  const entry = comparisonEvidence(item, slug);
+                  const context = entry && item.evidence_context?.[entry.id];
+                  const met = item.relevance?.confirmed.includes(slug);
+                  return <div key={item.id} className="application-comparison-result">
+                    <strong>{applicationName(item, t)}</strong>
+                    <p data-coverage={met ? "confirmed" : "missing"}>{t(met ? "requirementMet" : "requirementMissing")}</p>
+                    {entry && <>
+                      <p>{levelLabel(entry.confirmed_level)} · {entry.issuer_type === "platform"
+                        ? translate(locale, "assessment.issuer_platform") : entry.issuer}</p>
+                      {context?.training_lab && <p>{t("trainingLab")} · {trainingLabTitle(locale, context.training_lab)}</p>}
+                      <p>{t("snapshotValidUntil")} <time dateTime={entry.valid_until}>{shortDate.format(new Date(entry.valid_until))}</time></p>
+                      {context?.verification_published ? <Link href={`/verify/${encodeURIComponent(entry.id)}`}>
+                        {t("comparisonVerify")} <span className="sr-only">{applicationName(item, t)} · {skillName(slug)}</span>
+                      </Link> : <p>{t("comparisonVerificationUnavailable")}</p>}
+                    </>}
+                  </div>;
+                })}
+              </div>
+            </li>;
+          })}
+        </ul>
+      </>}
+    </section>
+  );
+}
+
 export function ApplicationsPanel({ candidate, locale }: { candidate: boolean; locale: Locale }) {
   const t = labels(locale);
   const queryKey = [candidate ? "candidate-applications" : "company-applications"];
@@ -221,13 +311,17 @@ export function ApplicationsPanel({ candidate, locale }: { candidate: boolean; l
         {translate(locale, candidate ? "jobs.opportunities" : "jobs.manage")}
       </Link></p>
       {list.isPending && <p role="status">{t("loading")}</p>}
-      {list.isError && <p role="alert">{requestError(list.error, t)}</p>}
+      {list.isError && <div>
+        <p role="alert">{requestError(list.error, t)}</p>
+        <button type="button" disabled={list.isFetching} onClick={() => void list.refetch()}>{t("comparisonRetry")}</button>
+      </div>}
       {list.isSuccess && list.data.length === 0 && <p>{t("empty")}</p>}
       {candidate && list.data?.map((item) => <ApplicationCard key={item.id} item={item}
         candidate locale={locale} queryKey={queryKey} skillName={skillName} />)}
-      {Array.from(vacancies, ([jobId, items]) => (
+      {list.isSuccess && Array.from(vacancies, ([jobId, items]) => (
         <section key={jobId} aria-labelledby={`applications-${jobId}`} className="application-vacancy">
           <h2 id={`applications-${jobId}`}>{items[0].job_title}</h2>
+          <ApplicationComparison items={items} title={items[0].job_title} locale={locale} skillName={skillName} />
           <div className="application-candidates">
             {items.map((item) => <ApplicationCard key={item.id} item={item} jobTitle={items[0].job_title}
               candidate={false} locale={locale} queryKey={queryKey} skillName={skillName} />)}
