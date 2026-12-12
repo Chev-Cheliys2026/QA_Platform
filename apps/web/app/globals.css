@@ -983,6 +983,33 @@ a {
               var(--surface);
 }
 
+.passport-views {
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.passport-views button[aria-pressed="true"] {
+  color: var(--bg-0);
+  background: var(--proof);
+}
+
+.passport-evidence {
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+
+.passport-evidence > div { min-width: 0; }
+.passport-evidence h3 { margin: 0; font-size: 1.125rem; }
+.passport-publication { display: grid; justify-items: start; gap: .55rem; }
+.passport-publication a, .passport-related a { text-decoration: underline; text-underline-offset: .18em; }
+.passport-publication button[aria-disabled="true"] { cursor: wait; }
+.passport-related { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-top: 1rem; }
+.passport-page .verification-path { margin-top: 1.5rem; }
+
+@media (max-width: 640px) {
+  .passport-evidence { flex-direction: column; align-items: stretch; }
+}
+
 .learning-index {
   --dashboard-inset: clamp(1rem, 4vw, 2rem);
 }

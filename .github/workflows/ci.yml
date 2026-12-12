@@ -264,7 +264,7 @@ jobs:
           docker compose --profile checks run --rm \
             -v "$RUNNER_TEMP/evidence-source-screenshots:/screenshots" \
             -v "$GITHUB_WORKSPACE/apps/web/e2e/visual-baselines/evidence-source:/baselines:ro" \
-            lab-e2e python visual_snapshots.py /screenshots /baselines --states evidence-source-open evidence-source-unavailable
+            lab-e2e python visual_snapshots.py /screenshots /baselines --states evidence-source-open evidence-source-unavailable passport-private passport-published passport-public
       - name: Compare Booking report-history screenshots with baselines
         if: ${{ !cancelled() }}
         run: |
