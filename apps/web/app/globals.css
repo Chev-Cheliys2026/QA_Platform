@@ -593,6 +593,51 @@ a {
   overflow-wrap: anywhere;
 }
 
+.application-comparison {
+  display: grid;
+  gap: .75rem;
+  margin-block: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.application-comparison-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.application-comparison-picks button[aria-pressed="true"] {
+  outline: 2px solid var(--proof);
+  outline-offset: -2px;
+}
+
+.application-comparison-picks button[aria-disabled="true"] { opacity: .65; }
+
+.application-comparison-requirements {
+  display: grid;
+  gap: .75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.application-comparison-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+}
+
+.application-comparison-result {
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  padding: .75rem;
+}
+
+.application-comparison-result [data-coverage="confirmed"] { color: var(--proof); }
+
+@media (max-width: 700px) {
+  .application-comparison-results { grid-template-columns: minmax(0, 1fr); }
+}
+
 .application-candidates {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
