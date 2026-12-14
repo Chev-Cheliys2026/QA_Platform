@@ -593,6 +593,51 @@ a {
   overflow-wrap: anywhere;
 }
 
+.application-comparison {
+  display: grid;
+  gap: .75rem;
+  margin-block: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.application-comparison-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.application-comparison-picks button[aria-pressed="true"] {
+  outline: 2px solid var(--proof);
+  outline-offset: -2px;
+}
+
+.application-comparison-picks button[aria-disabled="true"] { opacity: .65; }
+
+.application-comparison-requirements {
+  display: grid;
+  gap: .75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.application-comparison-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+}
+
+.application-comparison-result {
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  padding: .75rem;
+}
+
+.application-comparison-result [data-coverage="confirmed"] { color: var(--proof); }
+
+@media (max-width: 700px) {
+  .application-comparison-results { grid-template-columns: minmax(0, 1fr); }
+}
+
 .application-candidates {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -680,7 +725,18 @@ a {
 .workbench-results dd { margin: 0; }
 .report-metadata { grid-column: 1 / -1; }
 .report-metadata summary { min-height: 2rem; cursor: pointer; }
-.report-metadata label { display: grid; margin-top: .6rem; max-width: 32rem; }
+.report-metadata label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: .6rem;
+  max-width: 32rem;
+}
+
+.report-metadata :is(input, select) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
 
 @media (max-width: 830px) {
   .booking-workspace-grid { grid-template-columns: minmax(0, 1fr); }
@@ -981,6 +1037,33 @@ a {
   background: linear-gradient(to right, var(--proof) 65%, transparent 65%) .8rem .8rem / 55% .18rem no-repeat,
               linear-gradient(to right, var(--proof) 45%, transparent 45%) .8rem 1.5rem / 58% .18rem no-repeat,
               var(--surface);
+}
+
+.passport-views {
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.passport-views button[aria-pressed="true"] {
+  color: var(--bg-0);
+  background: var(--proof);
+}
+
+.passport-evidence {
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+
+.passport-evidence > div { min-width: 0; }
+.passport-evidence h3 { margin: 0; font-size: 1.125rem; }
+.passport-publication { display: grid; justify-items: start; gap: .55rem; }
+.passport-publication a, .passport-related a { text-decoration: underline; text-underline-offset: .18em; }
+.passport-publication button[aria-disabled="true"] { cursor: wait; }
+.passport-related { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-top: 1rem; }
+.passport-page .verification-path { margin-top: 1.5rem; }
+
+@media (max-width: 640px) {
+  .passport-evidence { flex-direction: column; align-items: stretch; }
 }
 
 .learning-index {

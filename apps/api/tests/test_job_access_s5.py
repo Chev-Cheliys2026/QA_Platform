@@ -140,6 +140,8 @@ def test_qa_lead_evidence_context_tracks_publication_without_changing_snapshot(
     inbox = "/api/v1/me/company-applications"
     qa_client = _client(scenario.reviewer)
     private = qa_client.get(inbox).json()[0]
+    assert private["can_compare"] is True
+    assert private["allowed_statuses"] == []
     entry = private["evidence_snapshot"][0]
     context = private["evidence_context"][str(proof.id)]
     assert context["training_lab"] == "shop-lab"
@@ -153,6 +155,7 @@ def test_qa_lead_evidence_context_tracks_publication_without_changing_snapshot(
     assert _client(scenario.outsider).get(inbox).json() == []
     observer = _client(scenario.second).get(inbox).json()[0]
     assert observer["evidence_snapshot"] == []
+    assert observer["can_compare"] is False
     assert observer["evidence_context"] == {}
     assert _put(candidate, visibility, {"published": True}).status_code == 204
     shared = qa_client.get(inbox).json()[0]

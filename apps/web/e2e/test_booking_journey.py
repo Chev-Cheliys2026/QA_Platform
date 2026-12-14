@@ -431,6 +431,12 @@ def submit_booking_report(
         expect(page.get_by_role("link", name="Bronlash · Pulni qaytarish", exact=True)).to_be_visible()
         expect(page.locator(".candidate-workspace")).to_contain_text("Mustaqil tekshiruvchi")
         capture(page, screenshots, "dashboard-first")
+        page.goto(f"{APP_URL}/passport#verified-skills")
+        verified = page.get_by_role("region", name="Mustaqil tekshiruv bilan tasdiqlangan")
+        expect(verified).to_be_focused()
+        expect(verified.locator(".passport-evidence")).to_have_count(0)
+        expect(verified.locator('a[href="/lab/booking"]')).to_be_visible()
+        capture(page, screenshots, "passport-empty", ".passport-page")
         page.context.clear_cookies(name="qa_uz_booking_demo")
         dashboard_action(page, "/learn/wiki/requirements", "Darsni boshlash")
         expect(reason).not_to_contain_text("48 soatlik")
@@ -519,6 +525,26 @@ def submit_booking_report(
     expect(form.locator('[name="title"]')).to_be_focused()
     expect(form.locator('[name="expected"]')).to_have_value(expected)
     expect(form.locator('[name="actual"]')).to_have_value(actual)
+    # I18N-005: native select options must fit inside their report label.
+    page.set_viewport_size({"width": 320, "height": 800})
+    details = form.locator(".report-metadata summary")
+    details.click()
+    requirement = form.locator('select[name="requirement"]')
+    expect(requirement).to_be_visible()
+    assert requirement.evaluate("""select => {
+        const option = select.selectedOptions[0];
+        const original = option.textContent;
+        try {
+            option.textContent = original + " " + "Qo‘shimcha izoh ".repeat(8);
+            const label = select.closest("label");
+            return select.getBoundingClientRect().width <= label.clientWidth
+                && label.scrollWidth <= label.clientWidth + 1;
+        } finally {
+            option.textContent = original;
+        }
+    }""")
+    details.click()
+    page.set_viewport_size({"width": 360, "height": 800})
     form.locator('[name="impact"]').fill("Mijoz bandlovni bekor qilish qoidasiga tayana olmaydi.")
     with page.expect_response(lambda response: "/lab-sessions/" in response.url and response.url.endswith("/submissions")) as saved:
         form.get_by_role("button", name="Qoralamani saqlash", exact=True).click()

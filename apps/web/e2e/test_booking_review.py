@@ -252,7 +252,7 @@ def verify_application_layout(lead: Page, job_title: str) -> None:
     vacancy = lead.get_by_role("region", name=job_title, exact=True)
     cards = vacancy.get_by_role("article")
     expect(cards).to_have_count(2)
-    names = vacancy.get_by_role("heading", level=3)
+    names = cards.get_by_role("heading", level=3)
     expect(names).to_have_count(2)
     labels = names.all_text_contents()
     assert len(set(labels)) == 2, labels
@@ -294,6 +294,24 @@ def verify_qa_lead(browser: Browser, accepted: Page, returned: Page, actors: dic
     expect(lead.get_by_role("button", name="Kontaktni so‘rash", exact=True)).to_have_count(0)
     expect(confirmed.locator('a[href^="/verify/"]')).to_have_count(0)
     verify_application_layout(lead, actors["job_title"])
+    comparison = lead.get_by_role(
+        "region", name=f'Arizalarni taqqoslash · {actors["job_title"]}', exact=True
+    )
+    choices = comparison.locator("button[aria-pressed]")
+    expect(choices).to_have_count(2)
+    choices.first.press("Enter")
+    expect(choices.first).to_have_attribute("aria-pressed", "true")
+    choices.last.press("Enter")
+    expect(comparison.locator('[data-coverage="confirmed"]')).to_have_count(1)
+    expect(comparison.locator('[data-coverage="missing"]')).to_have_count(1)
+    expect(comparison.get_by_text("Ochiq tekshiruv mavjud emas", exact=True)).to_be_visible()
+    expect(comparison.locator('a[href^="mailto:"]')).to_have_count(0)
+    lead.set_viewport_size({"width": 320, "height": 800})
+    assert lead.evaluate(
+        "document.documentElement.scrollWidth === document.documentElement.clientWidth"
+    )
+    choices.last.press("Enter")
+    expect(comparison.locator('[data-coverage="confirmed"]')).to_have_count(0)
 
     outsider = actor_page(browser, actors["outsider"])
     outsider.goto(inbox)
@@ -404,8 +422,9 @@ def run() -> None:
         browser.close()
 
 
-def evidence_snapshot(page: Page, output: str, state: str) -> None:
-    selector = "#verified-skills article.skill-row"
+def evidence_snapshot(
+    page: Page, output: str, state: str, selector: str = "#verified-skills article.skill-row"
+) -> None:
     # The hidden issue and expiry dates must still reserve a stable inline width.
     style = page.add_style_tag(content=f"""
         {selector} time {{ visibility: hidden; }}
@@ -424,6 +443,10 @@ def verify_evidence_source(page: Page, browser: Browser, requests: list[str]) ->
     assert evidence["source_available"] and requests == []
     card = page.locator("#verified-skills article.skill-row")
     source = card.locator(".evidence-source")
+    output = os.environ.get("EVIDENCE_SOURCE_SCREENSHOTS")
+    expect(card.locator(".passport-publication [role=status]")).to_contain_text("Havola yopiq")
+    if output:
+        evidence_snapshot(page, output, "passport-private")
     source.locator("summary").press("Enter")
     expect(source).to_contain_text("Hisobot versiyasi")
     expect(source.locator("dd").nth(2)).to_have_text("2")
@@ -431,9 +454,8 @@ def verify_evidence_source(page: Page, browser: Browser, requests: list[str]) ->
     data = get_api(page, endpoint)
     assert set(data) == {"mission", "template_version", "report_version", "reviewed_at", "rubric_version"}
     assert data["mission"] == "booking-lab" and data["report_version"] == 2
-    artifact_path = os.environ.get("EVIDENCE_SOURCE_SCREENSHOTS")
-    if artifact_path:
-        evidence_snapshot(page, artifact_path, "evidence-source-open")
+    if output:
+        evidence_snapshot(page, output, "evidence-source-open")
     source.locator("summary").press("Enter")
     expect(source.locator("dl")).to_have_count(0)
     url_pattern = f"**/api/v1{endpoint}"
@@ -445,25 +467,60 @@ def verify_evidence_source(page: Page, browser: Browser, requests: list[str]) ->
     try:
         source.locator("summary").press("Enter")
         expect(source.get_by_role("status")).to_have_text("Tasdiq asosi haqidagi ma’lumotlar mavjud emas.")
-        if artifact_path:
-            evidence_snapshot(page, artifact_path, "evidence-source-unavailable")
+        if output:
+            evidence_snapshot(page, output, "evidence-source-unavailable")
     finally:
         page.unroute(url_pattern, unavailable)
+    source.locator("summary").press("Enter")
 
+    public_path = f"/verify/{evidence['id']}"
+    public = browser.new_page()
+    assert public.goto(APP_URL + public_path).status == 404
+    open_link = card.get_by_role("button", name="Tekshiruv havolasini ochish", exact=True)
+    expect(open_link).to_have_accessible_description("Havola yopiq · ochiq tekshiruv mavjud emas")
+    publication_endpoint = "**/api/v1/me/evidence/*/visibility"
+
+    def fail_publication(route):
+        route.fulfill(status=503, json={"code": "request_failed"})
+
+    page.route(publication_endpoint, fail_publication)
+    try:
+        open_link.press("Enter")
+        expect(card.get_by_role("alert")).to_contain_text("Havola sozlamasi saqlanmadi")
+        expect(card.locator(f'a[href="{public_path}"]')).to_have_count(0)
+    finally:
+        page.unroute(publication_endpoint, fail_publication)
     with page.expect_response(lambda response: response.url.endswith("/visibility")) as published:
-        card.get_by_role("button", name="Tekshiruv havolasini ochish", exact=True).press("Enter")
+        open_link.press("Enter")
     assert published.value.ok
-    page.get_by_role("tab", name="Ish beruvchi ko‘radi", exact=True).press("Enter")
+    expect(card.locator(".passport-publication [role=status]")).to_contain_text("Havola ochiq")
+    close_link = card.get_by_role("button", name="Tekshiruv havolasini yopish", exact=True)
+    expect(close_link).to_be_focused()
+    expect(close_link).to_have_accessible_description("Havola ochiq · havolasi bor har kim tekshira oladi")
+    if output:
+        evidence_snapshot(page, output, "passport-published")
+    page.get_by_role("button", name="E’lon qilingan amaldagi tasdiqlar", exact=True).press("Enter")
     expect(card).to_be_visible()
     expect(card.locator(".evidence-source")).to_have_count(0)
-    public = browser.new_page()
-    public.goto(f"{APP_URL}/verify/{evidence['id']}")
+    expect(page.locator(".passport-section")).to_have_count(1)
+    expect(card.locator(".s4-hash")).to_have_count(0)
+    expect(card.locator(f'a[href="{public_path}"]')).to_be_visible()
+    assert public.goto(APP_URL + public_path).status == 200
     expect(public.locator(".evidence-source")).to_have_count(0)
     assert public.evaluate("(path) => fetch('/api/v1' + path).then(response => response.status)", endpoint) == 401
-    verify = get_api(public, f"/verify/{evidence['id']}")
+    verify = get_api(public, public_path)
     assert "source_available" not in verify and "report_version" not in verify
+    if output:
+        evidence_snapshot(public, output, "passport-public", "main article.passport-section")
+    page.get_by_role("button", name="Mening pasportim", exact=True).press("Enter")
+    with page.expect_response(lambda response: response.url.endswith("/visibility")) as hidden:
+        card.get_by_role("button", name="Tekshiruv havolasini yopish", exact=True).press("Enter")
+    assert hidden.value.ok
+    expect(card.locator(".passport-publication [role=status]")).to_contain_text("Havola yopiq")
+    expect(card.locator(f'a[href="{public_path}"]')).to_have_count(0)
+    assert public.goto(APP_URL + public_path).status == 404
     public.close()
-    page.locator(".tabs").get_by_role("tab").first.press("Enter")
+    print("PASS UX-006: evidence publication, retry, owner-only source and public 404.", flush=True)
     for button, label in (
         ("RU", "За какую работу выдано"),
         ("EN", "What earned this confirmation?"),

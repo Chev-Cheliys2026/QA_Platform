@@ -2977,8 +2977,11 @@ components:
           format: email
         can_request_contact:
           type: boolean
+        can_compare:
+          type: boolean
       required:
       - allowed_statuses
+      - can_compare
       - can_request_contact
       - contact_email
       - contact_status
