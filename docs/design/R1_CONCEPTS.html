@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QA Uz · Три направления R1</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eaebef;color:#171927;font:16px/1.45 "Segoe UI",Arial,sans-serif}
+main{max-width:1270px;margin:auto;padding:clamp(12px,4vw,48px)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,4vw,48px);letter-spacing:-.045em}
+h2{font-size:clamp(22px,3vw,32px);letter-spacing:-.04em}
+p{max-width:67ch}
+nav,header,.row,.line{display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+nav{justify-content:start;margin:22px 0;gap:8px}
+a{color:inherit;text-underline-offset:4px}
+nav a,label{padding:8px 14px;background:white;border-radius:24px;cursor:pointer}
+section{margin:44px 0 72px;scroll-margin:12px}
+section>p{margin:8px 0 18px}
+input{position:absolute;opacity:0;width:1px;height:1px}
+input:focus-visible+label{outline:3px solid #3753fa;outline-offset:3px}
+label{display:inline-block;margin:0 4px 12px 0}
+input:checked+label{background:#171927;color:#fff}
+.screen{display:none}
+input[value="home"]:checked~.art .home,input[value="today"]:checked~.art .today,input[value="lab"]:checked~.art .lab{display:grid}
+.art{background:var(--bg);color:var(--ink);overflow-wrap:anywhere}
+header{padding:18px 4%;border-bottom:1px solid var(--rule);font-size:14px}
+.brand{font-size:24px;letter-spacing:-.07em;font-weight:800}
+.brand i{font-style:normal;color:var(--accent)}
+.screen{min-height:420px;padding:5%;gap:6%;grid-template-columns:1fr 1fr;align-items:center}
+h3{font-size:clamp(32px,5vw,72px);line-height:1.01;letter-spacing:-.06em;margin:18px 0}
+.screen p{max-width:42ch;line-height:1.55}
+small{font-size:14px;color:var(--accent);font-weight:650}
+.cta{display:inline-block;margin-top:24px;padding:13px 20px;background:var(--accent);color:var(--bg);font-weight:700}
+.line{padding:16px 0;border-bottom:1px solid var(--rule)}
+svg{width:100%;display:block}
+.caption{margin-top:12px;font-size:15px}
+#a{--bg:#080d2b;--ink:#f5f7ff;--accent:#88f7d2;--rule:#39405d}
+#a .art{background:radial-gradient(ellipse at 78% 55%,#17378b,transparent 50%),var(--bg)}
+#a .cta{border-radius:7px}
+#a .instrument{font:15px/1.45 Consolas,monospace}
+#a .number{font:700 clamp(44px,7vw,96px)/1 Consolas,monospace;letter-spacing:-.09em}
+#b{--bg:#f9f3de;--ink:#142d2a;--accent:#99411d;--rule:#c4bfa5}
+#b .art{border:1px solid #b9b499}
+#b h3{font-family:Georgia,serif;font-weight:normal;line-height:1.04}
+#b .screen{grid-template-columns:1.1fr 1fr}
+#b .scene{order:-1}
+#b .cta{border-radius:40px}
+#b .ticket{margin:10px auto 0;background:#fffdf5;padding:7%;border-top:6px solid #19736c;transform:rotate(-2deg);box-shadow:0 14px 25px #38280318}
+#c{--bg:#f7f8fb;--ink:#161b34;--accent:#253bd6;--rule:#c9cede}
+#c .art{border:1px solid var(--rule)}
+#c .screen{grid-template-columns:1.35fr 1fr;padding:0;gap:0;align-items:stretch}
+#c .screen>div{padding:clamp(20px,4vw,54px);display:flex;flex-direction:column;justify-content:center;align-items:start}
+#c .screen .desk{background:#2338c8;color:white;--rule:#8496ec;--accent:#e2f5ff;--bg:#2338c8}
+.desk .line{width:100%}
+#c h3{font-weight:850}
+#c .number{font-size:clamp(42px,6vw,86px);font-weight:800;line-height:1.1;letter-spacing:-.06em}
+@media(max-width:760px){
+ .art .screen,#b .screen,#c .screen{grid-template-columns:minmax(0,1fr);gap:0}
+ .screen>div{padding:22px 6px;min-width:0}
+ #b .scene{order:0}
+ label,nav a{font-size:14px;padding:8px 10px}
+ header{gap:8px}
+ .line{gap:6px}
+}
+</style>
+<main id="top">
+<h1>Как запомнят QA Uz?</h1>
+<p>Сравни одну миссию в трёх вариантах. Переключай экраны над эскизом. Элементы внутри макетов статичны. Демоданные, R1, версия 1.</p>
+<nav><a href="#a">A · Граница</a><a href="#b">B · Самарканд</a><a href="#c">C · Две версии</a></nav>
+<section id="a" aria-label="Граница">
+<h2>A · Граница</h2><p>Время становится инструментом. Один и тот же маркер показывает границу правила, точку остановки и выбранный момент эксперимента.</p>
+<input type="radio" name="a" id="a-home" value="home" checked><label for="a-home">Главная</label>
+<input type="radio" name="a" id="a-today" value="today"><label for="a-today">Кабинет</label>
+<input type="radio" name="a" id="a-lab" value="lab"><label for="a-lab">Лаборатория</label>
+<div class="art">
+<header><span class="brand">QA <i>Uz</i></span><span>Анализ требований · Демо</span></header>
+<div class="screen home">
+<div><small>Пробная проверка · без регистрации</small><h3>В какую минуту<br>всё меняется?</h3><p>Отель обещает бесплатную отмену за 48 часов и раньше. Где бы ты проверил это обещание?</p><span class="cta">Выбрать время</span></div>
+<div class="instrument"><small>До заезда</small><div class="number">48:00:00</div><svg viewBox="0 0 440 200" aria-label="Шкала времени до заезда с выделенной границей" role="img">
+<defs><pattern id="ticks" width="10" height="24" patternUnits="userSpaceOnUse"><path d="M1 0V13" stroke="#b3ceff"/></pattern></defs>
+<path d="M0 108H440" stroke="#a6c5ff"/><path d="M20 32H220V108H420" stroke="#88f7d2" stroke-width="4" fill="none"/>
+<rect width="440" height="22" y="120" fill="url(#ticks)"/><path d="M220 0V160" stroke="white" stroke-dasharray="4 4"/>
+<circle cx="220" cy="108" r="21" fill="#ff653d" opacity=".25"/><circle cx="220" cy="108" r="8" fill="#ff653d" stroke="white" stroke-width="2"/>
+<g fill="white" font-family="monospace" font-size="18" text-anchor="middle"><text x="48" y="178">49 ч</text><text x="220" y="178">48 ч</text><text x="392" y="178">47 ч</text></g></svg></div>
+</div>
+<div class="screen today">
+<div><small>Сегодня · Анализ требований</small><h3>Отчёт ждёт<br>ревью</h3><p>Ты проверил границу отмены и отправил наблюдение. Решение появится после независимой проверки.</p><span class="cta">Посмотреть отчёт</span></div>
+<div class="instrument"><div class="line"><span>Урок</span><strong>Пройден</strong></div>
+<div class="line"><span>Booking</span><strong>Отправлено</strong></div>
+<div class="line"><span>Ревью</span><strong>● Здесь ты</strong></div>
+<div class="line"><span>Подтверждение</span><strong>Ещё не выдано</strong></div><div class="line">Пока ждёшь → Тестовые сценарии</div></div>
+</div>
+<div class="screen lab">
+<div><small>Booking · Учебный стенд</small><h3>Проверь<br>границу</h3><p>Новое условие отеля — бесплатная отмена за 24 часа и раньше. Сформулируй ожидание до проверки.</p><span class="cta">Проверить отмену</span></div>
+<div class="instrument"><svg viewBox="0 0 440 200" aria-label="Шкала времени до заезда с выделенной границей" role="img">
+<defs><pattern id="ticks" width="10" height="24" patternUnits="userSpaceOnUse"><path d="M1 0V13" stroke="#b3ceff"/></pattern></defs>
+<path d="M0 108H440" stroke="#a6c5ff"/><path d="M20 32H220V108H420" stroke="#88f7d2" stroke-width="4" fill="none"/>
+<rect width="440" height="22" y="120" fill="url(#ticks)"/><path d="M220 0V160" stroke="white" stroke-dasharray="4 4"/>
+<circle cx="220" cy="108" r="21" fill="#ff653d" opacity=".25"/><circle cx="220" cy="108" r="8" fill="#ff653d" stroke="white" stroke-width="2"/>
+<g fill="white" font-family="monospace" font-size="18" text-anchor="middle"><text x="48" y="178">25 ч</text><text x="220" y="178">24 ч</text><text x="392" y="178">23 ч</text></g></svg><div class="line"><span>Моё ожидание</span><strong>Выбрать</strong></div>
+<div class="line"><span>Наблюдение</span><strong>После проверки</strong></div></div>
+</div>
+</div>
+<p class="caption">Сильная сторона — видна логика граничных значений. Риск — шкала может напугать новичка. Проверить, понятен ли первый шаг без объяснений.</p>
+</section>
+<section id="b" aria-label="Самарканд">
+<h2>B · Самарканд</h2><p>Начинаем с истории поездки. Город, билет и записи путешественника связывают упражнение с понятной жизненной ситуацией.</p>
+<input type="radio" name="b" id="b-home" value="home" checked><label for="b-home">Главная</label>
+<input type="radio" name="b" id="b-today" value="today"><label for="b-today">Кабинет</label>
+<input type="radio" name="b" id="b-lab" value="lab"><label for="b-lab">Лаборатория</label>
+<div class="art">
+<header><span class="brand">QA <i>Uz</i></span><span>Анализ требований · Демо</span></header>
+<div class="screen home">
+<div><small>Самарканд · Демо</small><h3>Поездку<br>перенесли.</h3><p>Гостиница обещала бесплатную отмену за 48 часов и раньше. До заезда ровно двое суток. Как проверить, сдержит ли она слово?</p><span class="cta">Открыть бронь</span></div>
+<div class="scene"><svg viewBox="0 0 480 310" role="img" aria-label="Стилизованный городской пейзаж Самарканда">
+<circle cx="295" cy="132" r="112" fill="#f5af52"/><path fill="#e38949" d="M0 225Q130 144 268 215T480 187V310H0Z"/>
+<path fill="#1d7974" d="M43 274L52 84H76L86 274ZM398 277L404 132H423L432 277ZM37 79H91L78 60H50ZM394 127H434L421 110H407Z"/>
+<path d="M64 60V29M414 110V83M241 62V16" stroke="#172f2d" stroke-width="3"/>
+<path fill="#08635f" d="M154 171C130 116 218 91 241 47C269 89 346 112 329 171Z"/>
+<path d="M242 58Q178 129 192 169M242 58Q296 129 290 169M242 58V169" stroke="#53b4a5" fill="none" stroke-width="5"/>
+<path d="M0 310V242H114V200H158V162H325V200H368V242H480V310" fill="#113d3d"/>
+<path d="M164 310V191H319V310M40 244H135V310M343 310V244H446" fill="none" stroke="#eac580" stroke-width="7"/>
+<path fill="#f9f3de" d="M197 310V264Q197 233 241 212Q285 233 285 264V310Z"/>
+<path d="M51 109H77M49 122H79M48 135H80M403 157H426M402 169H427" stroke="#f6cf85" stroke-width="5"/>
+<path d="M92 46q12 0 18 10q5-10 18-10M135 23q9 0 14 8q5-8 14-8" stroke="#173d38" stroke-width="3" fill="none"/></svg></div>
+</div>
+<div class="screen today">
+<div><small>Сегодня · Мои расследования</small><h3>Бронь проверена</h3><p>Твоя запись об отмене уже у ревьюера. Пока ждёшь, попробуй составить проверки для другой ситуации.</p><span class="cta">Посмотреть отчёт</span></div>
+<div class="scene"><div class="ticket"><small>Путевой журнал · Самарканд</small><div class="line"><span>Требование</span><strong>Разобрано</strong></div>
+<div class="line"><span>Проверка</span><strong>Выполнена</strong></div>
+<div class="line"><span>Отчёт</span><strong>На ревью</strong></div><p>Дальше — прочитать комментарий ревьюера.</p></div></div>
+</div>
+<div class="screen lab">
+<div><small>Booking · Новая бронь</small><h3>Изменилось<br>условие</h3><p>Здесь отмена бесплатна за 24 часа и раньше. Выбери момент отмены и спрогнозируй, что должно произойти.</p><span class="cta">Проверить отмену</span></div>
+<div class="scene"><div class="ticket"><small>Учебная бронь · Самарканд</small><div class="line"><span>Статус</span><strong>Подтверждена</strong></div>
+<div class="line"><span>До заезда</span><strong>25 ч   ‹ 24 ч ›   23 ч</strong></div>
+<div class="line"><span>Ожидание</span><strong>Выбрать</strong></div>
+<div class="line"><span>Результат</span><strong>Пока неизвестен</strong></div></div></div>
+</div>
+</div>
+<p class="caption">Сильная сторона — конкретная причина начать проверку. Риск — декорации могут заслонить навык. Иллюстрация условная, нужна локальная вычитка.</p>
+</section>
+<section id="c" aria-label="Две версии">
+<h2>C · Две версии</h2><p>Слева обещание сервиса, справа проверяемый факт. По мере работы из сравнения складывается отчёт.</p>
+<input type="radio" name="c" id="c-home" value="home" checked><label for="c-home">Главная</label>
+<input type="radio" name="c" id="c-today" value="today"><label for="c-today">Кабинет</label>
+<input type="radio" name="c" id="c-lab" value="lab"><label for="c-lab">Лаборатория</label>
+<div class="art">
+<header><span class="brand">QA <i>Uz</i></span><span>Анализ требований · Демо</span></header>
+<div class="screen home">
+<div><small>Требование · Демо</small><h3>Обещали<br>бесплатно.</h3><p>Бронь можно отменить бесплатно за 48 часов до заезда или раньше. Как узнать, выполняется ли правило?</p><span class="cta">Начать проверку</span></div>
+<div class="desk"><small>Бронирование · До заезда</small><div class="number">48 часов</div><div class="line"><span>Ожидаю</span><strong>Выбрать</strong></div>
+<div class="line"><span>Получилось</span><strong>Ещё не проверяли</strong></div></div>
+</div>
+<div class="screen today">
+<div><small>Сегодня · Твой результат</small><h3>Работа<br>отправлена</h3><p>Ты сопоставил правило и поведение бронирования. Следующий шаг — изучить решение ревьюера.</p><span class="cta">Открыть отчёт</span></div>
+<div class="desk"><small>Анализ требований</small><div class="line"><span>Твоя работа</span><strong>Версия 1</strong></div>
+<div class="line"><span>Независимое ревью</span><strong>Ожидается</strong></div>
+<div class="line"><span>Навык</span><strong>Пока не подтверждён</strong></div><span class="cta">Пока ждёшь · Сценарии</span></div>
+</div>
+<div class="screen lab">
+<div><small>Booking · Требование</small><h3>За сутки<br>или раньше</h3><p>Для этой брони действует правило 24 часов. Выбери проверку и запиши, чего ожидаешь.</p><span class="cta">Указать ожидание</span></div>
+<div class="desk"><small>Стенд · Отмена брони</small><div class="number">24 ч</div><div class="line"><span>Изменить время</span><strong>− 1 ч  /  + 1 ч</strong></div>
+<div class="line"><span>Ответ сервиса</span><strong>Нет проверки</strong></div>
+<div class="line"><span>В отчёт</span><strong>Нет наблюдений</strong></div></div>
+</div>
+</div>
+<p class="caption">Сильная сторона — прямой переход от наблюдения к отчёту. Риск — на телефоне связь двух частей может потеряться. Проверить порядок чтения.</p>
+</section>
+<a href="#top">К началу</a>
+</main>
+</html>
